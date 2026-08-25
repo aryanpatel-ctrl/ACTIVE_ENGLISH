@@ -1,0 +1,49 @@
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  UseGuards,
+} from '@nestjs/common';
+import { UserRole } from '@ielts/shared';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { RequestUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { StudentService } from './student.service';
+
+@Controller('student')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.STUDENT)
+export class StudentController {
+  constructor(private readonly studentService: StudentService) {}
+
+  @Get('overview')
+  overview(@CurrentUser() user: RequestUser) {
+    return this.studentService.overview(user.id);
+  }
+
+  @Get('assignments')
+  listAssignments(@CurrentUser() user: RequestUser) {
+    return this.studentService.listAssignments(user.id);
+  }
+
+  @Get('assignments/:id')
+  getAssignment(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.studentService.getAssignment(user.id, id);
+  }
+
+  @Get('practice/papers')
+  listPracticePapers() {
+    return this.studentService.listPracticePapers();
+  }
+
+  @Get('practice/papers/:id')
+  getPracticePaper(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studentService.getPracticePaper(id);
+  }
+}

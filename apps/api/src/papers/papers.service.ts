@@ -19,23 +19,54 @@ import { CreateSectionDto } from './dto/create-section.dto';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { AttachQuestionsDto } from './dto/attach-questions.dto';
 import { UpsertWritingPromptDto } from './dto/upsert-writing-prompt.dto';
+import { ListPapersQueryDto } from './dto/list-papers-query.dto';
 
 @Injectable()
 export class PapersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  list(filters?: { skill?: string; status?: string }) {
-    return this.prisma.paper.findMany({
-      where: {
-        skill: filters?.skill ? (filters.skill as PaperSkill) : undefined,
-        status: filters?.status ? (filters.status as PaperStatus) : undefined,
-      },
-      orderBy: { updatedAt: 'desc' },
-      include: {
-        _count: { select: { sections: true, paperQuestions: true } },
-        writingPrompt: true,
-      },
-    });
+  async list(query: ListPapersQueryDto) {
+    const search = query.search?.trim();
+    const baseWhere: Prisma.PaperWhereInput = {
+      skill: query.skill as PaperSkill | undefined,
+      OR: search
+        ? [
+            { title: { contains: search, mode: 'insensitive' } },
+            { sourceKey: { contains: search, mode: 'insensitive' } },
+          ]
+        : undefined,
+    };
+    const where: Prisma.PaperWhereInput = {
+      ...baseWhere,
+      status: query.status as PaperStatus | undefined,
+    };
+
+    const [items, total, all, published, draft, archived] = await Promise.all([
+      this.prisma.paper.findMany({
+        where,
+        orderBy: { updatedAt: 'desc' },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        include: {
+          _count: { select: { sections: true, paperQuestions: true } },
+          writingPrompt: true,
+        },
+      }),
+      this.prisma.paper.count({ where }),
+      this.prisma.paper.count({ where: baseWhere }),
+      this.prisma.paper.count({ where: { ...baseWhere, status: 'published' } }),
+      this.prisma.paper.count({ where: { ...baseWhere, status: 'draft' } }),
+      this.prisma.paper.count({ where: { ...baseWhere, status: 'archived' } }),
+    ]);
+
+    return {
+      items,
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+      pageCount: Math.ceil(total / query.pageSize),
+      counts: { all, published, draft, archived },
+    };
   }
 
   async getById(id: string) {

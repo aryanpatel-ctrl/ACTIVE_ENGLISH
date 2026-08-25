@@ -18,6 +18,7 @@ import type { RequestUser } from '../auth/decorators/current-user.decorator';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { BulkImportStudentsDto } from './dto/bulk-import-students.dto';
+import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { UsersService } from './users.service';
 
 @Controller('users')
@@ -27,8 +28,14 @@ export class UsersController {
 
   @Get()
   @Roles(UserRole.ADMIN)
-  list(@Query('role') role?: string) {
-    return this.usersService.list(role);
+  list(@Query() query: ListUsersQueryDto) {
+    return this.usersService.list(query);
+  }
+
+  @Get(':id')
+  @Roles(UserRole.ADMIN)
+  getById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.usersService.getById(id);
   }
 
   @Post()

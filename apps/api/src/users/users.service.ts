@@ -1,17 +1,16 @@
 import {
   ConflictException,
   Injectable,
-  BadRequestException,
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
-import { UserRole as PrismaUserRole, UserStatus } from '@prisma/client';
-import { isUserRole } from '@ielts/shared';
+import { Prisma, UserStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { BulkImportStudentsDto } from './dto/bulk-import-students.dto';
+import { ListUsersQueryDto } from './dto/list-users-query.dto';
 
 const userSelect = {
   id: true,
@@ -26,16 +25,55 @@ const userSelect = {
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(role?: string) {
-    if (role && !isUserRole(role)) {
-      throw new BadRequestException('Invalid role filter');
-    }
+  async list(query: ListUsersQueryDto) {
+    const search = query.search?.trim();
+    const roleWhere: Prisma.UserWhereInput = { role: query.role };
+    const where: Prisma.UserWhereInput = {
+      ...roleWhere,
+      status: query.status,
+      ...(search
+        ? {
+            OR: [
+              { fullName: { contains: search, mode: 'insensitive' } },
+              { email: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
 
-    return this.prisma.user.findMany({
-      where: role ? { role: role as PrismaUserRole } : undefined,
-      orderBy: { createdAt: 'desc' },
-      select: userSelect,
+    const [items, total, all, active, inactive] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        orderBy: { [query.sortBy]: query.sortOrder },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        select: userSelect,
+      }),
+      this.prisma.user.count({ where }),
+      this.prisma.user.count({ where: roleWhere }),
+      this.prisma.user.count({ where: { ...roleWhere, status: 'active' } }),
+      this.prisma.user.count({ where: { ...roleWhere, status: 'inactive' } }),
+    ]);
+
+    return {
+      items,
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+      pageCount: Math.ceil(total / query.pageSize),
+      counts: { all, active, inactive },
+    };
+  }
+
+  async getById(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { ...userSelect, updatedAt: true },
     });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return user;
   }
 
   async create(dto: CreateUserDto, actorId: string) {
