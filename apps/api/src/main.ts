@@ -1,9 +1,11 @@
 import { config as loadEnv } from 'dotenv';
 import { resolve } from 'path';
 
-// Force apps/api/.env over any inherited shell DATABASE_URL (e.g. leftover Neon).
-loadEnv({ path: resolve(process.cwd(), '.env'), override: true });
-loadEnv({ path: resolve(__dirname, '../.env'), override: true });
+// Load apps/api/.env. Only override inherited shell vars in development so
+// production/CI DATABASE_URL / JWT secrets from the platform still win.
+const isDev = (process.env.NODE_ENV ?? 'development') !== 'production';
+loadEnv({ path: resolve(process.cwd(), '.env'), override: isDev });
+loadEnv({ path: resolve(__dirname, '../.env'), override: isDev });
 
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';

@@ -2,9 +2,11 @@
 
 Use **`ielts_cbt_full.sql`** — full schema + demo data (users, papers, questions, mocks).
 
+Refresh tokens are **not** included (empty table). Demo password hashes are included so logins work; change them in production.
+
 | File | What it is |
 |------|------------|
-| `ielts_cbt_full.sql` | **Use this.** Drop-in restore (~627 KB). |
+| `ielts_cbt_full.sql` | **Use this.** Drop-in restore (~620 KB). |
 | `ielts_cbt_schema_only.sql` | Tables only (no rows). Prefer the full dump. |
 
 ## Friend laptop — quick start

@@ -50,6 +50,7 @@ apps/api/prisma/*.db-journal
 
 # local dumps / source audio cache (served copies live under apps/web/public/audio)
 .tmp-neon-dump.dump
+*.dump
 /audio/
 
 apps/web/public/audio/

@@ -397,6 +397,11 @@ export class AttemptsService implements OnModuleInit {
       ).map((row) => row.questionId),
     );
 
+    const prepared: Array<{
+      questionId: string;
+      studentAnswer: Prisma.InputJsonValue;
+    }> = [];
+
     for (const item of dto.answers) {
       if (!paperQuestionIds.has(item.questionId)) {
         throw new BadRequestException(`Question ${item.questionId} is not on this paper`);
@@ -405,23 +410,33 @@ export class AttemptsService implements OnModuleInit {
       if (!parsed.success) {
         throw new BadRequestException(`Invalid answer for question ${item.questionId}`);
       }
-
-      await this.prisma.answer.upsert({
-        where: {
-          attemptId_questionId: {
-            attemptId,
-            questionId: item.questionId,
-          },
-        },
-        create: {
-          attemptId,
-          questionId: item.questionId,
-          studentAnswer: parsed.data as Prisma.InputJsonValue,
-        },
-        update: {
-          studentAnswer: parsed.data as Prisma.InputJsonValue,
-        },
+      prepared.push({
+        questionId: item.questionId,
+        studentAnswer: parsed.data as Prisma.InputJsonValue,
       });
+    }
+
+    if (prepared.length) {
+      await this.prisma.$transaction(
+        prepared.map((item) =>
+          this.prisma.answer.upsert({
+            where: {
+              attemptId_questionId: {
+                attemptId,
+                questionId: item.questionId,
+              },
+            },
+            create: {
+              attemptId,
+              questionId: item.questionId,
+              studentAnswer: item.studentAnswer,
+            },
+            update: {
+              studentAnswer: item.studentAnswer,
+            },
+          }),
+        ),
+      );
     }
 
     return {
@@ -633,6 +648,11 @@ export class AttemptsService implements OnModuleInit {
 
     let rawScore = 0;
     let maxScore = 0;
+    const gradeUpdates: Array<{
+      id: string;
+      isCorrect: boolean | null;
+      marksAwarded: number;
+    }> = [];
 
     for (const pq of attempt.paper.paperQuestions) {
       const parsedPayload = safeParseQuestionPayload(pq.question.payload);
@@ -654,14 +674,26 @@ export class AttemptsService implements OnModuleInit {
       maxScore += grade.marksPossible;
 
       if (saved) {
-        await this.prisma.answer.update({
-          where: { id: saved.id },
-          data: {
-            isCorrect: grade.isCorrect,
-            marksAwarded: grade.marksAwarded,
-          },
+        gradeUpdates.push({
+          id: saved.id,
+          isCorrect: grade.isCorrect,
+          marksAwarded: grade.marksAwarded,
         });
       }
+    }
+
+    if (gradeUpdates.length) {
+      await this.prisma.$transaction(
+        gradeUpdates.map((row) =>
+          this.prisma.answer.update({
+            where: { id: row.id },
+            data: {
+              isCorrect: row.isCorrect,
+              marksAwarded: row.marksAwarded,
+            },
+          }),
+        ),
+      );
     }
 
     const skill =
