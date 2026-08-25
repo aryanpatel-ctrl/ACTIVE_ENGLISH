@@ -86,7 +86,7 @@ export async function fetchMe(accessToken) {
   return response.json();
 }
 
-async function refreshAccessToken() {
+export async function refreshAccessToken() {
   const { refreshToken, user } = getStoredAuth();
   if (!refreshToken) return null;
 
