@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn';
 import SiteLogo from '@/components/ui/SiteLogo';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useSessionGuard } from '@/hooks/useSessionGuard';
 
 function navIsActive(item, pathname) {
   return item.exact ? pathname === item.href : pathname.startsWith(item.href);
@@ -29,6 +30,8 @@ export default function AdminShell({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useSessionGuard({ enabled: ready });
 
   useEffect(() => {
     let cancelled = false;

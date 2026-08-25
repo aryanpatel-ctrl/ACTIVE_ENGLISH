@@ -63,6 +63,22 @@ export async function fetchMe(accessToken) {
     },
   });
 
+  if (response.status === 401) {
+    const nextAccessToken = await refreshAccessToken();
+    if (!nextAccessToken) {
+      throw new Error('Session expired');
+    }
+    const retry = await fetch(`${getApiBaseUrl()}/api/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${nextAccessToken}`,
+      },
+    });
+    if (!retry.ok) {
+      throw new Error('Session expired');
+    }
+    return retry.json();
+  }
+
   if (!response.ok) {
     throw new Error('Session expired');
   }

@@ -126,12 +126,25 @@ export class UsersService {
       select: userSelect,
     });
 
+    // Kick active sessions immediately: revoke all refresh tokens so the
+    // browser cannot silently renew access after deactivate.
+    if (dto.status === 'inactive') {
+      await this.prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
     await this.prisma.auditLog.create({
       data: {
         actorId,
         action: dto.status === 'inactive' ? 'user.deactivate' : 'user.activate',
         target: userId,
-        metadata: { email: updated.email, status: updated.status },
+        metadata: {
+          email: updated.email,
+          status: updated.status,
+          sessionsRevoked: dto.status === 'inactive',
+        },
       },
     });
 
