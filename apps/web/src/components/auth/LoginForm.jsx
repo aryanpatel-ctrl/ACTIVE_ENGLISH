@@ -7,14 +7,43 @@ import { portalPathForRole } from '@ielts/shared';
 import { loginRequest, storeAuth } from '@/lib/auth-client';
 import styles from './LoginForm.module.css';
 
+const DEMO_ACCOUNTS = [
+  {
+    id: 'student',
+    label: 'Student',
+    email: 'student@activeenglish.in',
+    password: 'Student123!',
+  },
+  {
+    id: 'admin',
+    label: 'Admin',
+    email: 'admin@activeenglish.in',
+    password: 'Admin123!',
+  },
+  {
+    id: 'faculty',
+    label: 'Faculty',
+    email: 'faculty@activeenglish.in',
+    password: 'Faculty123!',
+  },
+];
+
 export default function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState('admin@activeenglish.in');
-  const [password, setPassword] = useState('Admin123!');
+  const [demoRole, setDemoRole] = useState('student');
+  const [email, setEmail] = useState(DEMO_ACCOUNTS[0].email);
+  const [password, setPassword] = useState(DEMO_ACCOUNTS[0].password);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+
+  const selectDemoRole = (account) => {
+    setDemoRole(account.id);
+    setEmail(account.email);
+    setPassword(account.password);
+    setError('');
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -43,11 +72,31 @@ export default function LoginForm() {
           <p className={styles.subtitle}>Welcome back! Log in with your credentials.</p>
         </div>
 
+        <div className={styles.rolePicker} role="group" aria-label="Demo role">
+          {DEMO_ACCOUNTS.map((account) => {
+            const selected = demoRole === account.id;
+            return (
+              <button
+                key={account.id}
+                type="button"
+                className={`${styles.roleOption} ${selected ? styles.roleOptionActive : ''}`}
+                onClick={() => selectDemoRole(account)}
+                aria-pressed={selected}
+              >
+                <span className={styles.roleCheck} aria-hidden="true">
+                  {selected ? '✓' : ''}
+                </span>
+                <span className={styles.roleLabel}>{account.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className={styles.demoAlert}>
           <span className={styles.alertIcon}>ⓘ</span>
           <span>
-            Demo: <strong>admin@activeenglish.in</strong> / <strong>Admin123!</strong> · also
-            faculty@ / Faculty123! · student@ / Student123!
+            Temporary demo picker fills credentials for the selected role. Current:{' '}
+            <strong>{email}</strong> / <strong>{password}</strong>
           </span>
         </div>
 
