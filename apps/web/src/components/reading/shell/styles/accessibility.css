@@ -1,0 +1,232 @@
+/* Accessibility: contrast themes + text size (no universal * !important) */
+
+.ielts-cbt-app {
+  min-height: 100vh;
+}
+
+/* ---------- Text size (scoped zoom, not whole document) ---------- */
+.ielts-cbt-app[data-text-size='large'] .ielts-reading-page-content,
+.ielts-cbt-app[data-text-size='large'] .ielts-reading-bottom-panel,
+.ielts-cbt-app[data-text-size='large'] .options-overlay,
+.ielts-cbt-app[data-text-size='large'] .selection-popover-container,
+.ielts-cbt-app[data-text-size='large'] .ielts-sticky-note {
+  zoom: 1.125;
+}
+
+.ielts-cbt-app[data-text-size='extra-large'] .ielts-reading-page-content,
+.ielts-cbt-app[data-text-size='extra-large'] .ielts-reading-bottom-panel,
+.ielts-cbt-app[data-text-size='extra-large'] .options-overlay,
+.ielts-cbt-app[data-text-size='extra-large'] .selection-popover-container,
+.ielts-cbt-app[data-text-size='extra-large'] .ielts-sticky-note {
+  zoom: 1.25;
+}
+
+/* ---------- Theme tokens ---------- */
+.ielts-cbt-app[data-theme='white-on-black'] {
+  --cbt-bg: #000;
+  --cbt-fg: #fff;
+  --cbt-muted: #ddd;
+  --cbt-border: #555;
+  --cbt-surface: #111;
+  --cbt-surface-2: #1a1a1a;
+  --cbt-input-bg: #222;
+  --cbt-accent: #fff;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] {
+  --cbt-bg: #000;
+  --cbt-fg: #ffeb3b;
+  --cbt-muted: #ffe566;
+  --cbt-border: #ffeb3b;
+  --cbt-surface: #111;
+  --cbt-surface-2: #1a1a1a;
+  --cbt-input-bg: #111;
+  --cbt-accent: #ffeb3b;
+}
+
+.ielts-cbt-app[data-theme='white-on-black'],
+.ielts-cbt-app[data-theme='yellow-on-black'] {
+  background-color: var(--cbt-bg);
+  color: var(--cbt-fg);
+}
+
+/* Main CBT chrome — targeted, not universal * */
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-site-header,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-site-header,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-page-content,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-page-content,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-bottom-panel,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-bottom-panel,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-test-transcripts,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-test-transcripts,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-question-container,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-question-container,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-transcript,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-transcript,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-part-announcement-container,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-part-announcement-container,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-listening-player,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-listening-player,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-preview-overlay-content,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-preview-overlay-content,
+.ielts-cbt-app[data-theme='white-on-black'] .options-overlay,
+.ielts-cbt-app[data-theme='yellow-on-black'] .options-overlay,
+.ielts-cbt-app[data-theme='white-on-black'] .selection-popover-container,
+.ielts-cbt-app[data-theme='yellow-on-black'] .selection-popover-container {
+  background-color: var(--cbt-bg);
+  color: var(--cbt-fg);
+  border-color: var(--cbt-border);
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-site-header,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-site-header,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-bottom-panel,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-bottom-panel {
+  background-color: var(--cbt-surface);
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] p,
+.ielts-cbt-app[data-theme='yellow-on-black'] p,
+.ielts-cbt-app[data-theme='white-on-black'] span,
+.ielts-cbt-app[data-theme='yellow-on-black'] span,
+.ielts-cbt-app[data-theme='white-on-black'] label,
+.ielts-cbt-app[data-theme='yellow-on-black'] label,
+.ielts-cbt-app[data-theme='white-on-black'] strong,
+.ielts-cbt-app[data-theme='yellow-on-black'] strong,
+.ielts-cbt-app[data-theme='white-on-black'] em,
+.ielts-cbt-app[data-theme='yellow-on-black'] em,
+.ielts-cbt-app[data-theme='white-on-black'] li,
+.ielts-cbt-app[data-theme='yellow-on-black'] li,
+.ielts-cbt-app[data-theme='white-on-black'] td,
+.ielts-cbt-app[data-theme='yellow-on-black'] td,
+.ielts-cbt-app[data-theme='white-on-black'] th,
+.ielts-cbt-app[data-theme='yellow-on-black'] th,
+.ielts-cbt-app[data-theme='white-on-black'] h1,
+.ielts-cbt-app[data-theme='yellow-on-black'] h1,
+.ielts-cbt-app[data-theme='white-on-black'] h2,
+.ielts-cbt-app[data-theme='yellow-on-black'] h2,
+.ielts-cbt-app[data-theme='white-on-black'] h3,
+.ielts-cbt-app[data-theme='yellow-on-black'] h3,
+.ielts-cbt-app[data-theme='white-on-black'] .archive-exam-timer,
+.ielts-cbt-app[data-theme='yellow-on-black'] .archive-exam-timer,
+.ielts-cbt-app[data-theme='white-on-black'] .prim-instructions,
+.ielts-cbt-app[data-theme='yellow-on-black'] .prim-instructions,
+.ielts-cbt-app[data-theme='white-on-black'] .prim-hint,
+.ielts-cbt-app[data-theme='yellow-on-black'] .prim-hint {
+  color: var(--cbt-fg);
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-option,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-option,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-option-letter,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-option-letter,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-cbt-review-q,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-cbt-review-q,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-palette-item,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-palette-item {
+  color: var(--cbt-fg);
+  border-color: var(--cbt-border);
+  background-color: var(--cbt-surface-2);
+}
+
+/* Form controls — keep usable contrast, don't inherit transparent from * */
+.ielts-cbt-app[data-theme='white-on-black'] input,
+.ielts-cbt-app[data-theme='yellow-on-black'] input,
+.ielts-cbt-app[data-theme='white-on-black'] select,
+.ielts-cbt-app[data-theme='yellow-on-black'] select,
+.ielts-cbt-app[data-theme='white-on-black'] textarea,
+.ielts-cbt-app[data-theme='yellow-on-black'] textarea {
+  background-color: var(--cbt-input-bg);
+  color: var(--cbt-fg);
+  border: 1px solid var(--cbt-border);
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] button,
+.ielts-cbt-app[data-theme='yellow-on-black'] button {
+  color: var(--cbt-fg);
+  border-color: var(--cbt-border);
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-submit-button,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-submit-button,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-review-button,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-review-button {
+  color: #fff;
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] img,
+.ielts-cbt-app[data-theme='yellow-on-black'] img {
+  background-color: #fff;
+}
+
+/* Options / popover / sticky note surfaces */
+.ielts-cbt-app[data-theme='white-on-black'] .options-overlay > div,
+.ielts-cbt-app[data-theme='yellow-on-black'] .options-overlay > div {
+  background-color: var(--cbt-surface);
+  border-color: var(--cbt-border);
+  color: var(--cbt-fg);
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .selection-popover-container,
+.ielts-cbt-app[data-theme='yellow-on-black'] .selection-popover-container {
+  background-color: var(--cbt-surface);
+  border-color: var(--cbt-border);
+  color: var(--cbt-fg);
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-sticky-note {
+  background-color: #ffff99;
+  color: #111;
+  border-color: #333;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-sticky-note {
+  background-color: #2a2a00;
+  color: #ffeb3b;
+  border-color: #ffeb3b;
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-sticky-note textarea,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-sticky-note textarea {
+  color: inherit;
+  background-color: transparent;
+  border: none;
+}
+
+/* Highlights stay high-contrast yellow/black readable */
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-highlight,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-highlight {
+  background-color: #ffeb3b;
+  color: #000;
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-note-icon,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-note-icon,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-highlight .ielts-note-icon,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-highlight .ielts-note-icon {
+  background-color: #d32f2f;
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .popover-icon-action,
+.ielts-cbt-app[data-theme='yellow-on-black'] .popover-icon-action {
+  stroke: var(--cbt-fg);
+  color: var(--cbt-fg);
+}
+
+/* Result table status colors still readable on dark themes */
+.ielts-cbt-app[data-theme='white-on-black'] .correct-ielts-reading-answer,
+.ielts-cbt-app[data-theme='yellow-on-black'] .correct-ielts-reading-answer {
+  background-color: #1b5e20;
+  color: #fff;
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .incorrect-ielts-reading-answer,
+.ielts-cbt-app[data-theme='yellow-on-black'] .incorrect-ielts-reading-answer {
+  background-color: #7f1d1d;
+  color: #fff;
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-result-band,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-result-band {
+  color: #ff5252;
+}
