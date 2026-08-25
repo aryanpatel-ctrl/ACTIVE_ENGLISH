@@ -1,17 +1,11 @@
-'use client';
-
-import { UserRole } from '@ielts/shared';
+import { Suspense } from 'react';
 import UsersAdmin from '@/components/admin/UsersAdmin';
-import PortalShell from '@/components/portals/PortalShell';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminUsersPage() {
   return (
-    <PortalShell
-      allowedRole={UserRole.ADMIN}
-      title="User management"
-      description="Create students and faculty, deactivate accounts, and bulk-import students from CSV."
-    >
+    <Suspense fallback={<Skeleton className="h-[36rem]" />}>
       <UsersAdmin />
-    </PortalShell>
+    </Suspense>
   );
 }

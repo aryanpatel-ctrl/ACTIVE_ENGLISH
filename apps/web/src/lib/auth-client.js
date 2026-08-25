@@ -70,6 +70,24 @@ export async function fetchMe(accessToken) {
   return response.json();
 }
 
+async function refreshAccessToken() {
+  const { refreshToken, user } = getStoredAuth();
+  if (!refreshToken) return null;
+
+  const response = await fetch(`${getApiBaseUrl()}/api/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  });
+  if (!response.ok) return null;
+
+  const data = await response.json();
+  const tokens = data.tokens ?? data;
+  if (!tokens.accessToken || !tokens.refreshToken) return null;
+  storeAuth({ user: data.user ?? user, tokens });
+  return tokens.accessToken;
+}
+
 export async function logoutRequest() {
   const { refreshToken } = getStoredAuth();
   if (refreshToken) {
@@ -86,7 +104,7 @@ export async function logoutRequest() {
   clearAuth();
 }
 
-async function apiFetch(path, options = {}) {
+async function apiFetch(path, options = {}, allowRefresh = true) {
   const { accessToken } = getStoredAuth();
   if (!accessToken) {
     throw new Error('Not authenticated');
@@ -101,6 +119,12 @@ async function apiFetch(path, options = {}) {
     },
   });
 
+  if (response.status === 401 && allowRefresh) {
+    const nextAccessToken = await refreshAccessToken();
+    if (nextAccessToken) return apiFetch(path, options, false);
+    clearAuth();
+  }
+
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = Array.isArray(data.message)
@@ -112,9 +136,28 @@ async function apiFetch(path, options = {}) {
   return data;
 }
 
-export function listUsers(role) {
-  const query = role ? `?role=${encodeURIComponent(role)}` : '';
-  return apiFetch(`/api/users${query}`);
+function queryString(filters = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && value !== '') {
+      params.set(key, String(value));
+    }
+  }
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+export function getAdminOverview() {
+  return apiFetch('/api/admin/overview');
+}
+
+export function listUsers(filters = {}) {
+  const normalized = typeof filters === 'string' ? { role: filters } : filters;
+  return apiFetch(`/api/users${queryString(normalized)}`);
+}
+
+export function getUser(userId) {
+  return apiFetch(`/api/users/${userId}`);
 }
 
 export function createUser(payload) {
@@ -139,13 +182,63 @@ export function bulkImportStudents(students) {
 }
 
 export function listPapers(filters = {}) {
-  const params = new URLSearchParams();
-  if (filters.skill) params.set('skill', filters.skill);
-  if (filters.status) params.set('status', filters.status);
-  const query = params.toString();
-  return apiFetch(`/api/papers${query ? `?${query}` : ''}`);
+  return apiFetch(`/api/papers${queryString(filters)}`);
 }
 
 export function getPaper(paperId) {
   return apiFetch(`/api/papers/${paperId}`);
+}
+
+export function listMockTests(filters = {}) {
+  return apiFetch(`/api/mock-tests${queryString(filters)}`);
+}
+
+export function getMockTest(mockId) {
+  return apiFetch(`/api/mock-tests/${mockId}`);
+}
+
+export function getMockReadiness(mockId) {
+  return apiFetch(`/api/mock-tests/${mockId}/readiness`);
+}
+
+export function getMockResults(mockId) {
+  return apiFetch(`/api/mock-tests/${mockId}/results`);
+}
+
+export function createMockTest(payload) {
+  return apiFetch('/api/mock-tests', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateMockTest(mockId, payload) {
+  return apiFetch(`/api/mock-tests/${mockId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function cancelMockTest(mockId) {
+  return apiFetch(`/api/mock-tests/${mockId}/cancel`, { method: 'POST' });
+}
+
+export function getStudentOverview() {
+  return apiFetch('/api/student/overview');
+}
+
+export function listStudentAssignments() {
+  return apiFetch('/api/student/assignments');
+}
+
+export function getStudentAssignment(assignmentId) {
+  return apiFetch(`/api/student/assignments/${assignmentId}`);
+}
+
+export function listStudentPracticePapers() {
+  return apiFetch('/api/student/practice/papers');
+}
+
+export function getStudentPracticePaper(paperId) {
+  return apiFetch(`/api/student/practice/papers/${paperId}`);
 }

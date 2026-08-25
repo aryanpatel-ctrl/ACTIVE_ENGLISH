@@ -1,0 +1,8 @@
+import { FileCheck2, LayoutDashboard, Library, UsersRound } from 'lucide-react';
+
+export const adminNavigation = [
+  { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
+  { href: '/admin/users', label: 'Students & faculty', icon: UsersRound },
+  { href: '/admin/papers', label: 'Paper library', icon: Library },
+  { href: '/admin/mocks', label: 'Mock tests', icon: FileCheck2 },
+];
