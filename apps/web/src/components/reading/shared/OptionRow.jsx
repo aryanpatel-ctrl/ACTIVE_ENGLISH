@@ -15,10 +15,12 @@ export default function OptionRow({
 }) {
   const { code, text } = optionDisplay(option, index);
   return (
-    <div className="ielts-reading-option">
-      <label className="ielts-reading-option-letter" htmlFor={inputId}>
-        {code}
-      </label>
+    <div className="ielts-reading-option" style={{ display: 'flex', alignItems: 'center', marginBottom: '12px' }}>
+      {code && (
+        <label className="ielts-reading-option-letter" htmlFor={inputId}>
+          {code}
+        </label>
+      )}
       <input
         id={inputId}
         type={type}
@@ -27,8 +29,9 @@ export default function OptionRow({
         checked={checked}
         disabled={disabled}
         onChange={onChange}
+        style={{ margin: '0 8px 0 0', width: '20px', height: '20px', cursor: 'pointer' }}
       />
-      {text ? <span>{text}</span> : null}
+      {text ? <span style={{ lineHeight: '20px' }}>{text}</span> : null}
     </div>
   );
 }

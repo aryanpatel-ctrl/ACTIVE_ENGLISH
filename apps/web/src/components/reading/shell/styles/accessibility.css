@@ -1,0 +1,205 @@
+/* Accessibility Settings */
+
+/* Text Sizes */
+.ielts-cbt-app[data-text-size="large"] .ielts-reading-page-content,
+.ielts-cbt-app[data-text-size="large"] .ielts-listening-page-content,
+.ielts-cbt-app[data-text-size="large"] .ielts-writing-page-content,
+.ielts-cbt-app[data-text-size="large"] .ielts-cbt-app-body,
+.ielts-cbt-app[data-text-size="large"] .options-overlay,
+.ielts-cbt-app[data-text-size="large"] .options-overlay,
+.ielts-cbt-app[data-text-size="large"] .selection-popover-container,
+.ielts-cbt-app[data-text-size="large"] .selection-popover-container,
+.ielts-cbt-app[data-text-size="large"] .ielts-sticky-note,
+.ielts-cbt-app[data-text-size="large"] .ielts-sticky-note {
+  zoom: 1.125;
+}
+
+.ielts-cbt-app[data-text-size="extra-large"] .ielts-reading-page-content,
+.ielts-cbt-app[data-text-size="extra-large"] .ielts-listening-page-content,
+.ielts-cbt-app[data-text-size="extra-large"] .ielts-writing-page-content,
+.ielts-cbt-app[data-text-size="extra-large"] .ielts-cbt-app-body,
+.ielts-cbt-app[data-text-size="extra-large"] .options-overlay,
+.ielts-cbt-app[data-text-size="extra-large"] .options-overlay,
+.ielts-cbt-app[data-text-size="extra-large"] .selection-popover-container,
+.ielts-cbt-app[data-text-size="extra-large"] .selection-popover-container,
+.ielts-cbt-app[data-text-size="extra-large"] .ielts-sticky-note,
+.ielts-cbt-app[data-text-size="extra-large"] .ielts-sticky-note {
+  zoom: 1.25;
+}
+
+/* Base structural styles */
+.ielts-cbt-app, .ielts-cbt-app {
+  min-height: 100vh;
+}
+
+/* 
+  =====================================
+  WHITE ON BLACK THEME
+  =====================================
+*/
+.ielts-cbt-app[data-theme="white-on-black"],
+.ielts-cbt-app[data-theme="white-on-black"] {
+  background-color: #000 !important;
+  color: #fff !important;
+}
+
+.ielts-cbt-app[data-theme="white-on-black"] *,
+.ielts-cbt-app[data-theme="white-on-black"] * {
+  background-color: transparent !important;
+  color: #fff !important;
+  border-color: #444 !important;
+}
+
+/* Protect the Overlays so they don't bleed through */
+.ielts-cbt-app[data-theme="white-on-black"] .options-overlay,
+.ielts-cbt-app[data-theme="white-on-black"] .options-overlay,
+.ielts-cbt-app[data-theme="white-on-black"] .selection-popover-container,
+.ielts-cbt-app[data-theme="white-on-black"] .selection-popover-container,
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-sticky-note,
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-sticky-note {
+  background-color: #000 !important;
+}
+.ielts-cbt-app[data-theme="white-on-black"] .options-overlay *,
+.ielts-cbt-app[data-theme="white-on-black"] .options-overlay *,
+.ielts-cbt-app[data-theme="white-on-black"] .selection-popover-container *,
+.ielts-cbt-app[data-theme="white-on-black"] .selection-popover-container *,
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-sticky-note *,
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-sticky-note * {
+  background-color: transparent !important;
+  color: #fff !important;
+  border-color: #444 !important;
+}
+
+/* Keep the Note Icon Red */
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-note-icon,
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-note-icon {
+  background-color: #d32f2f !important;
+}
+
+/* Fix input fields */
+.ielts-cbt-app[data-theme="white-on-black"] input,
+.ielts-cbt-app[data-theme="white-on-black"] select,
+.ielts-cbt-app[data-theme="white-on-black"] textarea,
+.ielts-cbt-app[data-theme="white-on-black"] input,
+.ielts-cbt-app[data-theme="white-on-black"] select,
+.ielts-cbt-app[data-theme="white-on-black"] textarea {
+  background-color: #222 !important;
+  color: #fff !important;
+}
+
+/* Restore images */
+.ielts-cbt-app[data-theme="white-on-black"] img,
+.ielts-cbt-app[data-theme="white-on-black"] img {
+  background-color: #fff !important;
+}
+
+
+/* 
+  =====================================
+  YELLOW ON BLACK THEME
+  =====================================
+*/
+.ielts-cbt-app[data-theme="yellow-on-black"],
+.ielts-cbt-app[data-theme="yellow-on-black"] {
+  background-color: #000 !important;
+  color: #ffeb3b !important;
+}
+
+.ielts-cbt-app[data-theme="yellow-on-black"] *,
+.ielts-cbt-app[data-theme="yellow-on-black"] * {
+  background-color: transparent !important;
+  color: #ffeb3b !important;
+  border-color: #ffeb3b !important;
+}
+
+/* Protect the Overlays so they don't bleed through */
+.ielts-cbt-app[data-theme="yellow-on-black"] .options-overlay,
+.ielts-cbt-app[data-theme="yellow-on-black"] .options-overlay,
+.ielts-cbt-app[data-theme="yellow-on-black"] .selection-popover-container,
+.ielts-cbt-app[data-theme="yellow-on-black"] .selection-popover-container,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-sticky-note,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-sticky-note {
+  background-color: #000 !important;
+}
+.ielts-cbt-app[data-theme="yellow-on-black"] .options-overlay *,
+.ielts-cbt-app[data-theme="yellow-on-black"] .options-overlay *,
+.ielts-cbt-app[data-theme="yellow-on-black"] .selection-popover-container *,
+.ielts-cbt-app[data-theme="yellow-on-black"] .selection-popover-container *,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-sticky-note *,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-sticky-note * {
+  background-color: transparent !important;
+  color: #ffeb3b !important;
+  border-color: #ffeb3b !important;
+}
+
+/* Keep the Note Icon Red */
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-note-icon,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-note-icon {
+  background-color: #d32f2f !important;
+}
+
+/* Fix input fields */
+.ielts-cbt-app[data-theme="yellow-on-black"] input,
+.ielts-cbt-app[data-theme="yellow-on-black"] select,
+.ielts-cbt-app[data-theme="yellow-on-black"] textarea,
+.ielts-cbt-app[data-theme="yellow-on-black"] input,
+.ielts-cbt-app[data-theme="yellow-on-black"] select,
+.ielts-cbt-app[data-theme="yellow-on-black"] textarea {
+  background-color: #111 !important;
+  color: #ffeb3b !important;
+  border: 1px solid #ffeb3b !important;
+}
+
+/* Restore images */
+.ielts-cbt-app[data-theme="yellow-on-black"] img,
+.ielts-cbt-app[data-theme="yellow-on-black"] img {
+  background-color: #ffeb3b !important; 
+}
+
+/* 
+  =====================================
+  HIGHLIGHT PROTECTION FOR HIGH CONTRAST
+  =====================================
+*/
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-highlight,
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-highlight,
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-highlight *,
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-highlight * {
+  background-color: #fff !important;
+  color: #000 !important;
+}
+
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-highlight,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-highlight,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-highlight *,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-highlight * {
+  background-color: #ffeb3b !important;
+  color: #000 !important;
+}
+
+/* Ensure the red note icon inside the highlight stays red and doesn't turn white/yellow */
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-highlight .ielts-note-icon,
+.ielts-cbt-app[data-theme="white-on-black"] .ielts-highlight .ielts-note-icon,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-highlight .ielts-note-icon,
+.ielts-cbt-app[data-theme="yellow-on-black"] .ielts-highlight .ielts-note-icon {
+  background-color: #d32f2f !important;
+}
+
+/* 
+  =====================================
+  POPOVER ICONS PROTECTION 
+  =====================================
+*/
+.ielts-cbt-app[data-theme="white-on-black"] .popover-icon-note,
+.ielts-cbt-app[data-theme="white-on-black"] .popover-icon-note,
+.ielts-cbt-app[data-theme="white-on-black"] .popover-icon-action,
+.ielts-cbt-app[data-theme="white-on-black"] .popover-icon-action {
+  stroke: #fff !important;
+}
+
+.ielts-cbt-app[data-theme="yellow-on-black"] .popover-icon-note,
+.ielts-cbt-app[data-theme="yellow-on-black"] .popover-icon-note,
+.ielts-cbt-app[data-theme="yellow-on-black"] .popover-icon-action,
+.ielts-cbt-app[data-theme="yellow-on-black"] .popover-icon-action {
+  stroke: #ffeb3b !important;
+}

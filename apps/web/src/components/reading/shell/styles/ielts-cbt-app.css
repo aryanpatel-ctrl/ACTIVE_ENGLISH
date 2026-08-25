@@ -1,10 +1,9 @@
-/* App-scoped tweaks on top of the carbon-copied IELTS CBT CSS */
-
 .ielts-cbt-app {
-  --ielts-cbt-font: Georgia, 'Times New Roman', Times, serif;
+  --ielts-cbt-font: Arial, Helvetica, sans-serif;
   font-family: var(--ielts-cbt-font);
   background: #fff;
-  color: #212121;
+  color: #1a1a1a;
+  font-size: 15px;
 }
 
 .ielts-cbt-app.ielts-reading-test-container {
@@ -303,9 +302,9 @@
 }
 
 .ielts-cbt-app .ielts-reading-transcript {
-  font-size: 17px;
-  line-height: 1.7;
-  color: #111;
+  font-size: 16px;
+  line-height: 1.78;
+  color: #1a1a1a;
 }
 
 .ielts-cbt-app .ielts-reading-transcript p {
@@ -376,7 +375,7 @@ span.prim-inline-blank.ielts-reading-question-item {
 .ielts-prim-diagram-blank input[type='text'] {
   display: inline-block;
   width: 8rem;
-  margin: 0 2px;
+  margin: 2px 4px;
   padding: 0 10px;
   line-height: 1.5;
   height: 30px;

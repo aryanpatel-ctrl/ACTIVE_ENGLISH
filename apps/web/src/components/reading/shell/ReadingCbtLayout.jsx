@@ -2,11 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAnswerSheetSlots } from '@ielts/shared';
+import { Menu } from 'lucide-react';
 import QuestionRenderer from './QuestionRenderer';
 import Instructions from '../shared/Instructions';
 import PartAudioPlayer from '../../listening/player/PartAudioPlayer';
+import OptionsOverlay from './OptionsOverlay';
+import SelectionPopover from './SelectionPopover';
 import './styles/ielts-cbt.css';
 import './styles/ielts-cbt-app.css';
+import './styles/accessibility.css';
 
 function lightMarkdownToHtml(markdown) {
   if (!markdown) return '';
@@ -44,10 +48,9 @@ function lightMarkdownToHtml(markdown) {
 
 function formatTimer(totalSeconds) {
   const s = Math.max(0, totalSeconds);
-  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
-  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
-  const ss = String(s % 60).padStart(2, '0');
-  return `${hh}:${mm}:${ss}`;
+  const mm = Math.floor(s / 60);
+  const ss = s % 60;
+  return `${mm} minutes ${ss} seconds`;
 }
 
 function slotAnswered(answer, slotId, payload) {
@@ -134,6 +137,10 @@ export default function ReadingCbtLayout({
   skill = 'reading',
   showTranscript = false,
 }) {
+  const [showOptions, setShowOptions] = useState(false);
+  const [theme, setTheme] = useState("default");
+  const [textSize, setTextSize] = useState("regular");
+
   const orderedSections = useMemo(
     () => [...sections].sort((a, b) => a.orderIndex - b.orderIndex),
     [sections],
@@ -342,30 +349,38 @@ export default function ReadingCbtLayout({
       className={`ielts-reading-test-container ielts-cbt-app${
         focusMode ? ' ielts-cbt-focus' : ''
       }`}
+      data-theme={theme !== "default" ? theme : undefined}
+      data-text-size={textSize !== "regular" ? textSize : undefined}
     >
-      <div className="ielts-reading-site-header">
-        <div className="ielts-reading-focus-mode-button-wrapper">
-          <button
-            type="button"
-            id="ielts-reading-focus-mode-button"
-            onClick={() => setFocusMode((v) => !v)}
-          >
-            {focusMode ? 'Exit focus' : 'Focus'}
-          </button>
-          <a className="ielts-cbt-exit-link" href={exitHref}>
-            {exitLabel}
-          </a>
-        </div>
-        <div className="ielts-reading-test-extra-info">
-          <div className="ielts-reading-band-score">{paperTitle}</div>
-          <div className="ielts-reading-timer">
-            <strong>{formatTimer(secondsLeft)}</strong>
+      <div 
+        className="ielts-reading-site-header"
+        style={{ padding: '7px', backgroundColor: 'white', borderBottom: '2px solid rgb(228, 228, 228)', transition: 'background-color 0.3s' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <img 
+            src="/logo-black.png" 
+            alt="Logo" 
+            style={{ height: '32px', marginLeft: '7px' }} 
+          />
+          <div style={{ marginLeft: '24px', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ fontWeight: 'bold', fontSize: '12px' }}>Candidate</div>
+            <div className="archive-exam-timer" style={{ fontSize: '12px', fontWeight: 'normal' }}>
+              <strong style={{ fontWeight: 'normal' }}>{formatTimer(secondsLeft)}</strong>
+            </div>
           </div>
         </div>
-        <div className="ielts-reading-header-button-wrapper">
-          <span className="ielts-cbt-header-meta">
-            Part {activePart?.partNumber || 1} of {parts.length || 1}
-          </span>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '16px' }}>
+          {paperTitle}
+        </div>
+
+        <div className="ielts-reading-header-button-wrapper" style={{ display: 'flex', justifyContent: 'flex-end', marginRight: '10px' }}>
+          <button 
+            onClick={() => setShowOptions(true)}
+            style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+          >
+            <Menu size={28} color="#464646" />
+          </button>
         </div>
       </div>
 
@@ -802,6 +817,16 @@ export default function ReadingCbtLayout({
           </div>
         </div>
       </div>
+      {showOptions && (
+        <OptionsOverlay 
+          onClose={() => setShowOptions(false)}
+          theme={theme}
+          setTheme={setTheme}
+          textSize={textSize}
+          setTextSize={setTextSize}
+        />
+      )}
+      <SelectionPopover />
     </div>
   );
 }
