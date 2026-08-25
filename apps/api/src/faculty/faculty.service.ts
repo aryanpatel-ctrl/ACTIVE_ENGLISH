@@ -1,0 +1,620 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  NotificationType,
+  PaperSkill,
+  Prisma,
+  UserRole,
+  UserStatus,
+  WritingReviewStatus,
+  WritingSubmissionStatus,
+  WritingTaskType,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { ListWritingSubmissionsQueryDto, ScoreWritingDto } from './dto/score-writing.dto';
+
+function toNumber(value: Prisma.Decimal | number | null | undefined) {
+  if (value == null) return null;
+  return typeof value === 'number' ? value : Number(value);
+}
+
+/** IELTS official-style rounding to nearest 0.5 (.25 → .5, .75 → next whole). */
+export function roundIeltsBand(average: number) {
+  const floored = Math.floor(average);
+  const fraction = average - floored;
+  if (fraction < 0.25) return floored;
+  if (fraction < 0.75) return floored + 0.5;
+  return floored + 1;
+}
+
+function countWords(text: string) {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).filter(Boolean).length;
+}
+
+type EssayMap = { task1: string; task2: string };
+
+function parseEssays(essayText: string | null, skill: PaperSkill): EssayMap {
+  if (!essayText) return { task1: '', task2: '' };
+  try {
+    const parsed = JSON.parse(essayText) as Partial<EssayMap>;
+    if (parsed && typeof parsed === 'object') {
+      return {
+        task1: typeof parsed.task1 === 'string' ? parsed.task1 : '',
+        task2: typeof parsed.task2 === 'string' ? parsed.task2 : '',
+      };
+    }
+  } catch {
+    /* plain text legacy */
+  }
+  if (skill === PaperSkill.writing_task2) return { task1: '', task2: essayText };
+  return { task1: essayText, task2: '' };
+}
+
+@Injectable()
+export class FacultyService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async overview(facultyId: string) {
+    const [pending, inReview, reviewed, unassigned] = await Promise.all([
+      this.prisma.writingSubmission.count({
+        where: {
+          status: WritingSubmissionStatus.pending,
+          OR: [{ assignedFacultyId: facultyId }, { assignedFacultyId: null }],
+        },
+      }),
+      this.prisma.writingSubmission.count({
+        where: {
+          status: WritingSubmissionStatus.in_review,
+          assignedFacultyId: facultyId,
+        },
+      }),
+      this.prisma.writingSubmission.count({
+        where: {
+          status: WritingSubmissionStatus.reviewed,
+          assignedFacultyId: facultyId,
+        },
+      }),
+      this.prisma.writingSubmission.count({
+        where: {
+          status: WritingSubmissionStatus.pending,
+          assignedFacultyId: null,
+        },
+      }),
+    ]);
+
+    return { pending, inReview, reviewed, unassigned };
+  }
+
+  async listSubmissions(facultyId: string, query: ListWritingSubmissionsQueryDto) {
+    const status = query.status ?? 'all';
+    const where: Prisma.WritingSubmissionWhereInput =
+      status === 'pending'
+        ? {
+            status: WritingSubmissionStatus.pending,
+            OR: [{ assignedFacultyId: facultyId }, { assignedFacultyId: null }],
+          }
+        : status === 'in_review'
+          ? {
+              status: WritingSubmissionStatus.in_review,
+              assignedFacultyId: facultyId,
+            }
+          : status === 'reviewed'
+            ? {
+                status: WritingSubmissionStatus.reviewed,
+                assignedFacultyId: facultyId,
+              }
+            : {
+                OR: [
+                  { assignedFacultyId: facultyId },
+                  {
+                    status: WritingSubmissionStatus.pending,
+                    assignedFacultyId: null,
+                  },
+                ],
+              };
+
+    const items = await this.prisma.writingSubmission.findMany({
+      where,
+      orderBy: [{ submittedAt: 'asc' }],
+      include: {
+        student: { select: { id: true, fullName: true, email: true } },
+        assignedFaculty: { select: { id: true, fullName: true } },
+        score: true,
+        attempt: {
+          select: {
+            id: true,
+            mockTestId: true,
+            paper: { select: { id: true, title: true, skill: true } },
+          },
+        },
+      },
+      take: 100,
+    });
+
+    return {
+      items: items.map((row) => this.serializeSubmission(row)),
+      total: items.length,
+    };
+  }
+
+  async getSubmission(facultyId: string, submissionId: string) {
+    const row = await this.loadSubmission(submissionId);
+    this.assertCanView(facultyId, row);
+    return this.serializeSubmission(row, true);
+  }
+
+  async claim(facultyId: string, submissionId: string) {
+    const row = await this.loadSubmission(submissionId);
+    if (row.status === WritingSubmissionStatus.reviewed) {
+      throw new BadRequestException('Submission is already reviewed');
+    }
+    if (
+      row.assignedFacultyId &&
+      row.assignedFacultyId !== facultyId &&
+      row.status === WritingSubmissionStatus.in_review
+    ) {
+      throw new ForbiddenException('Another faculty member is reviewing this submission');
+    }
+
+    const updated = await this.prisma.writingSubmission.update({
+      where: { id: submissionId },
+      data: {
+        assignedFacultyId: facultyId,
+        status: WritingSubmissionStatus.in_review,
+      },
+      include: this.submissionInclude,
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: facultyId,
+        action: 'writing.claim',
+        target: submissionId,
+        metadata: { attemptId: row.attemptId, taskType: row.taskType },
+      },
+    });
+
+    return this.serializeSubmission(updated, true);
+  }
+
+  async score(facultyId: string, submissionId: string, dto: ScoreWritingDto) {
+    if (!dto.validateBands()) {
+      throw new BadRequestException('Each criterion must be a 0–9 band in 0.5 steps');
+    }
+
+    const row = await this.loadSubmission(submissionId);
+    if (row.status === WritingSubmissionStatus.reviewed && row.score) {
+      throw new BadRequestException('Submission already reviewed');
+    }
+    if (row.assignedFacultyId && row.assignedFacultyId !== facultyId) {
+      throw new ForbiddenException('This submission is assigned to another faculty member');
+    }
+
+    const average =
+      (dto.taskAchievement +
+        dto.coherenceCohesion +
+        dto.lexicalResource +
+        dto.grammarAccuracy) /
+      4;
+    const bandScore = roundIeltsBand(average);
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const submission = await tx.writingSubmission.update({
+        where: { id: submissionId },
+        data: {
+          assignedFacultyId: facultyId,
+          status: WritingSubmissionStatus.reviewed,
+        },
+      });
+
+      const score = await tx.writingScore.upsert({
+        where: { submissionId },
+        create: {
+          submissionId,
+          taskAchievement: dto.taskAchievement,
+          coherenceCohesion: dto.coherenceCohesion,
+          lexicalResource: dto.lexicalResource,
+          grammarAccuracy: dto.grammarAccuracy,
+          bandScore,
+          feedbackText: dto.feedbackText?.trim() || null,
+          reviewedById: facultyId,
+          reviewedAt: new Date(),
+        },
+        update: {
+          taskAchievement: dto.taskAchievement,
+          coherenceCohesion: dto.coherenceCohesion,
+          lexicalResource: dto.lexicalResource,
+          grammarAccuracy: dto.grammarAccuracy,
+          bandScore,
+          feedbackText: dto.feedbackText?.trim() || null,
+          reviewedById: facultyId,
+          reviewedAt: new Date(),
+        },
+      });
+
+      await this.applyAttemptBand(tx, submission.attemptId);
+      await this.notifyStudent(tx, submission, bandScore);
+
+      await tx.auditLog.create({
+        data: {
+          actorId: facultyId,
+          action: 'writing.score',
+          target: submissionId,
+          metadata: {
+            bandScore,
+            taskType: submission.taskType,
+            attemptId: submission.attemptId,
+          },
+        },
+      });
+
+      return score;
+    });
+
+    const fresh = await this.loadSubmission(submissionId);
+    return {
+      ...this.serializeSubmission(fresh, true),
+      savedBandScore: toNumber(result.bandScore),
+    };
+  }
+
+  /**
+   * Called when a writing attempt is finalized — creates task submissions and
+   * auto-assigns the least-loaded active faculty member.
+   */
+  async createSubmissionsForAttempt(attemptId: string) {
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        paper: {
+          include: { writingPrompts: { orderBy: { taskType: 'asc' } } },
+        },
+      },
+    });
+    if (!attempt) return [];
+    if (
+      attempt.paper.skill !== PaperSkill.writing &&
+      attempt.paper.skill !== PaperSkill.writing_task1 &&
+      attempt.paper.skill !== PaperSkill.writing_task2
+    ) {
+      return [];
+    }
+
+    const essays = parseEssays(attempt.essayText, attempt.paper.skill);
+    const facultyId = await this.pickFacultyId();
+
+    const taskTypes: WritingTaskType[] =
+      attempt.paper.skill === PaperSkill.writing
+        ? [WritingTaskType.task1, WritingTaskType.task2]
+        : attempt.paper.skill === PaperSkill.writing_task2
+          ? [WritingTaskType.task2]
+          : [WritingTaskType.task1];
+
+    // Prefer prompts on the paper when present.
+    const fromPrompts = attempt.paper.writingPrompts.map((p) => p.taskType);
+    const types = fromPrompts.length ? fromPrompts : taskTypes;
+
+    const created = [];
+    for (const taskType of types) {
+      const key = taskType === WritingTaskType.task2 ? 'task2' : 'task1';
+      const essayText = essays[key] || '';
+      const wordCount = countWords(essayText);
+
+      const row = await this.prisma.writingSubmission.upsert({
+        where: {
+          attemptId_taskType: { attemptId, taskType },
+        },
+        create: {
+          attemptId,
+          studentId: attempt.studentId,
+          taskType,
+          essayText,
+          wordCount,
+          status: WritingSubmissionStatus.pending,
+          assignedFacultyId: facultyId,
+          submittedAt: attempt.submittedAt ?? new Date(),
+        },
+        update: {
+          essayText,
+          wordCount,
+          submittedAt: attempt.submittedAt ?? new Date(),
+          // Keep existing assignment/status if already claimed or reviewed.
+        },
+      });
+      created.push(row);
+    }
+
+    if (attempt.mockTestId) {
+      await this.prisma.mockTestAssignment.updateMany({
+        where: {
+          mockTestId: attempt.mockTestId,
+          studentId: attempt.studentId,
+        },
+        data: {
+          writingReviewStatus: WritingReviewStatus.pending,
+          status: 'in_progress',
+        },
+      });
+    }
+
+    return created;
+  }
+
+  private async pickFacultyId(): Promise<string | null> {
+    const faculty = await this.prisma.user.findMany({
+      where: { role: UserRole.faculty, status: UserStatus.active },
+      select: { id: true },
+    });
+    if (!faculty.length) return null;
+
+    const open = await this.prisma.writingSubmission.groupBy({
+      by: ['assignedFacultyId'],
+      where: {
+        assignedFacultyId: { in: faculty.map((f) => f.id) },
+        status: {
+          in: [WritingSubmissionStatus.pending, WritingSubmissionStatus.in_review],
+        },
+      },
+      _count: { _all: true },
+    });
+    const load = new Map(open.map((row) => [row.assignedFacultyId!, row._count._all]));
+    faculty.sort(
+      (a, b) => (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0) || a.id.localeCompare(b.id),
+    );
+    return faculty[0]?.id ?? null;
+  }
+
+  private async applyAttemptBand(
+    tx: Prisma.TransactionClient,
+    attemptId: string,
+  ) {
+    const siblings = await tx.writingSubmission.findMany({
+      where: { attemptId },
+      include: { score: true },
+    });
+    if (!siblings.length) return;
+    if (siblings.some((s) => s.status !== WritingSubmissionStatus.reviewed || !s.score)) {
+      return;
+    }
+
+    const bands = siblings.map((s) => toNumber(s.score!.bandScore)!);
+    const writingBand = roundIeltsBand(
+      bands.reduce((sum, b) => sum + b, 0) / bands.length,
+    );
+
+    const attempt = await tx.testAttempt.update({
+      where: { id: attemptId },
+      data: { bandScore: writingBand },
+    });
+
+    if (attempt.mockTestId) {
+      const assignment = await tx.mockTestAssignment.findUnique({
+        where: {
+          mockTestId_studentId: {
+            mockTestId: attempt.mockTestId,
+            studentId: attempt.studentId,
+          },
+        },
+        include: {
+          mockTest: {
+            select: {
+              readingPaperId: true,
+              listeningPaperId: true,
+              writingPaperId: true,
+              writing1PaperId: true,
+              writing2PaperId: true,
+            },
+          },
+        },
+      });
+      if (!assignment) return;
+
+      const nextReading = toNumber(assignment.readingBandScore);
+      const nextListening = toNumber(assignment.listeningBandScore);
+      const mock = assignment.mockTest;
+      const readingDone = !mock.readingPaperId || nextReading != null;
+      const listeningDone = !mock.listeningPaperId || nextListening != null;
+      const writingConfigured = Boolean(
+        mock.writingPaperId || mock.writing1PaperId || mock.writing2PaperId,
+      );
+
+      const data: Prisma.MockTestAssignmentUpdateInput = {
+        writingBandScore: writingBand,
+        writingReviewStatus: WritingReviewStatus.completed,
+      };
+
+      if (writingConfigured && readingDone && listeningDone) {
+        const allBands = [nextReading, nextListening, writingBand].filter(
+          (score): score is number => score != null,
+        );
+        if (allBands.length) {
+          data.overallBandScore =
+            Math.round(
+              (allBands.reduce((sum, score) => sum + score, 0) / allBands.length) * 2,
+            ) / 2;
+        }
+        data.status = 'completed';
+        data.submittedAt = assignment.submittedAt ?? new Date();
+      }
+
+      await tx.mockTestAssignment.update({
+        where: { id: assignment.id },
+        data,
+      });
+    }
+  }
+
+  private async notifyStudent(
+    tx: Prisma.TransactionClient,
+    submission: { id: string; studentId: string; taskType: WritingTaskType; attemptId: string },
+    bandScore: number,
+  ) {
+    const part = submission.taskType === WritingTaskType.task2 ? 'Part 2' : 'Part 1';
+    await tx.notification.create({
+      data: {
+        userId: submission.studentId,
+        type: NotificationType.writing_reviewed,
+        title: `Writing ${part} reviewed`,
+        message: `Your Writing ${part} has been reviewed — Band ${bandScore.toFixed(1)}.`,
+        linkUrl: '/student/results',
+        metadata: {
+          submissionId: submission.id,
+          attemptId: submission.attemptId,
+          taskType: submission.taskType,
+          bandScore,
+        },
+      },
+    });
+  }
+
+  private readonly submissionInclude = {
+    student: { select: { id: true, fullName: true, email: true } },
+    assignedFaculty: { select: { id: true, fullName: true } },
+    score: true,
+    attempt: {
+      select: {
+        id: true,
+        mockTestId: true,
+        paper: {
+          select: {
+            id: true,
+            title: true,
+            skill: true,
+            writingPrompts: {
+              orderBy: { taskType: 'asc' as const },
+              select: {
+                taskType: true,
+                promptText: true,
+                chartImageUrl: true,
+                minWordCount: true,
+              },
+            },
+          },
+        },
+      },
+    },
+  } satisfies Prisma.WritingSubmissionInclude;
+
+  private async loadSubmission(submissionId: string) {
+    const row = await this.prisma.writingSubmission.findUnique({
+      where: { id: submissionId },
+      include: this.submissionInclude,
+    });
+    if (!row) throw new NotFoundException('Writing submission not found');
+    return row;
+  }
+
+  private assertCanView(
+    facultyId: string,
+    row: { assignedFacultyId: string | null; status: WritingSubmissionStatus },
+  ) {
+    if (row.assignedFacultyId === facultyId) return;
+    if (
+      row.status === WritingSubmissionStatus.pending &&
+      row.assignedFacultyId == null
+    ) {
+      return;
+    }
+    if (
+      row.status === WritingSubmissionStatus.pending &&
+      row.assignedFacultyId !== facultyId
+    ) {
+      // Still allow viewing pending assigned to someone else so faculty can coordinate;
+      // claiming will still enforce ownership for in_review.
+      return;
+    }
+    if (row.assignedFacultyId && row.assignedFacultyId !== facultyId) {
+      throw new ForbiddenException('This submission is assigned to another faculty member');
+    }
+  }
+
+  private serializeSubmission(
+    row: {
+      id: string;
+      attemptId: string;
+      studentId: string;
+      taskType: WritingTaskType;
+      essayText: string;
+      wordCount: number;
+      status: WritingSubmissionStatus;
+      assignedFacultyId: string | null;
+      submittedAt: Date;
+      student: { id: string; fullName: string; email: string };
+      assignedFaculty: { id: string; fullName: string } | null;
+      score: {
+        taskAchievement: Prisma.Decimal;
+        coherenceCohesion: Prisma.Decimal;
+        lexicalResource: Prisma.Decimal;
+        grammarAccuracy: Prisma.Decimal;
+        bandScore: Prisma.Decimal;
+        feedbackText: string | null;
+        reviewedAt: Date;
+      } | null;
+      attempt: {
+        id: string;
+        mockTestId: string | null;
+        paper: {
+          id: string;
+          title: string;
+          skill: PaperSkill;
+          writingPrompts?: Array<{
+            taskType: WritingTaskType;
+            promptText: string;
+            chartImageUrl: string | null;
+            minWordCount: number;
+          }>;
+        };
+      };
+    },
+    includeEssay = false,
+  ) {
+    const prompt =
+      row.attempt.paper.writingPrompts?.find((p) => p.taskType === row.taskType) ??
+      null;
+
+    return {
+      id: row.id,
+      attemptId: row.attemptId,
+      studentId: row.studentId,
+      taskType: row.taskType,
+      wordCount: row.wordCount,
+      status: row.status,
+      assignedFacultyId: row.assignedFacultyId,
+      submittedAt: row.submittedAt,
+      student: row.student,
+      assignedFaculty: row.assignedFaculty,
+      paper: {
+        id: row.attempt.paper.id,
+        title: row.attempt.paper.title,
+        skill: row.attempt.paper.skill,
+      },
+      mockTestId: row.attempt.mockTestId,
+      prompt: prompt
+        ? {
+            taskType: prompt.taskType,
+            promptText: prompt.promptText,
+            chartImageUrl: prompt.chartImageUrl,
+            minWordCount: prompt.minWordCount,
+          }
+        : null,
+      essayText: includeEssay ? row.essayText : undefined,
+      score: row.score
+        ? {
+            taskAchievement: toNumber(row.score.taskAchievement),
+            coherenceCohesion: toNumber(row.score.coherenceCohesion),
+            lexicalResource: toNumber(row.score.lexicalResource),
+            grammarAccuracy: toNumber(row.score.grammarAccuracy),
+            bandScore: toNumber(row.score.bandScore),
+            feedbackText: row.score.feedbackText,
+            reviewedAt: row.score.reviewedAt,
+          }
+        : null,
+    };
+  }
+}

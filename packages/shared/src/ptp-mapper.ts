@@ -38,6 +38,9 @@ export type PtpPart = {
   part: number;
   title?: string;
   passage_md?: string;
+  audio_url?: string;
+  transcript_md?: string;
+  duration_seconds?: number;
 };
 
 export type PtpPaper = {
@@ -640,7 +643,8 @@ function classify(q: PtpQuestion): Family {
   if (
     code === 'matching_information' ||
     code === 'list_of_headings' ||
-    code === 'matching_table'
+    code === 'matching_table' ||
+    code === 'matching_features'
   ) {
     return 'matching';
   }
@@ -1214,21 +1218,34 @@ export function mapPtpQuestion(q: PtpQuestion): MappedPtpQuestion {
 export function mapPtpPaper(paper: PtpPaper): {
   sourceKey: string;
   title: string;
-  skill: 'reading';
+  skill: 'reading' | 'listening';
   durationMinutes?: number;
-  sections: Array<{ orderIndex: number; title: string; passageText: string }>;
+  sections: Array<{
+    orderIndex: number;
+    title: string;
+    passageText?: string;
+    audioUrl?: string;
+    transcriptText?: string;
+    durationSeconds?: number;
+  }>;
   questions: MappedPtpQuestion[];
 } {
-  if (paper.module !== 'reading') {
+  if (paper.module !== 'reading' && paper.module !== 'listening') {
     throw new Error(`Unsupported module: ${paper.module}`);
   }
 
+  const skill = paper.module === 'listening' ? 'listening' : 'reading';
   const sections = [...paper.parts]
     .sort((a, b) => a.part - b.part)
     .map((part) => ({
       orderIndex: part.part,
-      title: clean(part.title) || `Passage ${part.part}`,
+      title:
+        clean(part.title) ||
+        (skill === 'listening' ? `Part ${part.part}` : `Passage ${part.part}`),
       passageText: String(part.passage_md ?? ''),
+      audioUrl: part.audio_url,
+      transcriptText: part.transcript_md,
+      durationSeconds: part.duration_seconds,
     }));
 
   const deduped = dedupePtpQuestions(paper.questions);
@@ -1249,7 +1266,7 @@ export function mapPtpPaper(paper: PtpPaper): {
   return {
     sourceKey: paper.id,
     title: clean(paper.title) || paper.id,
-    skill: 'reading',
+    skill,
     durationMinutes: paper.duration_minutes,
     sections,
     questions,

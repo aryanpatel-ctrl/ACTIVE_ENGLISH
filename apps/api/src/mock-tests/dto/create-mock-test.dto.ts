@@ -34,6 +34,10 @@ export class CreateMockTestDto {
 
   @IsOptional()
   @IsUUID()
+  writingPaperId?: string;
+
+  @IsOptional()
+  @IsUUID()
   writing1PaperId?: string;
 
   @IsOptional()

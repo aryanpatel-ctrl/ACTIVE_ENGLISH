@@ -3,6 +3,8 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { UserRole } from '@ielts/shared';
@@ -24,6 +26,11 @@ export class StudentController {
     return this.studentService.overview(user.id);
   }
 
+  @Get('progress')
+  progress(@CurrentUser() user: RequestUser) {
+    return this.studentService.getProgress(user.id);
+  }
+
   @Get('assignments')
   listAssignments(@CurrentUser() user: RequestUser) {
     return this.studentService.listAssignments(user.id);
@@ -38,12 +45,33 @@ export class StudentController {
   }
 
   @Get('practice/papers')
-  listPracticePapers() {
-    return this.studentService.listPracticePapers();
+  listPracticePapers(
+    @Query('skill')
+    skill?: 'reading' | 'listening' | 'writing' | 'writing_task1' | 'writing_task2',
+  ) {
+    return this.studentService.listPracticePapers(skill);
   }
 
   @Get('practice/papers/:id')
   getPracticePaper(@Param('id', ParseUUIDPipe) id: string) {
     return this.studentService.getPracticePaper(id);
+  }
+
+  @Get('notifications')
+  listNotifications(@CurrentUser() user: RequestUser) {
+    return this.studentService.listNotifications(user.id);
+  }
+
+  @Post('notifications/read-all')
+  markAllNotificationsRead(@CurrentUser() user: RequestUser) {
+    return this.studentService.markAllNotificationsRead(user.id);
+  }
+
+  @Post('notifications/:id/read')
+  markNotificationRead(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.studentService.markNotificationRead(user.id, id);
   }
 }

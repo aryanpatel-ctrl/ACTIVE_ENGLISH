@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { UserRole } from '@ielts/shared';
-import ReadingCbtLayout from '@/components/reading';
+import CbtExamView from '@/components/exam/CbtExamView';
 import { fetchMe, getPaper, getStoredAuth, logoutRequest } from '@/lib/auth-client';
 
 export default function AdminPaperPreviewPage() {
@@ -69,7 +69,8 @@ export default function AdminPaperPreviewPage() {
   }
 
   return (
-    <ReadingCbtLayout
+    <CbtExamView
+      skill={paper.skill}
       paperTitle={paper.title}
       sections={paper.sections}
       questions={paper.paperQuestions.map((row) => ({
@@ -78,6 +79,7 @@ export default function AdminPaperPreviewPage() {
         sectionId: row.sectionId,
         question: row.question,
       }))}
+      showTranscript={paper.skill === 'listening'}
       exitHref="/admin/papers"
       exitLabel="← Papers"
     />

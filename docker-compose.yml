@@ -1,10 +1,8 @@
-# Optional local infra. Preferred DB is Neon — set DATABASE_URL in apps/api/.env
-# Postgres below is only needed if you are not using Neon:
-#   docker compose --profile local-db up -d
+# Local Postgres + Redis. App defaults to Docker Postgres on :5435 for low latency.
+# Start: docker compose up -d
 services:
   postgres:
-    profiles: ['local-db']
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: ielts-postgres
     restart: unless-stopped
     ports:
@@ -14,7 +12,8 @@ services:
       POSTGRES_PASSWORD: ielts
       POSTGRES_DB: ielts_cbt
     volumes:
-      - ielts_pg_data:/var/lib/postgresql/data
+      # Postgres 18+ images expect the mount at /var/lib/postgresql (not .../data)
+      - ielts_pg_data:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ielts -d ielts_cbt']
       interval: 5s

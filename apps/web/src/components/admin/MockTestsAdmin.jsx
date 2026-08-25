@@ -81,7 +81,7 @@ export default function MockTestsAdmin() {
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Assessment operations</p>
           <h1 className="text-3xl font-semibold tracking-[-0.04em]">Mock tests</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Assemble four-skill mocks from published papers, choose the audience, and verify launch readiness.
+            Assemble Reading + Listening mocks from published papers, choose the audience, and launch when ready. Writing slots stay optional until Phase 4.
           </p>
         </div>
         <Button asChild>
@@ -120,6 +120,7 @@ export default function MockTestsAdmin() {
               const selected = [
                 mock.readingPaperId,
                 mock.listeningPaperId,
+                mock.writingPaperId,
                 mock.writing1PaperId,
                 mock.writing2PaperId,
               ].filter(Boolean).length;
@@ -140,7 +141,7 @@ export default function MockTestsAdmin() {
                         {mock.status === 'draft' || mock.status === 'scheduled' ? (
                           <span className="inline-flex items-center gap-1.5"><CircleAlert className="size-3.5" /> {selected}/4 papers selected</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5"><CircleAlert className="size-3.5" /> Results available</span>
+                          <span className="inline-flex items-center gap-1.5"><CircleAlert className="size-3.5" /> Open analytics for completion & bands</span>
                         )}
                       </div>
                     </div>
@@ -148,7 +149,7 @@ export default function MockTestsAdmin() {
                   <div className="flex flex-wrap gap-2">
                     {showResults ? (
                       <Button asChild size="sm">
-                        <Link href={`/admin/mocks/${mock.id}/results`}>View results</Link>
+                        <Link href={`/admin/mocks/${mock.id}/results`}>Analytics</Link>
                       </Button>
                     ) : null}
                     <Button asChild variant="secondary" size="sm">

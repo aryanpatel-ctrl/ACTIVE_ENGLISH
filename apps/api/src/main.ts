@@ -1,9 +1,24 @@
+import { config as loadEnv } from 'dotenv';
+import { resolve } from 'path';
+
+// Force apps/api/.env over any inherited shell DATABASE_URL (e.g. leftover Neon).
+loadEnv({ path: resolve(process.cwd(), '.env'), override: true });
+loadEnv({ path: resolve(__dirname, '../.env'), override: true });
+
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
 
   app.enableCors({
     origin: process.env.CORS_ORIGIN?.split(',') ?? ['http://localhost:3000'],
@@ -19,6 +34,16 @@ async function bootstrap() {
   );
 
   app.setGlobalPrefix('api');
+
+  const dbHost = (() => {
+    try {
+      return new URL(process.env.DATABASE_URL ?? '').host;
+    } catch {
+      return 'unknown';
+    }
+  })();
+  // eslint-disable-next-line no-console
+  console.log(`Prisma DATABASE host: ${dbHost}`);
 
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port);

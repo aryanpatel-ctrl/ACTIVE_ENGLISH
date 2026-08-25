@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="520" viewBox="0 0 920 520" role="img" aria-labelledby="title desc">
+  <title id="title">Average daily commute time by transport mode, 2015 and 2025</title>
+  <desc id="desc">Grouped bar chart comparing commute minutes for bus, train, car, bicycle and walk in 2015 and 2025.</desc>
+  <rect width="920" height="520" fill="#ffffff"/>
+  <text x="460" y="36" text-anchor="middle" font-family="Georgia, serif" font-size="20" font-weight="700" fill="#222">Average daily commute time (minutes) by transport mode</text>
+  <text x="460" y="60" text-anchor="middle" font-family="Georgia, serif" font-size="14" fill="#555">City survey results for 2015 and 2025</text>
+
+  <!-- axes -->
+  <line x1="90" y1="100" x2="90" y2="420" stroke="#333" stroke-width="1.5"/>
+  <line x1="90" y1="420" x2="860" y2="420" stroke="#333" stroke-width="1.5"/>
+
+  <!-- y grid + labels (0-60) -->
+  <g font-family="Arial, sans-serif" font-size="12" fill="#444">
+    <line x1="90" y1="420" x2="860" y2="420" stroke="#e6e6e6"/>
+    <text x="78" y="424" text-anchor="end">0</text>
+    <line x1="90" y1="366" x2="860" y2="366" stroke="#ececec"/>
+    <text x="78" y="370" text-anchor="end">10</text>
+    <line x1="90" y1="312" x2="860" y2="312" stroke="#ececec"/>
+    <text x="78" y="316" text-anchor="end">20</text>
+    <line x1="90" y1="258" x2="860" y2="258" stroke="#ececec"/>
+    <text x="78" y="262" text-anchor="end">30</text>
+    <line x1="90" y1="204" x2="860" y2="204" stroke="#ececec"/>
+    <text x="78" y="208" text-anchor="end">40</text>
+    <line x1="90" y1="150" x2="860" y2="150" stroke="#ececec"/>
+    <text x="78" y="154" text-anchor="end">50</text>
+    <line x1="90" y1="96" x2="860" y2="96" stroke="#ececec"/>
+    <text x="78" y="100" text-anchor="end">60</text>
+  </g>
+  <text x="28" y="270" transform="rotate(-90 28 270)" font-family="Arial, sans-serif" font-size="13" fill="#333">Minutes</text>
+
+  <!-- Bars: scale 1 min = 5.4 px; baseline y=420 -->
+  <!-- Bus 42 / 38 -->
+  <rect x="130" y="193.2" width="36" height="226.8" fill="#2f5d8c"/>
+  <rect x="172" y="214.8" width="36" height="205.2" fill="#c45c26"/>
+  <!-- Train 35 / 29 -->
+  <rect x="280" y="231" width="36" height="189" fill="#2f5d8c"/>
+  <rect x="322" y="263.4" width="36" height="156.6" fill="#c45c26"/>
+  <!-- Car 48 / 52 -->
+  <rect x="430" y="160.8" width="36" height="259.2" fill="#2f5d8c"/>
+  <rect x="472" y="139.2" width="36" height="280.8" fill="#c45c26"/>
+  <!-- Bicycle 22 / 18 -->
+  <rect x="580" y="301.2" width="36" height="118.8" fill="#2f5d8c"/>
+  <rect x="622" y="322.8" width="36" height="97.2" fill="#c45c26"/>
+  <!-- Walk 15 / 14 -->
+  <rect x="730" y="339" width="36" height="81" fill="#2f5d8c"/>
+  <rect x="772" y="344.4" width="36" height="75.6" fill="#c45c26"/>
+
+  <g font-family="Arial, sans-serif" font-size="13" fill="#222" text-anchor="middle">
+    <text x="169" y="444">Bus</text>
+    <text x="319" y="444">Train</text>
+    <text x="469" y="444">Car</text>
+    <text x="619" y="444">Bicycle</text>
+    <text x="769" y="444">Walk</text>
+  </g>
+
+  <!-- legend -->
+  <rect x="700" y="78" width="14" height="14" fill="#2f5d8c"/>
+  <text x="722" y="90" font-family="Arial, sans-serif" font-size="13" fill="#222">2015</text>
+  <rect x="780" y="78" width="14" height="14" fill="#c45c26"/>
+  <text x="802" y="90" font-family="Arial, sans-serif" font-size="13" fill="#222">2025</text>
+</svg>

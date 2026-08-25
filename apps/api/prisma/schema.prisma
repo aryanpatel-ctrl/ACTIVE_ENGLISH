@@ -23,6 +23,7 @@ enum UserStatus {
 enum PaperSkill {
   reading
   listening
+  writing
   writing_task1
   writing_task2
 }
@@ -53,6 +54,18 @@ enum WritingReviewStatus {
   completed
 }
 
+enum WritingSubmissionStatus {
+  pending
+  in_review
+  reviewed
+}
+
+enum NotificationType {
+  writing_reviewed
+  mock_test_assigned
+  general
+}
+
 enum MockAudienceMode {
   all
   selected
@@ -73,6 +86,13 @@ enum WritingTaskType {
   task2
 }
 
+enum AttemptStatus {
+  in_progress
+  submitted
+  auto_submitted
+  expired
+}
+
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   email        String     @unique
@@ -83,11 +103,16 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  refreshTokens    RefreshToken[]
-  auditLogs        AuditLog[]           @relation("AuditActor")
-  papersCreated    Paper[]              @relation("PaperCreator")
-  mockTestsCreated MockTest[]           @relation("MockTestCreator")
-  mockAssignments  MockTestAssignment[] @relation("MockAssignmentStudent")
+  refreshTokens           RefreshToken[]
+  auditLogs               AuditLog[]            @relation("AuditActor")
+  papersCreated           Paper[]               @relation("PaperCreator")
+  mockTestsCreated        MockTest[]            @relation("MockTestCreator")
+  mockAssignments         MockTestAssignment[]  @relation("MockAssignmentStudent")
+  testAttempts            TestAttempt[]         @relation("AttemptStudent")
+  writingSubmissions      WritingSubmission[]   @relation("WritingSubmissionStudent")
+  assignedWritingReviews  WritingSubmission[]   @relation("WritingSubmissionFaculty")
+  writingScoresReviewed   WritingScore[]        @relation("WritingScoreReviewer")
+  notifications           Notification[]
 
   @@map("users")
 }
@@ -117,6 +142,7 @@ model AuditLog {
   actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([actorId])
+  @@index([action, createdAt])
   @@index([createdAt])
   @@map("audit_logs")
 }
@@ -135,11 +161,13 @@ model Paper {
   creator            User?           @relation("PaperCreator", fields: [createdBy], references: [id], onDelete: SetNull)
   sections           Section[]
   paperQuestions     PaperQuestion[]
-  writingPrompt      WritingPrompt?
+  writingPrompts     WritingPrompt[]
   readingMockTests   MockTest[]      @relation("MockTestReadingPaper")
   listeningMockTests MockTest[]      @relation("MockTestListeningPaper")
+  writingMockTests   MockTest[]      @relation("MockTestWritingPaper")
   writing1MockTests  MockTest[]      @relation("MockTestWriting1Paper")
   writing2MockTests  MockTest[]      @relation("MockTestWriting2Paper")
+  testAttempts       TestAttempt[]
 
   @@index([skill, status])
   @@map("papers")
@@ -177,6 +205,7 @@ model Question {
   updatedAt    DateTime      @updatedAt @map("updated_at")
 
   paperQuestions PaperQuestion[]
+  answers        Answer[]
 
   @@index([skill, questionType])
   @@map("questions")
@@ -199,7 +228,7 @@ model PaperQuestion {
 
 model WritingPrompt {
   id            String          @id @default(uuid()) @db.Uuid
-  paperId       String          @unique @map("paper_id") @db.Uuid
+  paperId       String          @map("paper_id") @db.Uuid
   taskType      WritingTaskType @map("task_type")
   promptText    String          @map("prompt_text") @db.Text
   chartImageUrl String?         @map("chart_image_url")
@@ -209,6 +238,7 @@ model WritingPrompt {
 
   paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
 
+  @@unique([paperId, taskType])
   @@map("writing_prompts")
 }
 
@@ -218,6 +248,7 @@ model MockTest {
   instructions      String?          @db.Text
   readingPaperId    String?          @map("reading_paper_id") @db.Uuid
   listeningPaperId  String?          @map("listening_paper_id") @db.Uuid
+  writingPaperId    String?          @map("writing_paper_id") @db.Uuid
   writing1PaperId   String?          @map("writing1_paper_id") @db.Uuid
   writing2PaperId   String?          @map("writing2_paper_id") @db.Uuid
   createdById       String           @map("created_by") @db.Uuid
@@ -230,18 +261,147 @@ model MockTest {
 
   readingPaper   Paper?               @relation("MockTestReadingPaper", fields: [readingPaperId], references: [id], onDelete: Restrict)
   listeningPaper Paper?               @relation("MockTestListeningPaper", fields: [listeningPaperId], references: [id], onDelete: Restrict)
+  writingPaper   Paper?               @relation("MockTestWritingPaper", fields: [writingPaperId], references: [id], onDelete: Restrict)
   writing1Paper  Paper?               @relation("MockTestWriting1Paper", fields: [writing1PaperId], references: [id], onDelete: Restrict)
   writing2Paper  Paper?               @relation("MockTestWriting2Paper", fields: [writing2PaperId], references: [id], onDelete: Restrict)
   createdBy      User                 @relation("MockTestCreator", fields: [createdById], references: [id], onDelete: Restrict)
   assignments    MockTestAssignment[]
+  testAttempts   TestAttempt[]
 
   @@index([status, scheduledLaunchAt])
   @@index([createdById])
   @@index([readingPaperId])
   @@index([listeningPaperId])
+  @@index([writingPaperId])
   @@index([writing1PaperId])
   @@index([writing2PaperId])
   @@map("mock_tests")
+}
+
+model TestAttempt {
+  id              String        @id @default(uuid()) @db.Uuid
+  studentId       String        @map("student_id") @db.Uuid
+  paperId         String        @map("paper_id") @db.Uuid
+  mockTestId      String?       @map("mock_test_id") @db.Uuid
+  startedAt       DateTime      @default(now()) @map("started_at")
+  durationSeconds Int           @map("duration_seconds")
+  serverDeadline  DateTime      @map("server_deadline")
+  status          AttemptStatus @default(in_progress)
+  rawScore        Decimal?      @map("raw_score") @db.Decimal(6, 2)
+  maxScore        Decimal?      @map("max_score") @db.Decimal(6, 2)
+  bandScore       Decimal?      @map("band_score") @db.Decimal(3, 1)
+  essayText       String?       @map("essay_text") @db.Text
+  wordCount       Int?          @map("word_count")
+  submittedAt     DateTime?     @map("submitted_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  student             User                @relation("AttemptStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  paper               Paper               @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  mockTest            MockTest?           @relation(fields: [mockTestId], references: [id], onDelete: SetNull)
+  answers             Answer[]
+  writingSubmissions  WritingSubmission[]
+  integrityEvents     AttemptIntegrityEvent[]
+
+  @@index([studentId, paperId, status])
+  @@index([serverDeadline, status])
+  @@index([mockTestId])
+  @@map("test_attempts")
+}
+
+model AttemptIntegrityEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  attemptId String   @map("attempt_id") @db.Uuid
+  eventType String   @map("event_type")
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  attempt TestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("attempt_integrity_events")
+}
+
+model WritingSubmission {
+  id                String                  @id @default(uuid()) @db.Uuid
+  attemptId         String                  @map("attempt_id") @db.Uuid
+  studentId         String                  @map("student_id") @db.Uuid
+  taskType          WritingTaskType         @map("task_type")
+  essayText         String                  @map("essay_text") @db.Text
+  wordCount         Int                     @default(0) @map("word_count")
+  status            WritingSubmissionStatus @default(pending)
+  assignedFacultyId String?                 @map("assigned_faculty_id") @db.Uuid
+  submittedAt       DateTime                @default(now()) @map("submitted_at")
+  createdAt         DateTime                @default(now()) @map("created_at")
+  updatedAt         DateTime                @updatedAt @map("updated_at")
+
+  attempt         TestAttempt   @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  student         User          @relation("WritingSubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  assignedFaculty User?         @relation("WritingSubmissionFaculty", fields: [assignedFacultyId], references: [id], onDelete: SetNull)
+  score           WritingScore?
+
+  @@unique([attemptId, taskType])
+  @@index([status, assignedFacultyId])
+  @@index([studentId, status])
+  @@index([assignedFacultyId, status])
+  @@map("writing_submissions")
+}
+
+model WritingScore {
+  id                String   @id @default(uuid()) @db.Uuid
+  submissionId      String   @unique @map("submission_id") @db.Uuid
+  taskAchievement   Decimal  @map("task_achievement") @db.Decimal(3, 1)
+  coherenceCohesion Decimal  @map("coherence_cohesion") @db.Decimal(3, 1)
+  lexicalResource   Decimal  @map("lexical_resource") @db.Decimal(3, 1)
+  grammarAccuracy   Decimal  @map("grammar_accuracy") @db.Decimal(3, 1)
+  bandScore         Decimal  @map("band_score") @db.Decimal(3, 1)
+  feedbackText      String?  @map("feedback_text") @db.Text
+  reviewedById      String   @map("reviewed_by") @db.Uuid
+  reviewedAt        DateTime @default(now()) @map("reviewed_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  submission WritingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewedBy User              @relation("WritingScoreReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([reviewedById])
+  @@map("writing_scores")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  title     String
+  message   String           @db.Text
+  linkUrl   String?          @map("link_url")
+  isRead    Boolean          @default(false) @map("is_read")
+  metadata  Json?
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model Answer {
+  id            String   @id @default(uuid()) @db.Uuid
+  attemptId     String   @map("attempt_id") @db.Uuid
+  questionId    String   @map("question_id") @db.Uuid
+  studentAnswer Json     @map("student_answer")
+  isCorrect     Boolean? @map("is_correct")
+  marksAwarded  Decimal? @map("marks_awarded") @db.Decimal(6, 2)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  attempt  TestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question    @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+  @@map("answers")
 }
 
 model MockTestAssignment {

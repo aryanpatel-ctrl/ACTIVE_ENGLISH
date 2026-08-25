@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { getStudentAssignment } from '@/lib/auth-client';
+import { useParams, useRouter } from 'next/navigation';
+import { getStudentAssignment, startAttempt } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -14,10 +14,12 @@ import {
 
 export default function StudentMockDetail() {
   const params = useParams();
+  const router = useRouter();
   const assignmentId = params?.id;
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [starting, setStarting] = useState('');
 
   useEffect(() => {
     if (!assignmentId) return undefined;
@@ -42,6 +44,28 @@ export default function StudentMockDetail() {
     };
   }, [assignmentId]);
 
+  const handleStartSkill = async (skill) => {
+    const paperId =
+      skill === 'listening'
+        ? data?.papers?.listening?.id
+        : skill === 'writing'
+          ? data?.papers?.writing?.id
+          : data?.papers?.reading?.id;
+    if (!paperId) return;
+    setStarting(skill);
+    setError('');
+    try {
+      const attempt = await startAttempt({
+        paperId,
+        mockTestId: data.mockTest.id,
+      });
+      router.push(`/student/attempts/${attempt.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to start ${skill}`);
+      setStarting('');
+    }
+  };
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -52,7 +76,7 @@ export default function StudentMockDetail() {
     );
   }
 
-  if (error || !data) {
+  if ((error && !data) || !data) {
     return (
       <div className="space-y-4">
         <Button asChild variant="ghost" size="sm">
@@ -65,6 +89,16 @@ export default function StudentMockDetail() {
     );
   }
 
+  const mockOpen =
+    data.mockTest?.status === 'live' ||
+    (data.mockTest?.status === 'scheduled' &&
+      (!data.mockTest?.scheduledLaunchAt ||
+        new Date(data.mockTest.scheduledLaunchAt).getTime() <= Date.now()));
+  const mockClosed =
+    data.mockTest?.availableUntil &&
+    new Date(data.mockTest.availableUntil).getTime() <= Date.now();
+  const canStartAttempts = mockOpen && !mockClosed;
+
   const papers = [
     { key: 'reading', label: 'Reading', paper: data.papers?.reading, band: data.readingBandScore },
     {
@@ -74,15 +108,9 @@ export default function StudentMockDetail() {
       band: data.listeningBandScore,
     },
     {
-      key: 'writing1',
-      label: 'Writing Task 1',
-      paper: data.papers?.writing1,
-      band: data.writingBandScore,
-    },
-    {
-      key: 'writing2',
-      label: 'Writing Task 2',
-      paper: data.papers?.writing2,
+      key: 'writing',
+      label: 'Writing (Part 1 + Part 2)',
+      paper: data.papers?.writing,
       band: data.writingBandScore,
     },
   ];
@@ -104,13 +132,34 @@ export default function StudentMockDetail() {
               </p>
             ) : null}
           </div>
-          <span
-            className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${assignmentStatusTone(data.status)}`}
-          >
-            {assignmentStatusLabel(data.status)}
-          </span>
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full border border-border bg-white px-2.5 py-1 text-[11px] font-semibold capitalize text-muted-foreground">
+              Mock: {data.mockTest.status}
+            </span>
+            <span
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${assignmentStatusTone(data.status)}`}
+            >
+              {assignmentStatusLabel(data.status)}
+            </span>
+          </div>
         </div>
       </div>
+
+      {error ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      ) : null}
+
+      {!canStartAttempts ? (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          {mockClosed
+            ? 'This mock’s availability window has ended.'
+            : data.mockTest.status === 'scheduled'
+              ? 'This mock is scheduled but not open yet. Come back at the start time.'
+              : 'This mock is not live yet. Wait for your admin to launch it.'}
+        </section>
+      ) : null}
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
@@ -128,7 +177,7 @@ export default function StudentMockDetail() {
         ))}
       </section>
 
-      <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <section className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
         {data.attemptEngineNote}
       </section>
 
@@ -152,14 +201,51 @@ export default function StudentMockDetail() {
                 <p className="text-sm font-semibold">{formatBand(item.band)}</p>
               </div>
               {item.key === 'reading' && item.paper?.id ? (
-                <Button asChild className="mt-4" size="sm">
-                  <Link href={`/student/practice/${item.paper.id}`}>
-                    Open Reading practice
-                  </Link>
+                <Button
+                  className="mt-4"
+                  size="sm"
+                  disabled={Boolean(starting) || !canStartAttempts}
+                  onClick={() => handleStartSkill('reading')}
+                >
+                  {starting === 'reading'
+                    ? 'Starting…'
+                    : data.readingBandScore != null
+                      ? 'Resume / retake Reading'
+                      : 'Start Reading attempt'}
+                </Button>
+              ) : item.key === 'listening' && item.paper?.id ? (
+                <Button
+                  className="mt-4"
+                  size="sm"
+                  disabled={Boolean(starting) || !canStartAttempts}
+                  onClick={() => handleStartSkill('listening')}
+                >
+                  {starting === 'listening'
+                    ? 'Starting…'
+                    : data.listeningBandScore != null
+                      ? 'Resume / retake Listening'
+                      : 'Start Listening attempt'}
+                </Button>
+              ) : item.key === 'writing' && item.paper?.id ? (
+                <Button
+                  className="mt-4"
+                  size="sm"
+                  disabled={Boolean(starting) || !canStartAttempts}
+                  onClick={() => handleStartSkill('writing')}
+                >
+                  {starting === 'writing'
+                    ? 'Starting…'
+                    : data.writingBandScore != null
+                      ? 'Resume / retake Writing'
+                      : 'Start Writing attempt'}
                 </Button>
               ) : (
                 <p className="mt-4 text-xs text-muted-foreground">
-                  Timed attempt unlocks with the attempt engine.
+                  {item.key === 'writing'
+                    ? 'Attach a published Writing paper to this mock to start.'
+                    : item.key === 'listening'
+                      ? 'Attach a published Listening paper to this mock to start.'
+                      : 'Paper not attached yet.'}
                 </p>
               )}
             </li>

@@ -12,6 +12,15 @@ import {
   Loader2,
   UsersRound,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { getMockResults } from '@/lib/auth-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -106,6 +115,16 @@ export default function MockResults({ mockId }) {
     });
   }, [data, search, statusFilter]);
 
+  const skillChartData = useMemo(
+    () =>
+      (data?.charts?.skillAverages ?? []).map((row) => ({
+        name: row.name,
+        average: row.average ?? 0,
+        hasData: row.average != null,
+      })),
+    [data],
+  );
+
   if (loading) {
     return (
       <div className="space-y-5">
@@ -128,7 +147,7 @@ export default function MockResults({ mockId }) {
     );
   }
 
-  const { mock, summary } = data;
+  const { mock, summary, charts } = data;
 
   return (
     <div className="space-y-6">
@@ -140,16 +159,24 @@ export default function MockResults({ mockId }) {
             </Link>
           </Button>
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-            Mock operations
+            Mock analytics
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-semibold tracking-[-0.04em]">{mock.title}</h1>
-            <Badge variant={mock.status === 'completed' || mock.status === 'live' ? 'success' : mock.status === 'cancelled' ? 'outline' : 'warning'}>
+            <Badge
+              variant={
+                mock.status === 'completed' || mock.status === 'live'
+                  ? 'success'
+                  : mock.status === 'cancelled'
+                    ? 'outline'
+                    : 'warning'
+              }
+            >
               {mock.status}
             </Badge>
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Assignment progress, skill band scores, and writing review backlog for this mock.
+            Completion, skill averages, writing review backlog, and per-student bands.
           </p>
         </div>
         <Button asChild variant="secondary">
@@ -163,7 +190,9 @@ export default function MockResults({ mockId }) {
             <div>
               <p className="text-xs font-medium text-muted-foreground">Assigned</p>
               <p className="mt-3 text-3xl font-semibold tracking-[-0.05em]">{summary.assigned}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Students on this mock</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {summary.attemptRate ?? 0}% started
+              </p>
             </div>
             <span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground">
               <UsersRound className="size-4" />
@@ -173,10 +202,12 @@ export default function MockResults({ mockId }) {
         <Card className="p-5">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-xs font-medium text-muted-foreground">Attempted</p>
-              <p className="mt-3 text-3xl font-semibold tracking-[-0.05em]">{summary.attempted}</p>
+              <p className="text-xs font-medium text-muted-foreground">Completion</p>
+              <p className="mt-3 text-3xl font-semibold tracking-[-0.05em]">
+                {summary.completionRate}%
+              </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {summary.completed} completed · {summary.completionRate}% done
+                {summary.completed} completed · {summary.inProgress} in progress
               </p>
             </div>
             <span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground">
@@ -191,7 +222,11 @@ export default function MockResults({ mockId }) {
               <p className="mt-3 text-3xl font-semibold tracking-[-0.05em]">
                 {formatBand(summary.averageOverall)}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">From completed overall bands</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                R {formatBand(summary.averageReading)} · L{' '}
+                {formatBand(summary.averageListening)} · W{' '}
+                {formatBand(summary.averageWriting)}
+              </p>
             </div>
             <span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground">
               <BarChart3 className="size-4" />
@@ -205,7 +240,9 @@ export default function MockResults({ mockId }) {
               <p className="mt-3 text-3xl font-semibold tracking-[-0.05em]">
                 {summary.pendingWritingReviews}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">Waiting for faculty marking</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {summary.writingReviewsCompleted ?? 0} reviewed
+              </p>
             </div>
             <span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground">
               <FilePenLine className="size-4" />
@@ -213,6 +250,94 @@ export default function MockResults({ mockId }) {
           </div>
         </Card>
       </section>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <div>
+              <h2 className="font-semibold">Attempt status</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                How far students have progressed on this mock.
+              </p>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={charts?.statusBreakdown ?? []}
+                  margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={11} />
+                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} fontSize={10} />
+                  <Tooltip cursor={{ fill: 'var(--secondary)' }} />
+                  <Bar dataKey="count" name="Students" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <h2 className="font-semibold">Average band by skill</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Institute averages from scored assignments on this mock.
+              </p>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={skillChartData}
+                  margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={11} />
+                  <YAxis domain={[0, 9]} axisLine={false} tickLine={false} fontSize={10} />
+                  <Tooltip
+                    formatter={(value, _name, item) =>
+                      item?.payload?.hasData ? [Number(value).toFixed(1), 'Average'] : ['—', 'Average']
+                    }
+                    cursor={{ fill: 'var(--secondary)' }}
+                  />
+                  <Bar dataKey="average" name="Average" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div>
+            <h2 className="font-semibold">Overall band distribution</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Count of students at each overall band (0.5 steps).
+            </p>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={charts?.overallDistribution ?? []}
+                margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="band" axisLine={false} tickLine={false} fontSize={10} />
+                <YAxis allowDecimals={false} axisLine={false} tickLine={false} fontSize={10} />
+                <Tooltip cursor={{ fill: 'var(--secondary)' }} />
+                <Bar dataKey="count" name="Students" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card className="overflow-hidden">
         <CardHeader>
@@ -272,10 +397,18 @@ export default function MockResults({ mockId }) {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-semibold tabular-nums">{formatBand(student.readingBandScore)}</td>
-                    <td className="px-4 py-3 font-semibold tabular-nums">{formatBand(student.listeningBandScore)}</td>
-                    <td className="px-4 py-3 font-semibold tabular-nums">{formatBand(student.writingBandScore)}</td>
-                    <td className="px-4 py-3 font-semibold tabular-nums">{formatBand(student.overallBandScore)}</td>
+                    <td className="px-4 py-3 font-semibold tabular-nums">
+                      {formatBand(student.readingBandScore)}
+                    </td>
+                    <td className="px-4 py-3 font-semibold tabular-nums">
+                      {formatBand(student.listeningBandScore)}
+                    </td>
+                    <td className="px-4 py-3 font-semibold tabular-nums">
+                      {formatBand(student.writingBandScore)}
+                    </td>
+                    <td className="px-4 py-3 font-semibold tabular-nums">
+                      {formatBand(student.overallBandScore)}
+                    </td>
                     <td className="px-4 py-3">
                       <Badge variant={attemptVariant(student.status)}>
                         {student.status === 'in_progress' ? (
@@ -293,7 +426,9 @@ export default function MockResults({ mockId }) {
                         {reviewLabel(student.writingReviewStatus)}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{formatSubmitted(student.submittedAt)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {formatSubmitted(student.submittedAt)}
+                    </td>
                   </tr>
                 ))
               ) : (
@@ -307,13 +442,9 @@ export default function MockResults({ mockId }) {
             </tbody>
           </table>
         </div>
-      </Card>
-
-      <Card>
-        <CardContent className="flex flex-col gap-2 p-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="flex items-center justify-between border-t border-border px-5 py-3 text-sm text-muted-foreground">
           <p>
-            Demo operational data is seeded for institute walkthroughs. Live scoring and writing review
-            workflows will replace these values when the attempt engines ship.
+            Live bands update as students submit and faculty release writing scores.
           </p>
           <p className="shrink-0 font-medium text-foreground">
             Showing {students.length} of {summary.assigned}

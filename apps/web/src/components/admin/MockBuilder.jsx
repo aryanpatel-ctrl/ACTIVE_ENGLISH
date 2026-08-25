@@ -23,6 +23,7 @@ import {
   createMockTest,
   getMockReadiness,
   getMockTest,
+  launchMockTest,
   listPapers,
   listUsers,
   updateMockTest,
@@ -38,8 +39,7 @@ const schema = z
     instructions: z.string().trim().max(1000).optional(),
     readingPaperId: z.string().optional(),
     listeningPaperId: z.string().optional(),
-    writing1PaperId: z.string().optional(),
-    writing2PaperId: z.string().optional(),
+    writingPaperId: z.string().optional(),
     scheduledLaunchAt: z.string().optional(),
     availableUntil: z.string().optional(),
     audienceMode: z.enum(['all', 'selected']),
@@ -55,8 +55,7 @@ const schema = z
 const slots = [
   { field: 'readingPaperId', skill: 'reading', label: 'Reading', icon: FileCheck2 },
   { field: 'listeningPaperId', skill: 'listening', label: 'Listening', icon: Headphones },
-  { field: 'writing1PaperId', skill: 'writing_task1', label: 'Writing Task 1', icon: FileCheck2 },
-  { field: 'writing2PaperId', skill: 'writing_task2', label: 'Writing Task 2', icon: FileCheck2 },
+  { field: 'writingPaperId', skill: 'writing', label: 'Writing (Part 1 + 2)', icon: FileCheck2 },
 ];
 
 function toLocalDateTime(value) {
@@ -71,8 +70,7 @@ function toPayload(values, studentIds) {
     ...values,
     readingPaperId: values.readingPaperId || null,
     listeningPaperId: values.listeningPaperId || null,
-    writing1PaperId: values.writing1PaperId || null,
-    writing2PaperId: values.writing2PaperId || null,
+    writingPaperId: values.writingPaperId || null,
     scheduledLaunchAt: values.scheduledLaunchAt
       ? new Date(values.scheduledLaunchAt).toISOString()
       : null,
@@ -91,8 +89,10 @@ export default function MockBuilder({ mockId }) {
   const [selectedStudents, setSelectedStudents] = useState([]);
   const [readiness, setReadiness] = useState(null);
   const [loading, setLoading] = useState(Boolean(mockId));
+  const [launching, setLaunching] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [mockStatus, setMockStatus] = useState(mockId ? 'draft' : null);
 
   const form = useForm({
     resolver: zodResolver(schema),
@@ -101,8 +101,7 @@ export default function MockBuilder({ mockId }) {
       instructions: '',
       readingPaperId: '',
       listeningPaperId: '',
-      writing1PaperId: '',
-      writing2PaperId: '',
+      writingPaperId: '',
       scheduledLaunchAt: '',
       availableUntil: '',
       audienceMode: 'all',
@@ -133,8 +132,7 @@ export default function MockBuilder({ mockId }) {
           instructions: mock.instructions ?? '',
           readingPaperId: mock.readingPaperId ?? '',
           listeningPaperId: mock.listeningPaperId ?? '',
-          writing1PaperId: mock.writing1PaperId ?? '',
-          writing2PaperId: mock.writing2PaperId ?? '',
+          writingPaperId: mock.writingPaperId ?? '',
           scheduledLaunchAt: toLocalDateTime(mock.scheduledLaunchAt),
           availableUntil: toLocalDateTime(mock.availableUntil),
           audienceMode: mock.audienceMode ?? (mock.assignments?.length ? 'selected' : 'all'),
@@ -142,6 +140,7 @@ export default function MockBuilder({ mockId }) {
         setSelectedStudents(
           (mock.assignments ?? []).map((assignment) => assignment.studentId),
         );
+        setMockStatus(mock.status ?? 'draft');
         setReadiness(ready);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Could not load mock'))
@@ -186,17 +185,45 @@ export default function MockBuilder({ mockId }) {
       const saved = mockId
         ? await updateMockTest(mockId, payload)
         : await createMockTest(payload);
-      setMessage('Mock draft saved. Launch remains protected by readiness checks.');
+      setMessage('Mock draft saved. Launch when Reading and Listening papers are ready.');
       const id = saved.id ?? mockId;
       if (!mockId && id) {
         router.replace(`/admin/mocks/${id}`);
       } else if (id) {
+        setMockStatus(saved.status ?? mockStatus);
         setReadiness(await getMockReadiness(id));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save mock');
     }
   });
+
+  const canLaunch =
+    Boolean(mockId) &&
+    readiness?.ready &&
+    (mockStatus === 'draft' || mockStatus === 'scheduled') &&
+    !launching;
+
+  const handleLaunch = async () => {
+    if (!mockId || !canLaunch) return;
+    setError('');
+    setMessage('');
+    setLaunching(true);
+    try {
+      const launched = await launchMockTest(mockId);
+      setMockStatus(launched.status);
+      setReadiness(await getMockReadiness(mockId));
+      setMessage(
+        launched.status === 'scheduled'
+          ? 'Mock scheduled. Students can start when the window opens.'
+          : 'Mock launched. Assigned students can start Reading and Listening now.',
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not launch mock');
+    } finally {
+      setLaunching(false);
+    }
+  };
 
   if (loading) {
     return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>;
@@ -209,11 +236,16 @@ export default function MockBuilder({ mockId }) {
           <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3">
             <Link href="/admin/mocks"><ArrowLeft /> Mock tests</Link>
           </Button>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Four-skill assembly</p>
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Mock assembly</p>
           <h1 className="text-3xl font-semibold tracking-[-0.04em]">{mockId ? 'Edit mock draft' : 'Create mock draft'}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Select one published paper per skill, then assign students and define the availability window.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Attach Reading and Listening papers to launch. Writing is one combined paper (Part 1 + Part 2).</p>
         </div>
           <div className="flex flex-wrap items-center gap-2">
+            {mockId && mockStatus ? (
+              <Badge variant={mockStatus === 'live' ? 'success' : 'warning'}>
+                Status: {mockStatus}
+              </Badge>
+            ) : null}
             {mockId ? (
               <Badge variant={readiness?.ready ? 'success' : 'warning'}>
                 {readiness?.ready ? 'Ready to launch' : `${readiness?.blockers?.length ?? 0} launch blockers`}
@@ -248,12 +280,13 @@ export default function MockBuilder({ mockId }) {
           </Card>
 
           <Card>
-            <CardHeader><div><h2 className="font-semibold">Paper composition</h2><p className="mt-1 text-sm text-muted-foreground">The order is fixed to the official four-skill mock structure.</p></div></CardHeader>
+            <CardHeader><div><h2 className="font-semibold">Paper composition</h2><p className="mt-1 text-sm text-muted-foreground">Reading and Listening are required to launch. Writing is one paper with both tasks inside.</p></div></CardHeader>
             <div className="divide-y divide-border">
               {slots.map((slot, index) => {
                 const Icon = slot.icon;
                 const options = bySkill[slot.skill] ?? [];
                 const current = formValues?.[slot.field];
+                const optional = slot.skill === 'writing';
                 return (
                   <div key={slot.field} className="grid gap-4 p-5 md:grid-cols-[200px_1fr_auto] md:items-center">
                     <div className="flex items-center gap-3">
@@ -264,7 +297,13 @@ export default function MockBuilder({ mockId }) {
                       <option value="">{options.length ? `Select ${slot.label} paper` : 'No published content available'}</option>
                       {options.map((paper) => <option key={paper.id} value={paper.id}>{paper.title}</option>)}
                     </select>
-                    {current ? <Badge variant="success"><Check className="mr-1 size-3" /> Selected</Badge> : <Badge variant="warning"><LockKeyhole className="mr-1 size-3" /> Blocked</Badge>}
+                    {current ? (
+                      <Badge variant="success"><Check className="mr-1 size-3" /> Selected</Badge>
+                    ) : optional ? (
+                      <Badge variant="outline">Optional</Badge>
+                    ) : (
+                      <Badge variant="warning"><LockKeyhole className="mr-1 size-3" /> Required</Badge>
+                    )}
                   </div>
                 );
               })}
@@ -332,9 +371,24 @@ export default function MockBuilder({ mockId }) {
 
           <div className="grid gap-2">
             <Button type="submit" size="lg" disabled={form.formState.isSubmitting}><Save /> {form.formState.isSubmitting ? 'Saving…' : 'Save draft'}</Button>
-            <Button type="button" size="lg" variant="secondary" disabled title="Launch unlocks only after all four engines are ready"><CalendarClock /> Schedule / launch</Button>
+            <Button
+              type="button"
+              size="lg"
+              variant="secondary"
+              disabled={!canLaunch}
+              title={
+                !mockId
+                  ? 'Save the draft first'
+                  : readiness?.ready
+                    ? 'Launch for assigned students'
+                    : 'Fix readiness blockers before launch'
+              }
+              onClick={handleLaunch}
+            >
+              <CalendarClock /> {launching ? 'Launching…' : mockStatus === 'live' ? 'Already live' : 'Schedule / launch'}
+            </Button>
           </div>
-          <p className="text-center text-xs leading-5 text-muted-foreground"><UsersRound className="mr-1 inline size-3.5" /> No assignments are launched until every readiness check passes.</p>
+          <p className="text-center text-xs leading-5 text-muted-foreground"><UsersRound className="mr-1 inline size-3.5" /> Launch requires Reading + Listening papers and at least one assigned student.</p>
         </aside>
       </form>
     </div>

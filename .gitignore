@@ -47,3 +47,10 @@ next-env.d.ts
 # prisma
 apps/api/prisma/*.db
 apps/api/prisma/*.db-journal
+
+# local dumps / source audio cache (served copies live under apps/web/public/audio)
+.tmp-neon-dump.dump
+/audio/
+
+apps/web/public/audio/
+*.mp3

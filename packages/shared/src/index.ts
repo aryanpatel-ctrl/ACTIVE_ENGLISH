@@ -30,3 +30,12 @@ export {
   validateCambridgeFormat,
 } from './cambridge-format';
 export type { CambridgeLockEntry, CambridgeLockFile } from './cambridge-format';
+export { normalizeAnswerText, textsMatch, sameStringSet } from './answer-match';
+export { gradeQuestion, marksPossibleForPayload } from './grading';
+export type { GradeQuestionResult } from './grading';
+export {
+  scaleToOutOf40,
+  readingBandFromRaw,
+  listeningBandFromRaw,
+  bandFromSkill,
+} from './band-scores';

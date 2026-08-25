@@ -49,7 +49,7 @@ export class PapersService {
         take: query.pageSize,
         include: {
           _count: { select: { sections: true, paperQuestions: true } },
-          writingPrompt: true,
+          writingPrompts: true,
         },
       }),
       this.prisma.paper.count({ where }),
@@ -78,7 +78,7 @@ export class PapersService {
           orderBy: { orderIndex: 'asc' },
           include: { question: true },
         },
-        writingPrompt: true,
+        writingPrompts: { orderBy: { taskType: 'asc' } },
       },
     });
     if (!paper) {
@@ -261,7 +261,12 @@ export class PapersService {
 
     const defaultMin = dto.taskType === 'task1' ? 150 : 250;
     const prompt = await this.prisma.writingPrompt.upsert({
-      where: { paperId },
+      where: {
+        paperId_taskType: {
+          paperId,
+          taskType: dto.taskType as WritingTaskType,
+        },
+      },
       create: {
         paperId,
         taskType: dto.taskType as WritingTaskType,
@@ -307,8 +312,20 @@ export class PapersService {
       }
     }
 
+    if (paper.skill === 'writing') {
+      const prompts = paper.writingPrompts ?? [];
+      const hasTask1 = prompts.some((prompt) => prompt.taskType === 'task1');
+      const hasTask2 = prompts.some((prompt) => prompt.taskType === 'task2');
+      if (!hasTask1 || !hasTask2) {
+        throw new BadRequestException(
+          'Publish requires Task 1 and Task 2 writing prompts',
+        );
+      }
+    }
+
     if (paper.skill === 'writing_task1' || paper.skill === 'writing_task2') {
-      if (!paper.writingPrompt) {
+      const prompts = paper.writingPrompts ?? [];
+      if (!prompts.length) {
         throw new BadRequestException('Publish requires a writing prompt');
       }
     }

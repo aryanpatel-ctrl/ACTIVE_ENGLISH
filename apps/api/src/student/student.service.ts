@@ -37,55 +37,199 @@ export class StudentService {
   constructor(private readonly prisma: PrismaService) {}
 
   async overview(studentId: string) {
-    const assignments = await this.prisma.mockTestAssignment.findMany({
-      where: { studentId },
-      include: {
-        mockTest: {
-          select: {
-            id: true,
-            title: true,
-            status: true,
-            scheduledLaunchAt: true,
-            availableUntil: true,
+    const progress = await this.getProgress(studentId);
+    return {
+      counts: progress.mocks.counts,
+      averageBand: progress.averages.overall,
+      latestOverallBand: progress.averages.latestOverall,
+      skillAverages: progress.averages,
+      practiceCounts: progress.practice.counts,
+      upcoming: progress.recentMocks,
+      charts: {
+        skillAverages: progress.charts.skillAverages,
+        overallTrend: progress.charts.overallTrend,
+      },
+    };
+  }
+
+  async getProgress(studentId: string) {
+    const [assignments, attempts] = await Promise.all([
+      this.prisma.mockTestAssignment.findMany({
+        where: { studentId },
+        include: {
+          mockTest: {
+            select: {
+              id: true,
+              title: true,
+              status: true,
+              scheduledLaunchAt: true,
+              availableUntil: true,
+            },
           },
         },
-      },
-      orderBy: { updatedAt: 'desc' },
-    });
+        orderBy: { updatedAt: 'desc' },
+      }),
+      this.prisma.testAttempt.findMany({
+        where: {
+          studentId,
+          status: { in: ['submitted', 'auto_submitted'] },
+        },
+        include: {
+          paper: {
+            select: { id: true, title: true, skill: true },
+          },
+        },
+        orderBy: { submittedAt: 'desc' },
+        take: 50,
+      }),
+    ]);
 
     const completed = assignments.filter((row) => row.status === 'completed');
     const inProgress = assignments.filter((row) => row.status === 'in_progress');
     const notStarted = assignments.filter((row) => row.status === 'not_started');
 
-    const overallBands = completed
-      .map((row) => toNumber(row.overallBandScore))
-      .filter((band): band is number => band != null);
-
-    const averageBand =
-      overallBands.length > 0
+    const avg = (values: number[]) =>
+      values.length
         ? Math.round(
-            (overallBands.reduce((sum, band) => sum + band, 0) /
-              overallBands.length) *
-              10,
+            (values.reduce((sum, value) => sum + value, 0) / values.length) * 10,
           ) / 10
         : null;
 
-    return {
-      counts: {
-        assigned: assignments.length,
-        notStarted: notStarted.length,
-        inProgress: inProgress.length,
-        completed: completed.length,
+    const readingBands = assignments
+      .map((row) => toNumber(row.readingBandScore))
+      .filter((band): band is number => band != null);
+    const listeningBands = assignments
+      .map((row) => toNumber(row.listeningBandScore))
+      .filter((band): band is number => band != null);
+    const writingBands = assignments
+      .map((row) => toNumber(row.writingBandScore))
+      .filter((band): band is number => band != null);
+    const overallBands = assignments
+      .map((row) => toNumber(row.overallBandScore))
+      .filter((band): band is number => band != null);
+
+    const skillKey = (skill: string) => {
+      if (skill === 'listening') return 'listening';
+      if (skill === 'writing' || skill === 'writing_task1' || skill === 'writing_task2') {
+        return 'writing';
+      }
+      return 'reading';
+    };
+
+    const practiceCounts = { reading: 0, listening: 0, writing: 0 };
+    const practiceBands: Record<'reading' | 'listening' | 'writing', number[]> = {
+      reading: [],
+      listening: [],
+      writing: [],
+    };
+
+    for (const attempt of attempts) {
+      const key = skillKey(attempt.paper.skill);
+      practiceCounts[key] += 1;
+      const band = toNumber(attempt.bandScore);
+      if (band != null) practiceBands[key].push(band);
+    }
+
+    const history = attempts.slice(0, 20).map((attempt) => ({
+      id: attempt.id,
+      paperId: attempt.paperId,
+      paperTitle: attempt.paper.title,
+      skill: skillKey(attempt.paper.skill),
+      rawSkill: attempt.paper.skill,
+      bandScore: toNumber(attempt.bandScore),
+      rawScore: toNumber(attempt.rawScore),
+      maxScore: toNumber(attempt.maxScore),
+      status: attempt.status,
+      mockTestId: attempt.mockTestId,
+      submittedAt: attempt.submittedAt,
+    }));
+
+    const overallTrend = [...assignments]
+      .filter((row) => toNumber(row.overallBandScore) != null)
+      .reverse()
+      .slice(-12)
+      .map((row) => ({
+        label: row.mockTest.title.slice(0, 18),
+        band: toNumber(row.overallBandScore) as number,
+        submittedAt: row.submittedAt,
+        assignmentId: row.id,
+      }));
+
+    // If few mock overalls, fall back to attempt bands for trend.
+    const attemptTrend =
+      overallTrend.length >= 2
+        ? overallTrend
+        : [...attempts]
+            .filter((row) => toNumber(row.bandScore) != null)
+            .reverse()
+            .slice(-12)
+            .map((row) => ({
+              label: row.paper.title.slice(0, 18),
+              band: toNumber(row.bandScore) as number,
+              submittedAt: row.submittedAt,
+              assignmentId: row.id,
+            }));
+
+    const skillAverages = [
+      { name: 'Reading', skill: 'reading', average: avg(readingBands) ?? avg(practiceBands.reading) },
+      {
+        name: 'Listening',
+        skill: 'listening',
+        average: avg(listeningBands) ?? avg(practiceBands.listening),
       },
-      averageBand,
-      latestOverallBand: overallBands[0] ?? null,
-      upcoming: assignments.slice(0, 5).map((row) => this.serializeAssignment(row)),
+      { name: 'Writing', skill: 'writing', average: avg(writingBands) ?? avg(practiceBands.writing) },
+      { name: 'Overall', skill: 'overall', average: avg(overallBands) },
+    ];
+
+    return {
+      mocks: {
+        counts: {
+          assigned: assignments.length,
+          notStarted: notStarted.length,
+          inProgress: inProgress.length,
+          completed: completed.length,
+        },
+        pendingWritingReviews: assignments.filter(
+          (row) => row.writingReviewStatus === 'pending',
+        ).length,
+      },
+      practice: {
+        counts: practiceCounts,
+        averages: {
+          reading: avg(practiceBands.reading),
+          listening: avg(practiceBands.listening),
+          writing: avg(practiceBands.writing),
+        },
+      },
+      averages: {
+        reading: avg(readingBands) ?? avg(practiceBands.reading),
+        listening: avg(listeningBands) ?? avg(practiceBands.listening),
+        writing: avg(writingBands) ?? avg(practiceBands.writing),
+        overall: avg(overallBands),
+        latestOverall: overallBands[0] ?? null,
+      },
+      charts: {
+        skillAverages,
+        overallTrend: attemptTrend,
+        mockStatus: [
+          { name: 'Not started', count: notStarted.length },
+          { name: 'In progress', count: inProgress.length },
+          { name: 'Completed', count: completed.length },
+        ],
+      },
+      recentMocks: assignments.slice(0, 5).map((row) => this.serializeAssignment(row)),
+      history,
     };
   }
 
   async listAssignments(studentId: string) {
     const items = await this.prisma.mockTestAssignment.findMany({
-      where: { studentId },
+      where: {
+        studentId,
+        mockTest: {
+          status: { in: ['scheduled', 'live', 'completed'] },
+        },
+      },
       include: {
         mockTest: {
           select: {
@@ -97,6 +241,7 @@ export class StudentService {
             availableUntil: true,
             readingPaperId: true,
             listeningPaperId: true,
+            writingPaperId: true,
             writing1PaperId: true,
             writing2PaperId: true,
           },
@@ -119,6 +264,7 @@ export class StudentService {
           include: {
             readingPaper: { select: { id: true, title: true, skill: true, status: true } },
             listeningPaper: { select: { id: true, title: true, skill: true, status: true } },
+            writingPaper: { select: { id: true, title: true, skill: true, status: true } },
             writing1Paper: { select: { id: true, title: true, skill: true, status: true } },
             writing2Paper: { select: { id: true, title: true, skill: true, status: true } },
           },
@@ -138,19 +284,22 @@ export class StudentService {
       papers: {
         reading: row.mockTest.readingPaper,
         listening: row.mockTest.listeningPaper,
+        writing: row.mockTest.writingPaper,
         writing1: row.mockTest.writing1Paper,
         writing2: row.mockTest.writing2Paper,
       },
-      attemptEngineReady: false,
+      attemptEngineReady: true,
       attemptEngineNote:
-        'Timed attempts and auto-grading ship with Phase 3. Practice Reading is available now.',
+        'Reading, Listening, and Writing attempts use the server timer and autosave. Writing bands arrive after faculty review.',
     };
   }
 
-  async listPracticePapers() {
+  async listPracticePapers(
+    skill?: 'reading' | 'listening' | 'writing' | 'writing_task1' | 'writing_task2',
+  ) {
     const items = await this.prisma.paper.findMany({
       where: {
-        skill: 'reading',
+        skill: skill ?? { in: ['reading', 'listening', 'writing'] },
         status: 'published',
       },
       orderBy: { updatedAt: 'desc' },
@@ -161,6 +310,14 @@ export class StudentService {
         status: true,
         sourceKey: true,
         updatedAt: true,
+        writingPrompts: {
+          select: {
+            taskType: true,
+            minWordCount: true,
+            chartImageUrl: true,
+          },
+          orderBy: { taskType: 'asc' },
+        },
         _count: { select: { sections: true, paperQuestions: true } },
       },
     });
@@ -172,6 +329,7 @@ export class StudentService {
     const paper = await this.prisma.paper.findUnique({
       where: { id: paperId },
       include: {
+        writingPrompts: { orderBy: { taskType: 'asc' } },
         sections: { orderBy: { orderIndex: 'asc' } },
         paperQuestions: {
           orderBy: { orderIndex: 'asc' },
@@ -180,16 +338,37 @@ export class StudentService {
       },
     });
 
-    if (!paper || paper.skill !== 'reading' || paper.status !== 'published') {
+    const allowed =
+      paper &&
+      paper.status === 'published' &&
+      (paper.skill === 'reading' ||
+        paper.skill === 'listening' ||
+        paper.skill === 'writing' ||
+        paper.skill === 'writing_task1' ||
+        paper.skill === 'writing_task2');
+
+    if (!allowed || !paper) {
       throw new NotFoundException('Practice paper not found');
     }
+
+    const writingPrompts = paper.writingPrompts.map((prompt) => ({
+      taskType: prompt.taskType,
+      promptText: prompt.promptText,
+      chartImageUrl: prompt.chartImageUrl,
+      minWordCount: prompt.minWordCount,
+    }));
 
     return {
       id: paper.id,
       title: paper.title,
       skill: paper.skill,
       status: paper.status,
-      sections: paper.sections,
+      writingPrompts,
+      writingPrompt: writingPrompts[0] ?? null,
+      sections: paper.sections.map((section) => ({
+        ...section,
+        transcriptText: paper.skill === 'listening' ? null : section.transcriptText,
+      })),
       paperQuestions: paper.paperQuestions.map((row) => ({
         questionId: row.questionId,
         orderIndex: row.orderIndex,
@@ -201,6 +380,39 @@ export class StudentService {
         },
       })),
     };
+  }
+
+  async listNotifications(studentId: string) {
+    const items = await this.prisma.notification.findMany({
+      where: { userId: studentId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    const unreadCount = await this.prisma.notification.count({
+      where: { userId: studentId, isRead: false },
+    });
+    return { items, unreadCount, total: items.length };
+  }
+
+  async markNotificationRead(studentId: string, notificationId: string) {
+    const row = await this.prisma.notification.findUnique({
+      where: { id: notificationId },
+    });
+    if (!row || row.userId !== studentId) {
+      throw new NotFoundException('Notification not found');
+    }
+    return this.prisma.notification.update({
+      where: { id: notificationId },
+      data: { isRead: true },
+    });
+  }
+
+  async markAllNotificationsRead(studentId: string) {
+    await this.prisma.notification.updateMany({
+      where: { userId: studentId, isRead: false },
+      data: { isRead: true },
+    });
+    return { ok: true };
   }
 
   private serializeAssignment(row: {
@@ -223,6 +435,7 @@ export class StudentService {
       availableUntil: Date | null;
       readingPaperId?: string | null;
       listeningPaperId?: string | null;
+      writingPaperId?: string | null;
       writing1PaperId?: string | null;
       writing2PaperId?: string | null;
     };

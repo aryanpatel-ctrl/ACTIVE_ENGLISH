@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Bell,
   ChevronRight,
   LogOut,
   Menu,
@@ -18,6 +17,7 @@ import { cn } from '@/lib/cn';
 import SiteLogo from '@/components/ui/SiteLogo';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import StudentNotificationBell from '@/components/student/StudentNotificationBell';
 
 function navIsActive(item, pathname) {
   return item.exact ? pathname === item.href : pathname.startsWith(item.href);
@@ -75,7 +75,8 @@ export default function StudentShell({ children }) {
   };
 
   const isFullscreenCbt =
-    /^\/student\/practice\/[^/]+$/.test(pathname) && pathname !== '/student/practice';
+    (/^\/student\/practice\/[^/]+$/.test(pathname) && pathname !== '/student/practice') ||
+    /^\/student\/attempts\/[^/]+$/.test(pathname);
 
   if (!ready || !user) {
     return (
@@ -215,10 +216,7 @@ export default function StudentShell({ children }) {
               <span className="size-1.5 rounded-full bg-sky-500" />
               Practice mode
             </span>
-            <Button variant="ghost" size="icon" title="Notifications arrive with writing reviews">
-              <Bell />
-              <span className="sr-only">Notifications</span>
-            </Button>
+            <StudentNotificationBell />
           </div>
         </header>
 

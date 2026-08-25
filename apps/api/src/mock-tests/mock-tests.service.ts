@@ -28,6 +28,7 @@ const paperSummarySelect = {
 const slotDefinitions = [
   { field: 'readingPaperId', relation: 'readingPaper', skill: 'reading' },
   { field: 'listeningPaperId', relation: 'listeningPaper', skill: 'listening' },
+  { field: 'writingPaperId', relation: 'writingPaper', skill: 'writing' },
   { field: 'writing1PaperId', relation: 'writing1Paper', skill: 'writing_task1' },
   { field: 'writing2PaperId', relation: 'writing2Paper', skill: 'writing_task2' },
 ] as const;
@@ -103,6 +104,7 @@ export class MockTestsService {
         include: {
           readingPaper: { select: paperSummarySelect },
           listeningPaper: { select: paperSummarySelect },
+          writingPaper: { select: paperSummarySelect },
           writing1Paper: { select: paperSummarySelect },
           writing2Paper: { select: paperSummarySelect },
           createdBy: {
@@ -144,6 +146,7 @@ export class MockTestsService {
         audienceMode: true,
         readingPaper: { select: paperSummarySelect },
         listeningPaper: { select: paperSummarySelect },
+        writingPaper: { select: paperSummarySelect },
         writing1Paper: { select: paperSummarySelect },
         writing2Paper: { select: paperSummarySelect },
       },
@@ -193,20 +196,40 @@ export class MockTestsService {
     const completed = students.filter(
       (student) => student.status === 'completed',
     ).length;
+    const notStarted = students.filter(
+      (student) => student.status === 'not_started',
+    ).length;
+    const inProgress = students.filter(
+      (student) => student.status === 'in_progress',
+    ).length;
     const pendingWritingReviews = students.filter(
       (student) => student.writingReviewStatus === 'pending',
     ).length;
-    const scoredOverall = students
-      .map((student) => student.overallBandScore)
-      .filter((score): score is number => typeof score === 'number');
-    const averageOverall =
-      scoredOverall.length === 0
-        ? null
-        : Math.round(
-            (scoredOverall.reduce((sum, score) => sum + score, 0) /
-              scoredOverall.length) *
-              10,
-          ) / 10;
+    const writingReviewsCompleted = students.filter(
+      (student) => student.writingReviewStatus === 'completed',
+    ).length;
+
+    const averageOf = (picker: (s: (typeof students)[number]) => number | null) => {
+      const values = students
+        .map(picker)
+        .filter((score): score is number => typeof score === 'number');
+      if (!values.length) return null;
+      return Math.round((values.reduce((sum, score) => sum + score, 0) / values.length) * 10) / 10;
+    };
+
+    const averageOverall = averageOf((s) => s.overallBandScore);
+    const averageReading = averageOf((s) => s.readingBandScore);
+    const averageListening = averageOf((s) => s.listeningBandScore);
+    const averageWriting = averageOf((s) => s.writingBandScore);
+
+    const overallDistribution: Array<{ band: string; count: number }> = [];
+    for (let tenths = 40; tenths <= 90; tenths += 5) {
+      const band = tenths / 10;
+      const count = students.filter(
+        (student) => student.overallBandScore === band,
+      ).length;
+      overallDistribution.push({ band: band.toFixed(1), count });
+    }
 
     return {
       mock: mockTest,
@@ -214,14 +237,32 @@ export class MockTestsService {
         assigned,
         attempted,
         completed,
-        notStarted: students.filter((student) => student.status === 'not_started')
-          .length,
-        inProgress: students.filter((student) => student.status === 'in_progress')
-          .length,
+        notStarted,
+        inProgress,
         averageOverall,
+        averageReading,
+        averageListening,
+        averageWriting,
         pendingWritingReviews,
+        writingReviewsCompleted,
         completionRate:
           assigned === 0 ? 0 : Math.round((completed / assigned) * 100),
+        attemptRate:
+          assigned === 0 ? 0 : Math.round((attempted / assigned) * 100),
+      },
+      charts: {
+        statusBreakdown: [
+          { name: 'Not started', key: 'not_started', count: notStarted },
+          { name: 'In progress', key: 'in_progress', count: inProgress },
+          { name: 'Completed', key: 'completed', count: completed },
+        ],
+        skillAverages: [
+          { name: 'Reading', skill: 'reading', average: averageReading },
+          { name: 'Listening', skill: 'listening', average: averageListening },
+          { name: 'Writing', skill: 'writing', average: averageWriting },
+          { name: 'Overall', skill: 'overall', average: averageOverall },
+        ],
+        overallDistribution,
       },
       students,
     };
@@ -242,6 +283,7 @@ export class MockTestsService {
           instructions: dto.instructions,
           readingPaperId: dto.readingPaperId,
           listeningPaperId: dto.listeningPaperId,
+          writingPaperId: dto.writingPaperId,
           writing1PaperId: dto.writing1PaperId,
           writing2PaperId: dto.writing2PaperId,
           scheduledLaunchAt: dto.scheduledLaunchAt
@@ -306,6 +348,7 @@ export class MockTestsService {
           instructions: dto.instructions,
           readingPaperId: dto.readingPaperId,
           listeningPaperId: dto.listeningPaperId,
+          writingPaperId: dto.writingPaperId,
           writing1PaperId: dto.writing1PaperId,
           writing2PaperId: dto.writing2PaperId,
           scheduledLaunchAt:
@@ -362,6 +405,7 @@ export class MockTestsService {
       include: {
         readingPaper: { select: paperSummarySelect },
         listeningPaper: { select: paperSummarySelect },
+        writingPaper: { select: paperSummarySelect },
         writing1Paper: { select: paperSummarySelect },
         writing2Paper: { select: paperSummarySelect },
         _count: { select: { assignments: true } },
@@ -372,15 +416,25 @@ export class MockTestsService {
     }
 
     const blockers: ReadinessBlocker[] = [];
+    // Writing is optional until Phase 4. Reading/Listening are required for launch.
+    const requiredForLaunch = new Set<SlotField>([
+      'readingPaperId',
+      'listeningPaperId',
+    ]);
+
     const slots = slotDefinitions.map((definition) => {
       const paper = mockTest[definition.relation];
       const slotBlockers: ReadinessBlocker[] = [];
+      const required = requiredForLaunch.has(definition.field);
+
       if (!paper) {
-        slotBlockers.push({
-          code: 'missing_paper',
-          message: `Missing ${definition.skill} paper`,
-          slot: definition.field,
-        });
+        if (required) {
+          slotBlockers.push({
+            code: 'missing_paper',
+            message: `Missing ${definition.skill} paper`,
+            slot: definition.field,
+          });
+        }
       } else {
         if (paper.skill !== definition.skill) {
           slotBlockers.push({
@@ -397,10 +451,12 @@ export class MockTestsService {
           });
         }
       }
+
       blockers.push(...slotBlockers);
       return {
         slot: definition.field,
         expectedSkill: definition.skill,
+        required,
         paper,
         ready: slotBlockers.length === 0,
         blockers: slotBlockers,
@@ -423,10 +479,6 @@ export class MockTestsService {
         message: 'availableUntil must be after scheduledLaunchAt',
       });
     }
-    blockers.push({
-      code: 'attempt_engine_unavailable',
-      message: 'The attempt engine is not available',
-    });
 
     return { ready: blockers.length === 0, blockers, slots };
   }
@@ -440,15 +492,38 @@ export class MockTestsService {
       });
     }
 
-    throw new BadRequestException({
-      message: 'The attempt engine is not available',
-      blockers: [
-        {
-          code: 'attempt_engine_unavailable',
-          message: 'The attempt engine is not available',
-        },
-      ],
+    const existing = await this.prisma.mockTest.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('Mock test not found');
+    }
+    if (existing.status === 'live') {
+      return existing;
+    }
+    if (existing.status === 'cancelled' || existing.status === 'completed') {
+      throw new BadRequestException(
+        `Cannot launch a ${existing.status} mock test`,
+      );
+    }
+
+    const scheduledAt = existing.scheduledLaunchAt;
+    const nextStatus: MockTestStatus =
+      scheduledAt && scheduledAt.getTime() > Date.now() ? 'scheduled' : 'live';
+
+    const mockTest = await this.prisma.mockTest.update({
+      where: { id },
+      data: { status: nextStatus },
     });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: mockTest.createdById,
+        action: 'mock_test.launch',
+        target: id,
+        metadata: { status: mockTest.status },
+      },
+    });
+
+    return mockTest;
   }
 
   async cancel(id: string, actorId: string) {

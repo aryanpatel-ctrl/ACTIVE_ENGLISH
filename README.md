@@ -14,33 +14,56 @@ content/reading   PTP + Cambridge golden papers
 ## Prerequisites
 
 - Node.js 20+
-- A Postgres database ([Neon](https://neon.tech) recommended — free tier works)
-- Redis optional for now (`docker compose up -d redis` if you want it locally)
+- Docker (local Postgres + Redis)
+- Neon is optional (cloud backup / team sharing only)
 
-## Quick start (clone → Neon → run)
+## Quick start (clone → Docker Postgres → run)
 
 ```bash
 # 1) Install
 npm install
 
-# 2) Point API at Neon (do NOT commit real passwords)
-cp .env.example apps/api/.env
-# Edit apps/api/.env:
-#   DATABASE_URL = Neon pooler URL (…-pooler….neon.tech)
-#   DIRECT_URL   = same user/password/db, host WITHOUT "-pooler"
+# 2) Start local Postgres + Redis
+docker compose up -d
 
-# 3) Schema + seed users + import all Reading papers
+# 3) Point API at Docker Postgres
+cp .env.example apps/api/.env   # or create apps/api/.env with:
+#   DATABASE_URL="postgresql://ielts:ielts@localhost:5435/ielts_cbt"
+#   DIRECT_URL="postgresql://ielts:ielts@localhost:5435/ielts_cbt"
+
+# 4) Schema + seed users + import papers (skip if you restored a dump)
 npm run db:setup
 
-# 4) Run API + Web (two terminals)
+# 5) Run API + Web (two terminals)
 npm run dev:api
 npm run dev:web
 ```
 
 - Web: http://localhost:3000  
 - API health: http://localhost:4000/api/health  
+- Postgres: `localhost:5435` (user/pass/db: `ielts` / `ielts` / `ielts_cbt`)
 
-Anyone who clones only needs a valid `DATABASE_URL` / `DIRECT_URL` in `apps/api/.env`, then `npm run db:setup`.
+### Demo logins (seeded)
+
+| Role | Email | Password |
+|------|-------|----------|
+| Admin | admin@activeenglish.in | Admin123! |
+| Faculty | faculty@activeenglish.in | Faculty123! |
+| Student | student@activeenglish.in | Student123! |
+
+### Neon → local transfer (optional)
+
+If you already have data on Neon and want it locally:
+
+```bash
+docker compose up -d
+# dump (needs postgres:18 client because Neon is PG18)
+docker run --rm -v "$PWD:/out" postgres:18-alpine \
+  pg_dump "$NEON_DIRECT_URL" --no-owner --no-acl -Fc -f /out/neon.dump
+docker run --rm --network host -v "$PWD:/out" postgres:18-alpine \
+  pg_restore --no-owner --no-acl \
+  --dbname='postgresql://ielts:ielts@127.0.0.1:5435/ielts_cbt' /out/neon.dump
+```
 
 ## Admin workspace
 
@@ -51,25 +74,7 @@ The authenticated `/admin` workspace includes:
 - Cambridge-locked paper library with CBT preview
 - four-skill mock-test drafts, audience assignment, scheduling, and server-authoritative readiness blockers
 
-The web UI uses Tailwind CSS and shadcn-style primitives with lucide-react, React Hook Form + Zod, TanStack Table, Recharts, and dnd-kit. Mock launch remains intentionally blocked until all four skill and attempt engines are implemented.
-
-### Demo logins (seeded)
-
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@activeenglish.in | Admin123! |
-| Faculty | faculty@activeenglish.in | Faculty123! |
-| Student | student@activeenglish.in | Student123! |
-
-### Local Docker Postgres (optional)
-
-If you prefer local DB instead of Neon:
-
-```bash
-docker compose --profile local-db up -d
-# In apps/api/.env use localhost:5435 URLs from .env.example comments
-npm run db:setup
-```
+The web UI uses Tailwind CSS and shadcn-style primitives with lucide-react, React Hook Form + Zod, TanStack Table, Recharts, and dnd-kit. Mock launch requires published Reading + Listening papers (Writing slots optional until Phase 4).
 
 ## Product rules
 

@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { UserRole } from '@ielts/shared';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -14,5 +14,18 @@ export class AdminOverviewController {
   @Get('overview')
   getOverview() {
     return this.overviewService.getOverview();
+  }
+
+  @Get('audit-logs')
+  listAuditLogs(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('action') action?: string,
+  ) {
+    return this.overviewService.listAuditLogs({
+      page: page ? Number(page) : 1,
+      pageSize: pageSize ? Number(pageSize) : 30,
+      action,
+    });
   }
 }

@@ -151,6 +151,10 @@ export function getAdminOverview() {
   return apiFetch('/api/admin/overview');
 }
 
+export function listAdminAuditLogs(filters = {}) {
+  return apiFetch(`/api/admin/audit-logs${queryString(filters)}`);
+}
+
 export function listUsers(filters = {}) {
   const normalized = typeof filters === 'string' ? { role: filters } : filters;
   return apiFetch(`/api/users${queryString(normalized)}`);
@@ -223,8 +227,16 @@ export function cancelMockTest(mockId) {
   return apiFetch(`/api/mock-tests/${mockId}/cancel`, { method: 'POST' });
 }
 
+export function launchMockTest(mockId) {
+  return apiFetch(`/api/mock-tests/${mockId}/launch`, { method: 'POST' });
+}
+
 export function getStudentOverview() {
   return apiFetch('/api/student/overview');
+}
+
+export function getStudentProgress() {
+  return apiFetch('/api/student/progress');
 }
 
 export function listStudentAssignments() {
@@ -235,10 +247,93 @@ export function getStudentAssignment(assignmentId) {
   return apiFetch(`/api/student/assignments/${assignmentId}`);
 }
 
-export function listStudentPracticePapers() {
-  return apiFetch('/api/student/practice/papers');
+export function listStudentPracticePapers(skill) {
+  return apiFetch(`/api/student/practice/papers${queryString({ skill })}`);
 }
 
 export function getStudentPracticePaper(paperId) {
   return apiFetch(`/api/student/practice/papers/${paperId}`);
+}
+
+export function startAttempt(payload) {
+  return apiFetch('/api/attempts/start', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getAttempt(attemptId) {
+  return apiFetch(`/api/attempts/${attemptId}`);
+}
+
+export function getAttemptRemaining(attemptId) {
+  return apiFetch(`/api/attempts/${attemptId}/remaining`);
+}
+
+export function autosaveAttemptAnswers(attemptId, answers) {
+  return apiFetch(`/api/attempts/${attemptId}/answers`, {
+    method: 'PUT',
+    body: JSON.stringify({ answers }),
+  });
+}
+
+export function autosaveAttemptEssay(attemptId, taskType, essayText, wordCount) {
+  return apiFetch(`/api/attempts/${attemptId}/essay`, {
+    method: 'PUT',
+    body: JSON.stringify({ taskType, essayText, wordCount }),
+  });
+}
+
+export function submitAttempt(attemptId) {
+  return apiFetch(`/api/attempts/${attemptId}/submit`, {
+    method: 'POST',
+  });
+}
+
+export function logAttemptIntegrityEvent(attemptId, eventType, metadata) {
+  return apiFetch(`/api/attempts/${attemptId}/integrity`, {
+    method: 'POST',
+    body: JSON.stringify({ eventType, metadata }),
+  });
+}
+
+export function getFacultyOverview() {
+  return apiFetch('/api/faculty/overview');
+}
+
+export function listFacultySubmissions(status = 'pending') {
+  return apiFetch(`/api/faculty/submissions${queryString({ status })}`);
+}
+
+export function getFacultySubmission(submissionId) {
+  return apiFetch(`/api/faculty/submissions/${submissionId}`);
+}
+
+export function claimFacultySubmission(submissionId) {
+  return apiFetch(`/api/faculty/submissions/${submissionId}/claim`, {
+    method: 'POST',
+  });
+}
+
+export function scoreFacultySubmission(submissionId, payload) {
+  return apiFetch(`/api/faculty/submissions/${submissionId}/score`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listStudentNotifications() {
+  return apiFetch('/api/student/notifications');
+}
+
+export function markStudentNotificationRead(notificationId) {
+  return apiFetch(`/api/student/notifications/${notificationId}/read`, {
+    method: 'POST',
+  });
+}
+
+export function markAllStudentNotificationsRead() {
+  return apiFetch('/api/student/notifications/read-all', {
+    method: 'POST',
+  });
 }

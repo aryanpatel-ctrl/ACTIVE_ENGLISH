@@ -1,0 +1,142 @@
+.ielts-listening-player {
+  padding: 28px 24px 12px;
+  font-family: Georgia, 'Times New Roman', Times, serif;
+}
+
+.ielts-listening-player-kicker {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b6b6b;
+}
+
+.ielts-listening-player-title {
+  margin: 0 0 10px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.ielts-listening-player-hint {
+  margin: 0 0 22px;
+  color: #555;
+  line-height: 1.5;
+  max-width: 36em;
+}
+
+.ielts-listening-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.ielts-listening-play {
+  min-width: 72px;
+  min-height: 36px;
+  border: 1px solid #cfcfcf;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ielts-listening-play:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ielts-listening-clock {
+  font-variant-numeric: tabular-nums;
+  color: #333;
+}
+
+.ielts-listening-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 13px;
+  color: #555;
+}
+
+.ielts-listening-volume input {
+  width: 88px;
+  accent-color: #e91d24;
+}
+
+.ielts-listening-volume-label {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 11px;
+}
+
+.ielts-listening-seek-wrap {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+}
+
+.ielts-listening-heard {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  background: rgba(233, 29, 36, 0.22);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ielts-listening-seek {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  accent-color: #e91d24;
+}
+
+.ielts-listening-finished {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid #e2e2e2;
+  background: #fafafa;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ielts-listening-finished p {
+  margin: 0;
+  color: #333;
+}
+
+.ielts-listening-finished-hint {
+  color: #666 !important;
+  font-size: 14px;
+}
+
+.ielts-listening-next-part {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid #cfcfcf;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ielts-listening-next-part:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ielts-listening-error {
+  margin: 12px 0 0;
+  color: #a40000;
+  font-size: 14px;
+}

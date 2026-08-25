@@ -1,0 +1,877 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+  forwardRef,
+} from '@nestjs/common';
+import {
+  AttemptStatus,
+  PaperSkill,
+  Prisma,
+} from '@prisma/client';
+import {
+  bandFromSkill,
+  gradeQuestion,
+  safeParseQuestionPayload,
+  studentAnswerSchema,
+} from '@ielts/shared';
+import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
+import { FacultyService } from '../faculty/faculty.service';
+import { AttemptJobsService } from './attempt-jobs.service';
+import { AutosaveAnswersDto } from './dto/autosave-answers.dto';
+import { AutosaveEssayDto } from './dto/autosave-essay.dto';
+import { LogIntegrityEventDto } from './dto/log-integrity-event.dto';
+import { StartAttemptDto } from './dto/start-attempt.dto';
+
+const READING_DURATION_SECONDS = 60 * 60;
+const LISTENING_DURATION_SECONDS = 30 * 60;
+const WRITING_DURATION_SECONDS = 60 * 60;
+const WRITING_TASK1_DURATION_SECONDS = 20 * 60;
+const WRITING_TASK2_DURATION_SECONDS = 40 * 60;
+
+type WritingEssays = { task1: string; task2: string };
+type WritingWordCounts = { task1: number; task2: number };
+
+function isWritingSkill(skill: PaperSkill) {
+  return (
+    skill === PaperSkill.writing ||
+    skill === PaperSkill.writing_task1 ||
+    skill === PaperSkill.writing_task2
+  );
+}
+
+function isCombinedWriting(skill: PaperSkill) {
+  return skill === PaperSkill.writing;
+}
+
+function durationForSkill(skill: PaperSkill) {
+  if (skill === PaperSkill.listening) return LISTENING_DURATION_SECONDS;
+  if (skill === PaperSkill.writing) return WRITING_DURATION_SECONDS;
+  if (skill === PaperSkill.writing_task1) return WRITING_TASK1_DURATION_SECONDS;
+  if (skill === PaperSkill.writing_task2) return WRITING_TASK2_DURATION_SECONDS;
+  return READING_DURATION_SECONDS;
+}
+
+function countWords(text: string) {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).filter(Boolean).length;
+}
+
+function parseWritingEssays(
+  essayText: string | null,
+  skill: PaperSkill,
+): WritingEssays {
+  if (!essayText) return { task1: '', task2: '' };
+  if (isCombinedWriting(skill)) {
+    try {
+      const parsed = JSON.parse(essayText) as Partial<WritingEssays>;
+      if (parsed && typeof parsed === 'object') {
+        return {
+          task1: typeof parsed.task1 === 'string' ? parsed.task1 : '',
+          task2: typeof parsed.task2 === 'string' ? parsed.task2 : '',
+        };
+      }
+    } catch {
+      return { task1: '', task2: '' };
+    }
+  }
+  if (skill === PaperSkill.writing_task2) {
+    return { task1: '', task2: essayText };
+  }
+  return { task1: essayText, task2: '' };
+}
+
+function parseWritingWordCounts(
+  wordCount: number | null,
+  essays: WritingEssays,
+  skill: PaperSkill,
+): WritingWordCounts {
+  if (isCombinedWriting(skill)) {
+    return {
+      task1: countWords(essays.task1),
+      task2: countWords(essays.task2),
+    };
+  }
+  const total = wordCount ?? countWords(essays.task1 || essays.task2);
+  if (skill === PaperSkill.writing_task2) {
+    return { task1: 0, task2: total };
+  }
+  return { task1: total, task2: 0 };
+}
+
+function serializeWritingEssays(
+  essays: WritingEssays,
+  skill: PaperSkill,
+): { essayText: string; wordCount: number } {
+  if (isCombinedWriting(skill)) {
+    return {
+      essayText: JSON.stringify(essays),
+      wordCount: countWords(essays.task1) + countWords(essays.task2),
+    };
+  }
+  const text =
+    skill === PaperSkill.writing_task2 ? essays.task2 : essays.task1;
+  return { essayText: text, wordCount: countWords(text) };
+}
+
+function mapWritingPrompts(
+  prompts: Array<{
+    taskType: string;
+    promptText: string;
+    chartImageUrl: string | null;
+    minWordCount: number;
+  }>,
+) {
+  const order = { task1: 1, task2: 2 };
+  return [...prompts]
+    .sort(
+      (a, b) =>
+        (order[a.taskType as keyof typeof order] ?? 99) -
+        (order[b.taskType as keyof typeof order] ?? 99),
+    )
+    .map((prompt) => ({
+      taskType: prompt.taskType,
+      promptText: prompt.promptText,
+      chartImageUrl: prompt.chartImageUrl,
+      minWordCount: prompt.minWordCount,
+    }));
+}
+
+function stripAnswerKeys(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripAnswerKeys(item));
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+      if (
+        key === 'correct_answer' ||
+        key === 'correct_answers' ||
+        key === 'acceptable_variants' ||
+        key === 'correct_category_id'
+      ) {
+        continue;
+      }
+      out[key] = stripAnswerKeys(nested);
+    }
+    return out;
+  }
+  return value;
+}
+
+function toNumber(value: Prisma.Decimal | number | null | undefined) {
+  if (value == null) return null;
+  return typeof value === 'number' ? value : Number(value);
+}
+
+@Injectable()
+export class AttemptsService implements OnModuleInit {
+  private readonly logger = new Logger(AttemptsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+    private readonly jobs: AttemptJobsService,
+    @Inject(forwardRef(() => FacultyService))
+    private readonly faculty: FacultyService,
+  ) {}
+
+  onModuleInit() {
+    this.jobs.setAutoSubmitHandler(async (attemptId) => {
+      await this.autoSubmitExpired(attemptId);
+    });
+  }
+
+  async start(studentId: string, dto: StartAttemptDto) {
+    const paper = await this.prisma.paper.findUnique({
+      where: { id: dto.paperId },
+    });
+    if (!paper || paper.status !== 'published') {
+      throw new NotFoundException('Published paper not found');
+    }
+    if (
+      paper.skill !== PaperSkill.reading &&
+      paper.skill !== PaperSkill.listening &&
+      !isWritingSkill(paper.skill)
+    ) {
+      throw new BadRequestException('Unsupported paper skill for attempts');
+    }
+
+    if (dto.mockTestId) {
+      await this.assertMockAccess(studentId, dto.mockTestId, paper.id);
+    }
+
+    const existing = await this.prisma.testAttempt.findFirst({
+      where: {
+        studentId,
+        paperId: paper.id,
+        status: AttemptStatus.in_progress,
+      },
+    });
+    if (existing) {
+      await this.expireIfPastDeadline(existing.id);
+      const stillActive = await this.prisma.testAttempt.findUnique({
+        where: { id: existing.id },
+      });
+      if (stillActive?.status === AttemptStatus.in_progress) {
+        return this.getForStudent(studentId, existing.id);
+      }
+    }
+
+    const durationSeconds = durationForSkill(paper.skill);
+    const startedAt = new Date();
+    const serverDeadline = new Date(startedAt.getTime() + durationSeconds * 1000);
+
+    const attempt = await this.prisma.testAttempt.create({
+      data: {
+        studentId,
+        paperId: paper.id,
+        mockTestId: dto.mockTestId ?? null,
+        startedAt,
+        durationSeconds,
+        serverDeadline,
+        status: AttemptStatus.in_progress,
+      },
+    });
+
+    if (dto.mockTestId) {
+      await this.prisma.mockTestAssignment.updateMany({
+        where: {
+          mockTestId: dto.mockTestId,
+          studentId,
+          status: 'not_started',
+        },
+        data: { status: 'in_progress' },
+      });
+    }
+
+    await this.redis.setAttemptDeadline(attempt.id, serverDeadline);
+    await this.jobs.scheduleAutoSubmit(attempt.id, serverDeadline);
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: studentId,
+        action: 'attempt.start',
+        target: attempt.id,
+        metadata: {
+          paperId: paper.id,
+          mockTestId: dto.mockTestId ?? null,
+          serverDeadline: serverDeadline.toISOString(),
+        },
+      },
+    });
+
+    return this.getForStudent(studentId, attempt.id);
+  }
+
+  async getForStudent(studentId: string, attemptId: string) {
+    await this.expireIfPastDeadline(attemptId);
+    const attempt = await this.loadAttempt(attemptId);
+    if (attempt.studentId !== studentId) {
+      throw new ForbiddenException('This attempt does not belong to you');
+    }
+
+    const answersMap: Record<string, unknown> = {};
+    for (const row of attempt.answers) {
+      answersMap[row.questionId] = row.studentAnswer;
+    }
+
+    const includeKeys =
+      attempt.status !== AttemptStatus.in_progress;
+
+    const leaveCount = await this.prisma.attemptIntegrityEvent.count({
+      where: {
+        attemptId,
+        eventType: { in: ['visibility_hidden', 'window_blur'] },
+      },
+    });
+
+    return {
+      id: attempt.id,
+      status: attempt.status,
+      paperId: attempt.paperId,
+      mockTestId: attempt.mockTestId,
+      startedAt: attempt.startedAt,
+      durationSeconds: attempt.durationSeconds,
+      serverDeadline: attempt.serverDeadline,
+      remainingSeconds: this.remainingSeconds(attempt.serverDeadline, attempt.status),
+      submittedAt: attempt.submittedAt,
+      rawScore: toNumber(attempt.rawScore),
+      maxScore: toNumber(attempt.maxScore),
+      bandScore: toNumber(attempt.bandScore),
+      essayText: attempt.essayText ?? '',
+      wordCount: attempt.wordCount ?? 0,
+      essays: parseWritingEssays(attempt.essayText, attempt.paper.skill),
+      essayWordCounts: parseWritingWordCounts(
+        attempt.wordCount,
+        parseWritingEssays(attempt.essayText, attempt.paper.skill),
+        attempt.paper.skill,
+      ),
+      integrity: {
+        leaveCount,
+      },
+      answers: answersMap,
+      paper: {
+        id: attempt.paper.id,
+        title: attempt.paper.title,
+        skill: attempt.paper.skill,
+        status: attempt.paper.status,
+        writingPrompts: mapWritingPrompts(attempt.paper.writingPrompts ?? []),
+        writingPrompt: attempt.paper.writingPrompts?.[0]
+          ? {
+              taskType: attempt.paper.writingPrompts[0].taskType,
+              promptText: attempt.paper.writingPrompts[0].promptText,
+              chartImageUrl: attempt.paper.writingPrompts[0].chartImageUrl,
+              minWordCount: attempt.paper.writingPrompts[0].minWordCount,
+            }
+          : null,
+        sections: attempt.paper.sections.map((section) => ({
+          ...section,
+          transcriptText:
+            includeKeys || attempt.paper.skill !== 'listening'
+              ? section.transcriptText
+              : null,
+        })),
+        paperQuestions: attempt.paper.paperQuestions.map((row) => ({
+          questionId: row.questionId,
+          orderIndex: row.orderIndex,
+          sectionId: row.sectionId,
+          question: {
+            id: row.question.id,
+            skill: row.question.skill,
+            payload: includeKeys
+              ? row.question.payload
+              : stripAnswerKeys(row.question.payload),
+          },
+        })),
+      },
+    };
+  }
+
+  async remaining(studentId: string, attemptId: string) {
+    await this.expireIfPastDeadline(attemptId);
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      select: {
+        id: true,
+        studentId: true,
+        status: true,
+        serverDeadline: true,
+      },
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+    if (attempt.studentId !== studentId) {
+      throw new ForbiddenException('This attempt does not belong to you');
+    }
+    return {
+      attemptId: attempt.id,
+      status: attempt.status,
+      serverDeadline: attempt.serverDeadline,
+      remainingSeconds: this.remainingSeconds(attempt.serverDeadline, attempt.status),
+      serverNow: new Date().toISOString(),
+    };
+  }
+
+  async autosave(studentId: string, attemptId: string, dto: AutosaveAnswersDto) {
+    const attempt = await this.requireActiveAttempt(studentId, attemptId);
+    const paper = await this.prisma.paper.findUnique({
+      where: { id: attempt.paperId },
+      select: { skill: true },
+    });
+    if (paper && isWritingSkill(paper.skill)) {
+      throw new BadRequestException('Use essay autosave for writing attempts');
+    }
+
+    const paperQuestionIds = new Set(
+      (
+        await this.prisma.paperQuestion.findMany({
+          where: { paperId: attempt.paperId },
+          select: { questionId: true },
+        })
+      ).map((row) => row.questionId),
+    );
+
+    for (const item of dto.answers) {
+      if (!paperQuestionIds.has(item.questionId)) {
+        throw new BadRequestException(`Question ${item.questionId} is not on this paper`);
+      }
+      const parsed = studentAnswerSchema.safeParse(item.studentAnswer);
+      if (!parsed.success) {
+        throw new BadRequestException(`Invalid answer for question ${item.questionId}`);
+      }
+
+      await this.prisma.answer.upsert({
+        where: {
+          attemptId_questionId: {
+            attemptId,
+            questionId: item.questionId,
+          },
+        },
+        create: {
+          attemptId,
+          questionId: item.questionId,
+          studentAnswer: parsed.data as Prisma.InputJsonValue,
+        },
+        update: {
+          studentAnswer: parsed.data as Prisma.InputJsonValue,
+        },
+      });
+    }
+
+    return {
+      ok: true,
+      savedAt: new Date().toISOString(),
+      remainingSeconds: this.remainingSeconds(
+        attempt.serverDeadline,
+        AttemptStatus.in_progress,
+      ),
+      serverDeadline: attempt.serverDeadline,
+    };
+  }
+
+  async autosaveEssay(
+    studentId: string,
+    attemptId: string,
+    dto: AutosaveEssayDto,
+  ) {
+    const attempt = await this.requireActiveAttempt(studentId, attemptId);
+    const paper = await this.prisma.paper.findUnique({
+      where: { id: attempt.paperId },
+      select: { skill: true },
+    });
+    if (!paper || !isWritingSkill(paper.skill)) {
+      throw new BadRequestException('Essay autosave is only for writing attempts');
+    }
+
+    const essays = parseWritingEssays(attempt.essayText, paper.skill);
+    essays[dto.taskType] = dto.essayText;
+    const serialized = serializeWritingEssays(essays, paper.skill);
+
+    await this.prisma.testAttempt.update({
+      where: { id: attemptId },
+      data: {
+        essayText: serialized.essayText,
+        wordCount: serialized.wordCount,
+      },
+    });
+
+    return {
+      attemptId,
+      savedAt: new Date().toISOString(),
+      taskType: dto.taskType,
+      wordCount: dto.wordCount ?? countWords(dto.essayText),
+      essays,
+      serverDeadline: attempt.serverDeadline,
+      remainingSeconds: this.remainingSeconds(
+        attempt.serverDeadline,
+        AttemptStatus.in_progress,
+      ),
+    };
+  }
+
+  async submit(studentId: string, attemptId: string) {
+    await this.requireActiveAttempt(studentId, attemptId);
+    return this.finalizeAttempt(attemptId, AttemptStatus.submitted);
+  }
+
+  async logIntegrityEvent(
+    studentId: string,
+    attemptId: string,
+    dto: LogIntegrityEventDto,
+  ) {
+    const attempt = await this.requireActiveAttempt(studentId, attemptId);
+    const event = await this.prisma.attemptIntegrityEvent.create({
+      data: {
+        attemptId: attempt.id,
+        eventType: dto.eventType,
+        metadata: (dto.metadata ?? {}) as Prisma.InputJsonValue,
+      },
+    });
+
+    // Only log meaningful leave events to audit (avoid noise from focus/visible).
+    if (
+      dto.eventType === 'visibility_hidden' ||
+      dto.eventType === 'window_blur' ||
+      dto.eventType === 'copy_attempt' ||
+      dto.eventType === 'paste_attempt'
+    ) {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: studentId,
+          action: 'attempt.integrity',
+          target: attemptId,
+          metadata: {
+            eventType: dto.eventType,
+            eventId: event.id,
+          },
+        },
+      });
+    }
+
+    const leaveCount = await this.prisma.attemptIntegrityEvent.count({
+      where: {
+        attemptId,
+        eventType: { in: ['visibility_hidden', 'window_blur'] },
+      },
+    });
+
+    return {
+      ok: true,
+      eventId: event.id,
+      leaveCount,
+      createdAt: event.createdAt,
+    };
+  }
+
+  async autoSubmitExpired(attemptId: string) {
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+    });
+    if (!attempt || attempt.status !== AttemptStatus.in_progress) {
+      return;
+    }
+    if (attempt.serverDeadline.getTime() > Date.now() + 500) {
+      // Job fired early — reschedule
+      await this.jobs.scheduleAutoSubmit(attemptId, attempt.serverDeadline);
+      return;
+    }
+    await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
+  }
+
+  private async finalizeAttempt(attemptId: string, status: AttemptStatus) {
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        paper: {
+          include: {
+            writingPrompts: true,
+            paperQuestions: {
+              include: { question: true },
+            },
+          },
+        },
+        answers: true,
+      },
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+    if (attempt.status !== AttemptStatus.in_progress) {
+      return this.getForStudent(attempt.studentId, attemptId);
+    }
+
+    if (isWritingSkill(attempt.paper.skill)) {
+      const essays = parseWritingEssays(attempt.essayText, attempt.paper.skill);
+      const serialized = serializeWritingEssays(essays, attempt.paper.skill);
+      const submittedAt = new Date();
+
+      await this.prisma.testAttempt.update({
+        where: { id: attemptId },
+        data: {
+          status,
+          wordCount: serialized.wordCount,
+          essayText: serialized.essayText,
+          submittedAt,
+          rawScore: null,
+          maxScore: null,
+          bandScore: null,
+        },
+      });
+
+      await this.redis.clearAttemptDeadline(attemptId);
+      await this.jobs.cancelAutoSubmit(attemptId);
+
+      if (attempt.mockTestId) {
+        await this.prisma.mockTestAssignment.updateMany({
+          where: {
+            mockTestId: attempt.mockTestId,
+            studentId: attempt.studentId,
+          },
+          data: {
+            status: 'in_progress',
+            writingReviewStatus: 'pending',
+          },
+        });
+      }
+
+      try {
+        await this.faculty.createSubmissionsForAttempt(attemptId);
+      } catch (err) {
+        this.logger.error(
+          `Failed to enqueue writing review for attempt ${attemptId}`,
+          err instanceof Error ? err.stack : undefined,
+        );
+      }
+
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: attempt.studentId,
+          action:
+            status === AttemptStatus.auto_submitted
+              ? 'attempt.auto_submit'
+              : 'attempt.submit',
+          target: attemptId,
+          metadata: {
+            skill: attempt.paper.skill,
+            wordCount: serialized.wordCount,
+            status,
+            pendingFacultyReview: true,
+          },
+        },
+      });
+
+      return this.getForStudent(attempt.studentId, attemptId);
+    }
+
+    const answerByQuestion = new Map(
+      attempt.answers.map((row) => [row.questionId, row]),
+    );
+
+    let rawScore = 0;
+    let maxScore = 0;
+
+    for (const pq of attempt.paper.paperQuestions) {
+      const parsedPayload = safeParseQuestionPayload(pq.question.payload);
+      if (!parsedPayload.success) {
+        this.logger.warn(`Skipping unparseable question ${pq.questionId}`);
+        continue;
+      }
+
+      const saved = answerByQuestion.get(pq.questionId);
+      const parsedAnswer = saved
+        ? studentAnswerSchema.safeParse(saved.studentAnswer)
+        : null;
+      const grade = gradeQuestion(
+        parsedPayload.data,
+        parsedAnswer?.success ? parsedAnswer.data : null,
+      );
+
+      rawScore += grade.marksAwarded;
+      maxScore += grade.marksPossible;
+
+      if (saved) {
+        await this.prisma.answer.update({
+          where: { id: saved.id },
+          data: {
+            isCorrect: grade.isCorrect,
+            marksAwarded: grade.marksAwarded,
+          },
+        });
+      }
+    }
+
+    const skill =
+      attempt.paper.skill === PaperSkill.listening ? 'listening' : 'reading';
+    const bandScore = bandFromSkill(skill, rawScore, maxScore || 40);
+    const submittedAt = new Date();
+
+    await this.prisma.testAttempt.update({
+      where: { id: attemptId },
+      data: {
+        status,
+        rawScore,
+        maxScore,
+        bandScore,
+        submittedAt,
+      },
+    });
+
+    await this.redis.clearAttemptDeadline(attemptId);
+    await this.jobs.cancelAutoSubmit(attemptId);
+
+    if (attempt.mockTestId) {
+      await this.syncMockAssignmentScore(
+        attempt.studentId,
+        attempt.mockTestId,
+        skill,
+        bandScore,
+      );
+    }
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: attempt.studentId,
+        action: status === AttemptStatus.auto_submitted ? 'attempt.auto_submit' : 'attempt.submit',
+        target: attemptId,
+        metadata: { rawScore, maxScore, bandScore, status },
+      },
+    });
+
+    return this.getForStudent(attempt.studentId, attemptId);
+  }
+
+  private async syncMockAssignmentScore(
+    studentId: string,
+    mockTestId: string,
+    skill: 'reading' | 'listening',
+    bandScore: number,
+  ) {
+    const assignment = await this.prisma.mockTestAssignment.findUnique({
+      where: {
+        mockTestId_studentId: { mockTestId, studentId },
+      },
+      include: {
+        mockTest: {
+          select: {
+            readingPaperId: true,
+            listeningPaperId: true,
+            writing1PaperId: true,
+            writing2PaperId: true,
+          },
+        },
+      },
+    });
+    if (!assignment) return;
+
+    const data: Prisma.MockTestAssignmentUpdateInput = {
+      status: 'in_progress',
+    };
+    if (skill === 'reading') data.readingBandScore = bandScore;
+    if (skill === 'listening') data.listeningBandScore = bandScore;
+
+    const nextReading =
+      skill === 'reading' ? bandScore : toNumber(assignment.readingBandScore);
+    const nextListening =
+      skill === 'listening' ? bandScore : toNumber(assignment.listeningBandScore);
+    const nextWriting = toNumber(assignment.writingBandScore);
+
+    const mock = assignment.mockTest;
+    const readingDone = !mock.readingPaperId || nextReading != null;
+    const listeningDone = !mock.listeningPaperId || nextListening != null;
+    // Writing completion waits for Phase 4 faculty review — do not block R+L mocks.
+    const attemptableConfigured = Boolean(
+      mock.readingPaperId || mock.listeningPaperId,
+    );
+
+    if (attemptableConfigured && readingDone && listeningDone) {
+      const bands = [nextReading, nextListening, nextWriting].filter(
+        (score): score is number => score != null,
+      );
+      if (bands.length) {
+        const overall =
+          Math.round(
+            (bands.reduce((sum, score) => sum + score, 0) / bands.length) * 2,
+          ) / 2;
+        data.overallBandScore = overall;
+      }
+      data.status = 'completed';
+      data.submittedAt = new Date();
+    }
+
+    await this.prisma.mockTestAssignment.update({
+      where: { id: assignment.id },
+      data,
+    });
+  }
+
+  private async requireActiveAttempt(studentId: string, attemptId: string) {
+    await this.expireIfPastDeadline(attemptId);
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+    if (attempt.studentId !== studentId) {
+      throw new ForbiddenException('This attempt does not belong to you');
+    }
+    if (attempt.status !== AttemptStatus.in_progress) {
+      throw new BadRequestException('Attempt is no longer open for answers');
+    }
+    if (attempt.serverDeadline.getTime() <= Date.now()) {
+      await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
+      throw new BadRequestException('Attempt deadline has passed');
+    }
+    return attempt;
+  }
+
+  private async expireIfPastDeadline(attemptId: string) {
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      select: { id: true, status: true, serverDeadline: true },
+    });
+    if (!attempt || attempt.status !== AttemptStatus.in_progress) return;
+    if (attempt.serverDeadline.getTime() <= Date.now()) {
+      await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
+    }
+  }
+
+  private remainingSeconds(deadline: Date, status: AttemptStatus) {
+    if (status !== AttemptStatus.in_progress) return 0;
+    return Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / 1000));
+  }
+
+  private async assertMockAccess(
+    studentId: string,
+    mockTestId: string,
+    paperId: string,
+  ) {
+    const mock = await this.prisma.mockTest.findUnique({
+      where: { id: mockTestId },
+      include: {
+        assignments: {
+          where: { studentId },
+          take: 1,
+        },
+      },
+    });
+    if (!mock) throw new NotFoundException('Mock test not found');
+    if (!mock.assignments.length) {
+      throw new ForbiddenException('You are not assigned to this mock test');
+    }
+    if (
+      mock.readingPaperId !== paperId &&
+      mock.listeningPaperId !== paperId &&
+      mock.writingPaperId !== paperId &&
+      mock.writing1PaperId !== paperId &&
+      mock.writing2PaperId !== paperId
+    ) {
+      throw new BadRequestException('Paper is not part of this mock test');
+    }
+    if (
+      mock.status === 'cancelled' ||
+      mock.status === 'draft' ||
+      mock.status === 'completed'
+    ) {
+      throw new BadRequestException('Mock test is not available');
+    }
+
+    const now = Date.now();
+    if (
+      mock.status === 'scheduled' &&
+      mock.scheduledLaunchAt &&
+      mock.scheduledLaunchAt.getTime() > now
+    ) {
+      throw new BadRequestException('Mock test has not opened yet');
+    }
+    if (mock.status !== 'live' && mock.status !== 'scheduled') {
+      throw new BadRequestException('Mock test is not available');
+    }
+    if (mock.availableUntil && mock.availableUntil.getTime() <= now) {
+      throw new BadRequestException('Mock test availability window has ended');
+    }
+  }
+
+  private async loadAttempt(attemptId: string) {
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        answers: true,
+        paper: {
+          include: {
+            writingPrompts: { orderBy: { taskType: 'asc' } },
+            sections: { orderBy: { orderIndex: 'asc' } },
+            paperQuestions: {
+              orderBy: { orderIndex: 'asc' },
+              include: { question: true },
+            },
+          },
+        },
+      },
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+    return attempt;
+  }
+}

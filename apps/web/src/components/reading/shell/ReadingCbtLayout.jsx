@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAnswerSheetSlots } from '@ielts/shared';
 import QuestionRenderer from './QuestionRenderer';
 import Instructions from '../shared/Instructions';
+import PartAudioPlayer from '../../listening/player/PartAudioPlayer';
 import './styles/ielts-cbt.css';
 import './styles/ielts-cbt-app.css';
 
@@ -124,6 +125,14 @@ export default function ReadingCbtLayout({
   durationMinutes = 60,
   exitHref = '/admin/papers',
   exitLabel = 'Exit preview',
+  initialAnswers = null,
+  serverDeadline = null,
+  onAnswerChange = null,
+  onSubmitAttempt = null,
+  saveStatus = null,
+  result = null,
+  skill = 'reading',
+  showTranscript = false,
 }) {
   const orderedSections = useMemo(
     () => [...sections].sort((a, b) => a.orderIndex - b.orderIndex),
@@ -175,15 +184,37 @@ export default function ReadingCbtLayout({
   }, [parts]);
 
   const [activePartIndex, setActivePartIndex] = useState(0);
-  const [answers, setAnswers] = useState({});
+  const [answers, setAnswers] = useState(() => initialAnswers || {});
   const [focusMode, setFocusMode] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(durationMinutes * 60);
+  const [secondsLeft, setSecondsLeft] = useState(() => {
+    if (serverDeadline) {
+      return Math.max(
+        0,
+        Math.ceil((new Date(serverDeadline).getTime() - Date.now()) / 1000),
+      );
+    }
+    return durationMinutes * 60;
+  });
   const [passageWidthPct, setPassageWidthPct] = useState(50);
   const [showReview, setShowReview] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(Boolean(result));
+  const [submitting, setSubmitting] = useState(false);
   const contentRef = useRef(null);
   const transcriptsRef = useRef(null);
   const questionsPaneRef = useRef(null);
+
+  useEffect(() => {
+    if (initialAnswers && typeof initialAnswers === 'object') {
+      setAnswers(initialAnswers);
+    }
+  }, [initialAnswers]);
+
+  useEffect(() => {
+    if (result) {
+      setSubmitted(true);
+      setShowReview(true);
+    }
+  }, [result]);
 
   const activePart = parts[activePartIndex] || null;
   const canGoPrevPart = activePartIndex > 0;
@@ -213,27 +244,80 @@ export default function ReadingCbtLayout({
   };
 
   const setAnswer = (questionId, value) => {
-    setAnswers((prev) => ({ ...prev, [questionId]: value }));
+    setAnswers((prev) => {
+      const next = { ...prev, [questionId]: value };
+      return next;
+    });
+    if (typeof onAnswerChange === 'function') {
+      onAnswerChange(questionId, value);
+    }
   };
 
-  const handleSubmit = () => {
-    if (readOnly || submitted) return;
+  const handleSubmit = async () => {
+    if (readOnly || submitted || submitting) return;
     const unanswered = paletteSlots.length - answeredCount;
     const msg =
       unanswered > 0
         ? `You have ${unanswered} unanswered question(s). Submit anyway?`
         : 'Are you sure you want to submit your answers?';
     if (!window.confirm(msg)) return;
+
+    if (typeof onSubmitAttempt === 'function') {
+      setSubmitting(true);
+      try {
+        await onSubmitAttempt(answers);
+        setSubmitted(true);
+        setShowReview(true);
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Submit failed');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     setSubmitted(true);
     setShowReview(true);
   };
 
   useEffect(() => {
     const id = setInterval(() => {
+      if (serverDeadline) {
+        const left = Math.max(
+          0,
+          Math.ceil((new Date(serverDeadline).getTime() - Date.now()) / 1000),
+        );
+        setSecondsLeft(left);
+        return;
+      }
       setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
     }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [serverDeadline]);
+
+  useEffect(() => {
+    if (!serverDeadline || readOnly || submitted) return undefined;
+    if (secondsLeft > 0) return undefined;
+    if (typeof onSubmitAttempt !== 'function') return undefined;
+    let cancelled = false;
+    (async () => {
+      setSubmitting(true);
+      try {
+        if (!cancelled) await onSubmitAttempt(answers);
+        if (!cancelled) {
+          setSubmitted(true);
+          setShowReview(true);
+        }
+      } catch {
+        // server auto-submit / poll will reconcile
+      } finally {
+        if (!cancelled) setSubmitting(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [secondsLeft, serverDeadline, readOnly, submitted, onSubmitAttempt, answers]);
 
   useEffect(() => {
     function onMove(e) {
@@ -295,10 +379,16 @@ export default function ReadingCbtLayout({
             const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
             const range =
               partSlots.length > 0
-                ? `Read the text and answer questions ${partSlots[0].number}–${
-                    partSlots[partSlots.length - 1].number
-                  }`
-                : 'Read the text and answer the questions';
+                ? skill === 'listening'
+                  ? `Listen and answer questions ${partSlots[0].number}–${
+                      partSlots[partSlots.length - 1].number
+                    }`
+                  : `Read the text and answer questions ${partSlots[0].number}–${
+                      partSlots[partSlots.length - 1].number
+                    }`
+                : skill === 'listening'
+                  ? 'Listen and answer the questions'
+                  : 'Read the text and answer the questions';
             return (
               <div
                 key={part.section.id || part.partNumber}
@@ -315,36 +405,62 @@ export default function ReadingCbtLayout({
 
         <div className="ielts-reading-test-transcripts" ref={transcriptsRef}>
           <div className="test-content">
-            {parts.map((part, idx) => {
-              const html = lightMarkdownToHtml(part.section.passageText);
-              const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
-              return (
-                <div
-                  key={part.section.id || part.partNumber}
-                  className={`ielts-reading-transcript${
-                    idx === activePartIndex ? ' current' : ''
-                  }`}
-                  data-part-number={part.partNumber}
-                >
-                  <p>
-                    <em>
-                      You should spend about 20 minutes on Questions{' '}
-                      {partSlots[0]?.number ?? '—'}–{partSlots.at(-1)?.number ?? '—'}, which
-                      are based on Reading Passage {part.partNumber} below.
-                    </em>
-                  </p>
-                  {part.section.title ? (
+            {skill === 'listening' ? (
+              <div className="ielts-reading-transcript current">
+                <PartAudioPlayer
+                  src={activePart?.section?.audioUrl}
+                  title={activePart?.section?.title}
+                  partNumber={activePart?.partNumber || 1}
+                  disabled={readOnly || submitted}
+                  hasNextPart={canGoNextPart}
+                  onRequestNextPart={() => goToPart(activePartIndex + 1)}
+                />
+                {showTranscript && activePart?.section?.transcriptText ? (
+                  <div className="ielts-listening-transcript">
                     <p className="ielts-reading-passage-subhead">
-                      <strong>{part.section.title}</strong>
+                      <strong>Transcript (review)</strong>
                     </p>
-                  ) : null}
-                  {html ? (
-                    <div dangerouslySetInnerHTML={{ __html: html }} />
-                  ) : (
-                    <p>No passage text for this part.</p>
-                  )}                </div>
-              );
-            })}
+                    {String(activePart.section.transcriptText)
+                      .split(/\n+/)
+                      .map((line) => (
+                        <p key={line}>{line}</p>
+                      ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              parts.map((part, idx) => {
+                const html = lightMarkdownToHtml(part.section.passageText);
+                const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
+                return (
+                  <div
+                    key={part.section.id || part.partNumber}
+                    className={`ielts-reading-transcript${
+                      idx === activePartIndex ? ' current' : ''
+                    }`}
+                    data-part-number={part.partNumber}
+                  >
+                    <p>
+                      <em>
+                        You should spend about 20 minutes on Questions{' '}
+                        {partSlots[0]?.number ?? '—'}–{partSlots.at(-1)?.number ?? '—'}, which
+                        are based on Reading Passage {part.partNumber} below.
+                      </em>
+                    </p>
+                    {part.section.title ? (
+                      <p className="ielts-reading-passage-subhead">
+                        <strong>{part.section.title}</strong>
+                      </p>
+                    ) : null}
+                    {html ? (
+                      <div dangerouslySetInnerHTML={{ __html: html }} />
+                    ) : (
+                      <p>No passage text for this part.</p>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
 
@@ -605,10 +721,10 @@ export default function ReadingCbtLayout({
             type="button"
             id="ielts-reading-test-submit-button"
             className="ielts-reading-submit-button"
-            disabled={readOnly || submitted}
+            disabled={readOnly || submitted || submitting}
             onClick={handleSubmit}
           >
-            {submitted ? 'Submitted' : 'Submit'}
+            {submitted ? 'Submitted' : submitting ? 'Submitting…' : 'Submit'}
           </button>
         </div>
       </div>
@@ -629,14 +745,23 @@ export default function ReadingCbtLayout({
             ×
           </button>
           <h3 style={{ marginTop: 0 }}>
-            {submitted ? 'Submitted (preview)' : 'Review answers'}
+            {submitted
+              ? result
+                ? 'Results'
+                : 'Submitted'
+              : 'Review answers'}
           </h3>
           <p>
             Answered {answeredCount} / {paletteSlots.length}
-            {submitted
-              ? ' — attempt engine not wired yet; answers stay local in preview.'
-              : ''}
+            {saveStatus ? ` · ${saveStatus}` : ''}
           </p>
+          {result ? (
+            <p style={{ fontWeight: 700 }}>
+              Raw {result.rawScore ?? '—'} / {result.maxScore ?? '—'} · Band{' '}
+              {result.bandScore != null ? Number(result.bandScore).toFixed(1) : '—'}
+              {result.status === 'auto_submitted' ? ' · Auto-submitted' : ''}
+            </p>
+          ) : null}
           <div className="ielts-reading-preview-table-wrapper">
             <table className="ielts-cbt-review-table">
               <thead>

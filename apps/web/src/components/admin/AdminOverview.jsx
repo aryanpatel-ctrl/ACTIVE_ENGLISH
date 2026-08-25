@@ -50,12 +50,21 @@ export default function AdminOverview() {
   const coverageData = [
     ['reading', 'R'],
     ['listening', 'L'],
-    ['writing_task1', 'W1'],
-    ['writing_task2', 'W2'],
+    ['writing', 'W'],
   ].map(([key, name]) => ({
     name,
-    published: data?.papers?.bySkill?.[key]?.published ?? 0,
+    published:
+      (data?.papers?.bySkill?.[key]?.published ?? 0) +
+      (key === 'writing'
+        ? (data?.papers?.bySkill?.writing_task1?.published ?? 0) +
+          (data?.papers?.bySkill?.writing_task2?.published ?? 0)
+        : 0),
   }));
+
+  function formatBand(value) {
+    if (value == null || Number.isNaN(Number(value))) return '—';
+    return Number(value).toFixed(1);
+  }
 
   useEffect(() => {
     getAdminOverview().then(setData).catch((err) => {
@@ -151,10 +160,14 @@ export default function AdminOverview() {
             {[
               ['reading', 'Reading'],
               ['listening', 'Listening'],
-              ['writing_task1', 'Writing Task 1'],
-              ['writing_task2', 'Writing Task 2'],
+              ['writing', 'Writing'],
             ].map(([key, label]) => {
-              const count = data?.papers?.bySkill?.[key]?.published ?? 0;
+              const count =
+                (data?.papers?.bySkill?.[key]?.published ?? 0) +
+                (key === 'writing'
+                  ? (data?.papers?.bySkill?.writing_task1?.published ?? 0) +
+                    (data?.papers?.bySkill?.writing_task2?.published ?? 0)
+                  : 0);
               return (
                 <div key={key} className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
                   <div className="flex items-center gap-3">
@@ -201,9 +214,83 @@ export default function AdminOverview() {
                 </div>
               ))}
             </div>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-lg border border-border p-4">
+                <p className="text-2xl font-semibold">
+                  {data?.analytics?.completionRate ?? 0}%
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">Assignment completion</p>
+              </div>
+              <div className="rounded-lg border border-border p-4">
+                <p className="text-2xl font-semibold">
+                  {data?.analytics?.pendingWritingReviews ?? 0}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">Pending writing reviews</p>
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <div>
+            <h2 className="font-semibold">Mock analytics</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Completion and skill averages for recent scheduled, live, and completed mocks.
+            </p>
+          </div>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/admin/mocks">
+              All mocks <ArrowRight />
+            </Link>
+          </Button>
+        </CardHeader>
+        <div className="divide-y divide-border">
+          {!data ? (
+            <div className="space-y-3 p-5">
+              {[1, 2, 3].map((item) => (
+                <Skeleton key={item} className="h-14" />
+              ))}
+            </div>
+          ) : data.analytics?.recentMocks?.length ? (
+            data.analytics.recentMocks.map((mock) => (
+              <div
+                key={mock.id}
+                className="grid gap-3 px-5 py-4 lg:grid-cols-[1.4fr_auto_auto] lg:items-center"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate font-semibold">{mock.title}</p>
+                    <Badge variant={mock.status === 'live' || mock.status === 'completed' ? 'success' : 'warning'}>
+                      {mock.status}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {mock.completed}/{mock.assigned} completed · {mock.completionRate}% ·{' '}
+                    {mock.pendingWritingReviews} writing pending
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                  <span>R {formatBand(mock.averageReading)}</span>
+                  <span>L {formatBand(mock.averageListening)}</span>
+                  <span>W {formatBand(mock.averageWriting)}</span>
+                  <span className="font-semibold text-foreground">
+                    Overall {formatBand(mock.averageOverall)}
+                  </span>
+                </div>
+                <Button asChild size="sm" variant="secondary">
+                  <Link href={`/admin/mocks/${mock.id}/results`}>Analytics</Link>
+                </Button>
+              </div>
+            ))
+          ) : (
+            <p className="p-5 text-sm text-muted-foreground">
+              No scheduled or live mocks yet. Launch a mock to see analytics.
+            </p>
+          )}
+        </div>
+      </Card>
 
       <Card>
         <CardHeader>

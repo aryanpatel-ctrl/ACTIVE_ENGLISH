@@ -305,32 +305,47 @@ export function finalizePtpPaper(
   } = {},
 ): FinalizeResult {
   const strict = opts.strict !== false;
-  const cambridge = opts.cambridge !== false;
+  const isListening = paper.module === 'listening';
+  const cambridge = opts.cambridge !== false && !isListening;
   const expectCount = opts.expectQuestionCount ?? 40;
   const issues: FinalizeIssue[] = [];
 
-  if (paper.module !== 'reading') {
-    push(issues, 'error', 'bad_module', `module must be reading, got ${paper.module}`);
+  if (paper.module !== 'reading' && paper.module !== 'listening') {
+    push(issues, 'error', 'bad_module', `module must be reading or listening, got ${paper.module}`);
   }
   if (!paper.id) push(issues, 'error', 'missing_id', 'paper.id is required');
   if (!paper.title) push(issues, 'error', 'missing_title', 'paper.title is required');
 
   const parts = [...(paper.parts ?? [])].sort((a, b) => a.part - b.part);
-  if (parts.length < 3) {
-    push(issues, 'error', 'missing_parts', `Expected 3 passages, got ${parts.length}`);
-  }
-  for (const part of parts) {
-    const text = String(part.passage_md ?? '').trim();
-    if (text.length < 200) {
-      push(
-        issues,
-        'error',
-        'empty_passage',
-        `Passage ${part.part} text too short (${text.length} chars)`,
-      );
+  if (isListening) {
+    if (parts.length !== 4) {
+      push(issues, 'error', 'missing_parts', `Expected 4 listening parts, got ${parts.length}`);
     }
-    if (!part.title?.trim()) {
-      push(issues, 'warn', 'missing_passage_title', `Passage ${part.part} has no title`);
+    for (const part of parts) {
+      if (!part.audio_url?.trim()) {
+        push(issues, 'error', 'missing_audio', `Part ${part.part} is missing audio_url`);
+      }
+      if (!part.title?.trim()) {
+        push(issues, 'warn', 'missing_passage_title', `Part ${part.part} has no title`);
+      }
+    }
+  } else {
+    if (parts.length < 3) {
+      push(issues, 'error', 'missing_parts', `Expected 3 passages, got ${parts.length}`);
+    }
+    for (const part of parts) {
+      const text = String(part.passage_md ?? '').trim();
+      if (text.length < 200) {
+        push(
+          issues,
+          'error',
+          'empty_passage',
+          `Passage ${part.part} text too short (${text.length} chars)`,
+        );
+      }
+      if (!part.title?.trim()) {
+        push(issues, 'warn', 'missing_passage_title', `Passage ${part.part} has no title`);
+      }
     }
   }
 
@@ -400,7 +415,7 @@ export function finalizePtpPaper(
     mapped = {
       sourceKey: paper.id,
       title: paper.title,
-      skill: 'reading',
+      skill: isListening ? 'listening' : 'reading',
       sections: [],
       questions: [],
     };
@@ -422,6 +437,24 @@ export function finalizePtpPaper(
 
   if (cambridge) {
     validateCambridgeFormat(paper, mapped, issues, { expectQuestionCount: expectCount });
+  }
+
+  if (isListening) {
+    for (const mq of mapped.questions) {
+      const nums = mq.numbers?.length ? mq.numbers : [mq.number];
+      for (const n of nums) {
+        const expectPart = n <= 10 ? 1 : n <= 20 ? 2 : n <= 30 ? 3 : 4;
+        if (mq.part !== expectPart) {
+          push(
+            issues,
+            'error',
+            'listening_part_range',
+            `Q${n} must be in Part ${expectPart} (got part ${mq.part})`,
+            n,
+          );
+        }
+      }
+    }
   }
 
   const errors = issues.filter((i) => i.level === 'error');

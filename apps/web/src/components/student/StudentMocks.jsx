@@ -42,8 +42,7 @@ export default function StudentMocks() {
       <section className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">My mocks</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Assigned full mocks with Reading, Listening, and Writing papers. Timed launch opens when
-          the attempt engine is ready.
+          Assigned mocks with Reading and Listening. Start each skill when the mock is live.
         </p>
       </section>
 

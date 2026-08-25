@@ -21,6 +21,8 @@
     "db:seed": "npm run prisma:seed -w @ielts/api",
     "db:setup": "npm run build -w @ielts/shared && npm run db:deploy && npm run db:seed && npm run db:import-ptp",
     "db:import-ptp": "npm run content:validate-cambridge && npm run prisma:import-ptp -w @ielts/api",
+    "db:import-listening": "npm run build -w @ielts/shared && npm run prisma:import-listening -w @ielts/api",
+    "db:import-writing": "npm run prisma:import-writing -w @ielts/api",
     "content:cam-from-engnovate": "python3 scripts/engnovate_to_ptp.py",
     "content:validate-cambridge": "npm run build -w @ielts/shared && node scripts/validate-cambridge-papers.cjs",
     "content:lock-cambridge": "npm run build -w @ielts/shared && node scripts/validate-cambridge-papers.cjs --write"

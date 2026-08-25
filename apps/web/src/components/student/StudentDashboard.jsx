@@ -1,8 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BookOpenCheck, ClipboardList, Trophy } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpenCheck,
+  ClipboardList,
+  Headphones,
+  PenLine,
+  Trophy,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { getStudentOverview } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -39,6 +57,18 @@ export default function StudentDashboard() {
     };
   }, []);
 
+  const skillChart = useMemo(
+    () =>
+      (data?.charts?.skillAverages ?? []).map((row) => ({
+        name: row.name,
+        average: row.average ?? 0,
+        hasData: row.average != null,
+      })),
+    [data],
+  );
+
+  const trendChart = data?.charts?.overallTrend ?? [];
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -63,13 +93,15 @@ export default function StudentDashboard() {
   }
 
   const counts = data?.counts ?? {};
+  const practice = data?.practiceCounts ?? {};
+  const skills = data?.skillAverages ?? {};
 
   return (
     <div className="space-y-8">
       <section className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Dashboard</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Track assigned mocks, continue practice Reading papers, and review scores as they land.
+          Your progress across mocks and practice — skill averages, trends, and next steps.
         </p>
       </section>
 
@@ -78,7 +110,7 @@ export default function StudentDashboard() {
           { label: 'Assigned mocks', value: counts.assigned ?? 0 },
           { label: 'In progress', value: counts.inProgress ?? 0 },
           { label: 'Completed', value: counts.completed ?? 0 },
-          { label: 'Average band', value: formatBand(data?.averageBand) },
+          { label: 'Average overall', value: formatBand(data?.averageBand) },
         ].map((card) => (
           <article
             key={card.label}
@@ -90,6 +122,85 @@ export default function StudentDashboard() {
             <p className="mt-3 text-3xl font-semibold tracking-tight">{card.value}</p>
           </article>
         ))}
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        {[
+          { label: 'Reading avg', value: formatBand(skills.reading), hint: `${practice.reading ?? 0} practice attempts` },
+          { label: 'Listening avg', value: formatBand(skills.listening), hint: `${practice.listening ?? 0} practice attempts` },
+          { label: 'Writing avg', value: formatBand(skills.writing), hint: `${practice.writing ?? 0} practice attempts` },
+        ].map((card) => (
+          <article
+            key={card.label}
+            className="rounded-xl border border-border bg-white p-5 shadow-sm"
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              {card.label}
+            </p>
+            <p className="mt-3 text-3xl font-semibold tracking-tight">{card.value}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>
+          </article>
+        ))}
+      </section>
+
+      <section className="grid gap-5 xl:grid-cols-2">
+        <div className="rounded-xl border border-border bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold">Skill averages</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            From mock scores, falling back to practice bands when needed.
+          </p>
+          <div className="mt-4 h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={skillChart} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={11} />
+                <YAxis domain={[0, 9]} axisLine={false} tickLine={false} fontSize={10} />
+                <Tooltip
+                  formatter={(value, _name, item) =>
+                    item?.payload?.hasData
+                      ? [Number(value).toFixed(1), 'Average']
+                      : ['—', 'Average']
+                  }
+                  cursor={{ fill: 'var(--secondary)' }}
+                />
+                <Bar dataKey="average" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold">Band trend</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Recent overall mock bands (or practice bands if mocks are sparse).
+          </p>
+          <div className="mt-4 h-56">
+            {trendChart.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendChart} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="label" axisLine={false} tickLine={false} fontSize={10} />
+                  <YAxis domain={[0, 9]} axisLine={false} tickLine={false} fontSize={10} />
+                  <Tooltip
+                    formatter={(value) => [Number(value).toFixed(1), 'Band']}
+                    cursor={{ stroke: 'var(--border)' }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="band"
+                    stroke="var(--primary)"
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="grid h-full place-items-center text-sm text-muted-foreground">
+                Complete a mock or practice paper to see your trend.
+              </div>
+            )}
+          </div>
+        </div>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
@@ -105,7 +216,7 @@ export default function StudentDashboard() {
 
           {(data?.upcoming ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No mocks assigned yet. Practice Reading is available anytime.
+              No mocks assigned yet. Practice papers are available anytime.
             </p>
           ) : (
             <ul className="space-y-3">
@@ -118,7 +229,10 @@ export default function StudentDashboard() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{row.mockTest.title}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Overall {formatBand(row.overallBandScore)}
+                        Overall {formatBand(row.overallBandScore)} · R{' '}
+                        {formatBand(row.readingBandScore)} · L{' '}
+                        {formatBand(row.listeningBandScore)} · W{' '}
+                        {formatBand(row.writingBandScore)}
                       </p>
                     </div>
                     <span
@@ -145,13 +259,33 @@ export default function StudentDashboard() {
             </p>
           </Link>
           <Link
+            href="/student/listening"
+            className="block rounded-xl border border-border bg-white p-5 shadow-sm transition-colors hover:bg-secondary/40"
+          >
+            <Headphones className="size-5 text-[var(--theme-red,#e91d24)]" />
+            <h3 className="mt-3 text-base font-semibold">Practice Listening</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Four-part audio papers with notes, matching, and multiple choice.
+            </p>
+          </Link>
+          <Link
+            href="/student/writing"
+            className="block rounded-xl border border-border bg-white p-5 shadow-sm transition-colors hover:bg-secondary/40"
+          >
+            <PenLine className="size-5 text-[var(--theme-red,#e91d24)]" />
+            <h3 className="mt-3 text-base font-semibold">Practice Writing</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              One paper, Part 1 + Part 2, with faculty scoring after submit.
+            </p>
+          </Link>
+          <Link
             href="/student/results"
             className="block rounded-xl border border-border bg-white p-5 shadow-sm transition-colors hover:bg-secondary/40"
           >
             <Trophy className="size-5 text-[var(--theme-red,#e91d24)]" />
-            <h3 className="mt-3 text-base font-semibold">Results</h3>
+            <h3 className="mt-3 text-base font-semibold">Full progress</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Review Reading, Listening, Writing, and overall bands.
+              Mock scores plus recent attempt history.
             </p>
           </Link>
           <Link

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { UserRole } from '@ielts/shared';
-import ReadingCbtLayout from '@/components/reading';
+import CbtExamView from '@/components/exam/CbtExamView';
 import {
   fetchMe,
   getStoredAuth,
@@ -66,7 +66,7 @@ export default function StudentPracticePaperPage() {
   if (loading || error || !paper) {
     return (
       <div style={{ padding: 24, fontFamily: 'Georgia, Times New Roman, serif' }}>
-        {loading ? <p>Loading Reading practice…</p> : null}
+        {loading ? <p>Loading practice paper…</p> : null}
         {error ? <p style={{ color: 'darkred' }}>{error}</p> : null}
         {!loading && !error && !paper ? <p>Paper not found.</p> : null}
       </div>
@@ -74,7 +74,8 @@ export default function StudentPracticePaperPage() {
   }
 
   return (
-    <ReadingCbtLayout
+    <CbtExamView
+      skill={paper.skill}
       paperTitle={paper.title}
       sections={paper.sections}
       questions={paper.paperQuestions.map((row) => ({
@@ -83,7 +84,7 @@ export default function StudentPracticePaperPage() {
         sectionId: row.sectionId,
         question: row.question,
       }))}
-      exitHref="/student/practice"
+      exitHref={paper.skill === 'listening' ? '/student/listening' : '/student/practice'}
       exitLabel="← Practice"
     />
   );
