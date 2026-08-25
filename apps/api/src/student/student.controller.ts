@@ -46,10 +46,11 @@ export class StudentController {
 
   @Get('practice/papers')
   listPracticePapers(
+    @CurrentUser() user: RequestUser,
     @Query('skill')
     skill?: 'reading' | 'listening' | 'writing' | 'writing_task1' | 'writing_task2',
   ) {
-    return this.studentService.listPracticePapers(skill);
+    return this.studentService.listPracticePapers(user.id, skill);
   }
 
   @Get('practice/papers/:id')

@@ -295,6 +295,7 @@ export class StudentService {
   }
 
   async listPracticePapers(
+    studentId: string,
     skill?: 'reading' | 'listening' | 'writing' | 'writing_task1' | 'writing_task2',
   ) {
     const items = await this.prisma.paper.findMany({
@@ -322,7 +323,64 @@ export class StudentService {
       },
     });
 
-    return { items, total: items.length };
+    const paperIds = items.map((paper) => paper.id);
+    const attempts = paperIds.length
+      ? await this.prisma.testAttempt.findMany({
+          where: {
+            studentId,
+            paperId: { in: paperIds },
+            mockTestId: null,
+          },
+          orderBy: { startedAt: 'desc' },
+          select: {
+            id: true,
+            paperId: true,
+            status: true,
+            bandScore: true,
+            rawScore: true,
+            maxScore: true,
+            submittedAt: true,
+            startedAt: true,
+          },
+        })
+      : [];
+
+    const latestByPaper = new Map<string, (typeof attempts)[number]>();
+    for (const attempt of attempts) {
+      if (!latestByPaper.has(attempt.paperId)) {
+        latestByPaper.set(attempt.paperId, attempt);
+      }
+    }
+
+    return {
+      items: items.map((paper) => {
+        const latest = latestByPaper.get(paper.id) ?? null;
+        const completed =
+          latest &&
+          (latest.status === 'submitted' || latest.status === 'auto_submitted');
+        const inProgress = latest?.status === 'in_progress';
+        return {
+          ...paper,
+          latestAttempt: latest
+            ? {
+                id: latest.id,
+                status: latest.status,
+                bandScore:
+                  latest.bandScore != null ? Number(latest.bandScore) : null,
+                rawScore:
+                  latest.rawScore != null ? Number(latest.rawScore) : null,
+                maxScore:
+                  latest.maxScore != null ? Number(latest.maxScore) : null,
+                submittedAt: latest.submittedAt,
+                startedAt: latest.startedAt,
+              }
+            : null,
+          canResume: Boolean(inProgress),
+          canRetake: Boolean(completed),
+        };
+      }),
+      total: items.length,
+    };
   }
 
   async getPracticePaper(paperId: string) {

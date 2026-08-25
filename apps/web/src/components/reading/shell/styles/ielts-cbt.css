@@ -743,6 +743,39 @@ html, body {
     flex-shrink: 0;
 }
 
+.ielts-reading-result-title {
+    margin: 0 0 8px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #222;
+}
+
+.ielts-reading-result-band {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+    color: #e91d24;
+    line-height: 1.25;
+}
+
+.ielts-reading-raw-score {
+    margin: 4px 0 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #111;
+}
+
+.ielts-reading-elapsed {
+    margin: 6px 0 0;
+    font-size: 15px;
+    color: #444;
+}
+
+.ielts-cbt-review-table th,
+.ielts-cbt-review-table td {
+    text-align: center;
+}
+
 .ielts-reading-premium-cta {
     display: flex;
     position: relative;

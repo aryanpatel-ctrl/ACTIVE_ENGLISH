@@ -38,6 +38,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { toast } from 'sonner';
 
 const PAGE_SIZE = 20;
 
@@ -267,7 +268,6 @@ export default function UsersAdmin() {
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(searchParams.get('action') === 'import');
   const [detailId, setDetailId] = useState(null);
@@ -291,7 +291,9 @@ export default function UsersAdmin() {
       setItems(normalized.items ?? []);
       setMeta(normalized);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load users');
+      const msg = err instanceof Error ? err.message : 'Could not load users';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -303,7 +305,7 @@ export default function UsersAdmin() {
   }, [load, search]);
 
   const notifyAndReload = async (nextMessage) => {
-    setMessage(nextMessage);
+    toast.success(nextMessage);
     await load();
   };
 
@@ -314,10 +316,10 @@ export default function UsersAdmin() {
     }
     try {
       await updateUserStatus(user.id, next);
-      setMessage(`${user.fullName} is now ${next}.`);
+      toast.success(`${user.fullName} is now ${next}.`);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Status update failed');
+      toast.error(err instanceof Error ? err.message : 'Status update failed');
     }
   }, [load]);
 
@@ -359,11 +361,6 @@ export default function UsersAdmin() {
         </TabsList>
       </Tabs>
 
-      {message ? (
-        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-          {message}
-        </div>
-      ) : null}
       {error ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}

@@ -49,6 +49,10 @@ export default function StudentPractice({ skill = 'reading' }) {
     }
   };
 
+  const handleResume = (attemptId) => {
+    router.push(`/student/attempts/${attemptId}`);
+  };
+
   return (
     <div className="space-y-6">
       <section className="space-y-2">
@@ -83,34 +87,74 @@ export default function StudentPractice({ skill = 'reading' }) {
 
       {!loading && items.length > 0 ? (
         <ul className="grid gap-3 md:grid-cols-2">
-          {items.map((paper) => (
-            <li
-              key={paper.id}
-              className="rounded-xl border border-border bg-white p-5 shadow-sm"
-            >
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {listening ? 'Listening' : 'Reading'} · {paper._count?.sections ?? 0}{' '}
-                {listening ? 'parts' : 'sections'} · {listening ? '30' : '60'} minutes
-              </p>
-              <h2 className="mt-2 text-base font-semibold">{paper.title}</h2>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {paper._count?.paperQuestions ?? 0} question groups
-                {paper.sourceKey ? ` · ${paper.sourceKey}` : ''}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  disabled={startingId === paper.id}
-                  onClick={() => handleStart(paper.id)}
-                >
-                  {startingId === paper.id ? 'Starting…' : 'Start timed attempt'}
-                </Button>
-                <Button asChild size="sm" variant="secondary">
-                  <Link href={`/student/practice/${paper.id}`}>Preview only</Link>
-                </Button>
-              </div>
-            </li>
-          ))}
+          {items.map((paper) => {
+            const latest = paper.latestAttempt;
+            const band =
+              latest?.bandScore != null
+                ? Number(latest.bandScore).toFixed(
+                    Number(latest.bandScore) % 1 === 0 ? 0 : 1,
+                  )
+                : null;
+            let primaryLabel = 'Start timed attempt';
+            if (paper.canResume) primaryLabel = 'Resume attempt';
+            else if (paper.canRetake) primaryLabel = 'Retake';
+            if (startingId === paper.id) {
+              primaryLabel = paper.canRetake ? 'Starting…' : 'Starting…';
+            }
+
+            return (
+              <li
+                key={paper.id}
+                className="rounded-xl border border-border bg-white p-5 shadow-sm"
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {listening ? 'Listening' : 'Reading'} · {paper._count?.sections ?? 0}{' '}
+                  {listening ? 'parts' : 'sections'} · {listening ? '30' : '60'} minutes
+                </p>
+                <h2 className="mt-2 text-base font-semibold">{paper.title}</h2>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {paper._count?.paperQuestions ?? 0} question groups
+                  {paper.sourceKey ? ` · ${paper.sourceKey}` : ''}
+                </p>
+                {band != null ? (
+                  <p className="mt-2 text-sm font-semibold text-[#e91d24]">
+                    Last band: {band}
+                    {latest?.rawScore != null && latest?.maxScore != null
+                      ? ` · ${latest.rawScore}/${latest.maxScore}`
+                      : ''}
+                  </p>
+                ) : null}
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    disabled={startingId === paper.id}
+                    onClick={() => {
+                      if (paper.canResume && latest?.id) {
+                        handleResume(latest.id);
+                        return;
+                      }
+                      void handleStart(paper.id);
+                    }}
+                  >
+                    {primaryLabel}
+                  </Button>
+                  {paper.canRetake && latest?.id ? (
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="secondary"
+                    >
+                      <Link href={`/student/attempts/${latest.id}`}>View results</Link>
+                    </Button>
+                  ) : (
+                    <Button asChild size="sm" variant="secondary">
+                      <Link href={`/student/practice/${paper.id}`}>Preview only</Link>
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
     </div>

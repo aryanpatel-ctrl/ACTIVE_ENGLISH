@@ -13,6 +13,7 @@ import {
   getAttemptRemaining,
   getStoredAuth,
   logoutRequest,
+  startAttempt,
   submitAttempt,
 } from '@/lib/auth-client';
 import { useAttemptIntegrity } from '@/hooks/useAttemptIntegrity';
@@ -149,6 +150,8 @@ export default function StudentAttemptPage() {
             maxScore: data.maxScore,
             bandScore: data.bandScore,
             status: data.status,
+            startedAt: data.startedAt,
+            submittedAt: data.submittedAt,
           });
         }
       } catch (err) {
@@ -180,6 +183,8 @@ export default function StudentAttemptPage() {
             maxScore: data.maxScore,
             bandScore: data.bandScore,
             status: data.status,
+            startedAt: data.startedAt,
+            submittedAt: data.submittedAt,
           });
         }
       } catch {
@@ -237,7 +242,18 @@ export default function StudentAttemptPage() {
       maxScore: data.maxScore,
       bandScore: data.bandScore,
       status: data.status,
+      startedAt: data.startedAt,
+      submittedAt: data.submittedAt,
     });
+  };
+
+  const handleRetake = async () => {
+    if (!attempt?.paperId) return;
+    const next = await startAttempt({
+      paperId: attempt.paperId,
+      mockTestId: attempt.mockTestId || undefined,
+    });
+    router.push(`/student/attempts/${next.id}`);
   };
 
   if (loading || error || !attempt) {
@@ -286,8 +302,11 @@ export default function StudentAttemptPage() {
       }))}
       initialAnswers={attempt.answers}
       serverDeadline={deadline || attempt.serverDeadline}
+      startedAt={attempt.startedAt}
+      submittedAt={attempt.submittedAt || result?.submittedAt}
       onAnswerChange={locked ? null : handleAnswerChange}
       onSubmitAttempt={locked ? null : handleSubmit}
+      onRetake={handleRetake}
       saveStatus={saveStatus}
       result={result}
       readOnly={locked}

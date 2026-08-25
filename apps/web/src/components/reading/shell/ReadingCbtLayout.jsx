@@ -5,6 +5,7 @@ import { getAnswerSheetSlots } from '@ielts/shared';
 import QuestionRenderer from './QuestionRenderer';
 import Instructions from '../shared/Instructions';
 import PartAudioPlayer from '../../listening/player/PartAudioPlayer';
+import { buildResultRows, formatElapsed } from '@/lib/exam-results';
 import './styles/ielts-cbt.css';
 import './styles/ielts-cbt-app.css';
 
@@ -129,10 +130,13 @@ export default function ReadingCbtLayout({
   serverDeadline = null,
   onAnswerChange = null,
   onSubmitAttempt = null,
+  onRetake = null,
   saveStatus = null,
   result = null,
   skill = 'reading',
   showTranscript = false,
+  startedAt = null,
+  submittedAt = null,
 }) {
   const orderedSections = useMemo(
     () => [...sections].sort((a, b) => a.orderIndex - b.orderIndex),
@@ -223,6 +227,29 @@ export default function ReadingCbtLayout({
   const answeredCount = paletteSlots.filter((slot) =>
     slotAnswered(answers[slot.questionId], slot.id, slot.payload),
   ).length;
+
+  const resultRows = useMemo(() => {
+    if (!result) return [];
+    return buildResultRows(paletteSlots, answers);
+  }, [result, paletteSlots, answers]);
+
+  const missedCount = resultRows.filter((row) => !row.correct).length;
+  const elapsedLabel = formatElapsed(
+    startedAt || result?.startedAt,
+    submittedAt || result?.submittedAt,
+  );
+  const [hidePromo, setHidePromo] = useState(false);
+  const [retaking, setRetaking] = useState(false);
+
+  const handleRetake = async () => {
+    if (!onRetake || retaking) return;
+    setRetaking(true);
+    try {
+      await onRetake();
+    } catch {
+      setRetaking(false);
+    }
+  };
 
   const goToPart = (idx) => {
     if (idx < 0 || idx >= parts.length) return;
@@ -721,10 +748,22 @@ export default function ReadingCbtLayout({
             type="button"
             id="ielts-reading-test-submit-button"
             className="ielts-reading-submit-button"
-            disabled={readOnly || submitted || submitting}
-            onClick={handleSubmit}
+            disabled={
+              submitted
+                ? !onRetake || retaking
+                : readOnly || submitting
+            }
+            onClick={submitted ? handleRetake : handleSubmit}
           >
-            {submitted ? 'Submitted' : submitting ? 'Submitting…' : 'Submit'}
+            {submitted
+              ? retaking
+                ? 'Starting…'
+                : onRetake
+                  ? 'Retake'
+                  : 'Submitted'
+              : submitting
+                ? 'Submitting…'
+                : 'Submit'}
           </button>
         </div>
       </div>
@@ -744,59 +783,147 @@ export default function ReadingCbtLayout({
           >
             ×
           </button>
-          <h3 style={{ marginTop: 0 }}>
-            {submitted
-              ? result
-                ? 'Results'
-                : 'Submitted'
-              : 'Review answers'}
-          </h3>
-          <p>
-            Answered {answeredCount} / {paletteSlots.length}
-            {saveStatus ? ` · ${saveStatus}` : ''}
-          </p>
+
           {result ? (
-            <p style={{ fontWeight: 700 }}>
-              Raw {result.rawScore ?? '—'} / {result.maxScore ?? '—'} · Band{' '}
-              {result.bandScore != null ? Number(result.bandScore).toFixed(1) : '—'}
-              {result.status === 'auto_submitted' ? ' · Auto-submitted' : ''}
-            </p>
-          ) : null}
+            <div className="ielts-reading-result-info">
+              <h3 className="ielts-reading-result-title" style={{ marginTop: 0 }}>
+                {paperTitle || 'Results'}
+              </h3>
+              <p className="ielts-reading-result-band">
+                Band Score:{' '}
+                {result.bandScore != null
+                  ? Number(result.bandScore).toFixed(
+                      Number(result.bandScore) % 1 === 0 ? 0 : 1,
+                    )
+                  : '—'}
+              </p>
+              <p className="ielts-reading-raw-score">
+                {result.rawScore ?? 0}/
+                {result.maxScore ?? (paletteSlots.length || 40)}
+              </p>
+              <p className="ielts-reading-elapsed">
+                <span aria-hidden>⏱</span> {elapsedLabel}
+                {result.status === 'auto_submitted' ? ' · Auto-submitted' : ''}
+              </p>
+
+              {!hidePromo && missedCount > 0 ? (
+                <div className="ielts-reading-premium-cta">
+                  <button
+                    type="button"
+                    className="ielts-reading-premium-cta-close"
+                    onClick={() => setHidePromo(true)}
+                  >
+                    Hide ×
+                  </button>
+                  <div className="ielts-reading-premium-cta-text">
+                    <span className="ielts-reading-premium-cta-headline">
+                      You missed {missedCount} question
+                      {missedCount === 1 ? '' : 's'} — Review your mistakes
+                    </span>
+                    <span className="ielts-reading-premium-cta-features">
+                      Every-question detailed answers · Mistake &amp; progress tracking
+                    </span>
+                  </div>
+                  {onRetake ? (
+                    <button
+                      type="button"
+                      className="ielts-reading-premium-cta-button"
+                      disabled={retaking}
+                      onClick={handleRetake}
+                    >
+                      {retaking ? 'Starting…' : 'Retake →'}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <>
+              <h3 style={{ marginTop: 0 }}>
+                {submitted ? 'Submitted' : 'Review answers'}
+              </h3>
+              <p>
+                Answered {answeredCount} / {paletteSlots.length}
+                {saveStatus ? ` · ${saveStatus}` : ''}
+              </p>
+            </>
+          )}
+
           <div className="ielts-reading-preview-table-wrapper">
             <table className="ielts-cbt-review-table">
               <thead>
                 <tr>
-                  <th>Q</th>
-                  <th>Part</th>
-                  <th>Status</th>
+                  <th>#</th>
+                  {result ? (
+                    <>
+                      <th>Your Answer</th>
+                      <th>Correct Answer</th>
+                    </>
+                  ) : (
+                    <>
+                      <th>Part</th>
+                      <th>Status</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {paletteSlots.map((slot) => {
-                  const done = slotAnswered(
-                    answers[slot.questionId],
-                    slot.id,
-                    slot.payload,
-                  );
-                  return (
-                    <tr key={`${slot.questionId}-${slot.id}`}>
-                      <td>
-                        <button
-                          type="button"
-                          className="ielts-cbt-review-q"
-                          onClick={() => {
-                            setShowReview(false);
-                            goToSlot(slot);
-                          }}
-                        >
-                          {slot.number}
-                        </button>
-                      </td>
-                      <td>{slot.partNumber}</td>
-                      <td>{done ? 'Answered' : 'Not answered'}</td>
-                    </tr>
-                  );
-                })}
+                {result
+                  ? resultRows.map((row) => (
+                      <tr
+                        key={`${row.questionId}-${row.slotId}`}
+                        className={
+                          row.correct
+                            ? 'correct-ielts-reading-answer'
+                            : 'incorrect-ielts-reading-answer'
+                        }
+                      >
+                        <td>
+                          <button
+                            type="button"
+                            className="ielts-cbt-review-q"
+                            onClick={() => {
+                              setShowReview(false);
+                              const slot = paletteSlots.find(
+                                (s) =>
+                                  s.questionId === row.questionId &&
+                                  String(s.id) === String(row.slotId),
+                              );
+                              if (slot) goToSlot(slot);
+                            }}
+                          >
+                            {row.number}
+                          </button>
+                        </td>
+                        <td>{row.yourAnswer || ''}</td>
+                        <td className="correct-answer-info">{row.correctAnswer || ''}</td>
+                      </tr>
+                    ))
+                  : paletteSlots.map((slot) => {
+                      const done = slotAnswered(
+                        answers[slot.questionId],
+                        slot.id,
+                        slot.payload,
+                      );
+                      return (
+                        <tr key={`${slot.questionId}-${slot.id}`}>
+                          <td>
+                            <button
+                              type="button"
+                              className="ielts-cbt-review-q"
+                              onClick={() => {
+                                setShowReview(false);
+                                goToSlot(slot);
+                              }}
+                            >
+                              {slot.number}
+                            </button>
+                          </td>
+                          <td>{slot.partNumber}</td>
+                          <td>{done ? 'Answered' : 'Not answered'}</td>
+                        </tr>
+                      );
+                    })}
               </tbody>
             </table>
           </div>
