@@ -2,6 +2,101 @@
 
 .ielts-cbt-app {
   min-height: 100vh;
+  --cbt-bg: #fff;
+  --cbt-fg: #111;
+  --cbt-muted: #555;
+  --cbt-border: #e4e4e4;
+  --cbt-surface: #fff;
+  --cbt-surface-2: #fff;
+  --cbt-input-bg: #fff;
+  --cbt-accent: #111;
+}
+
+/* ---------- Options overlay layout (colors via theme tokens) ---------- */
+.options-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 20px;
+  background-color: var(--cbt-bg);
+  color: var(--cbt-fg);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.options-overlay-header {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  margin-bottom: 30px;
+}
+
+.options-overlay-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: normal;
+  color: inherit;
+}
+
+.options-overlay-back,
+.options-overlay-close {
+  position: absolute;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.options-overlay-back {
+  left: 30px;
+}
+
+.options-overlay-close {
+  right: 30px;
+  justify-content: center;
+}
+
+.options-overlay-panel {
+  width: 500px;
+  max-width: 90%;
+  border: 1px solid var(--cbt-border);
+  border-radius: 4px;
+  background-color: var(--cbt-surface);
+  overflow: hidden;
+}
+
+.options-overlay-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  cursor: pointer;
+  background: var(--cbt-surface);
+  color: inherit;
+  border: none;
+  font: inherit;
+  text-align: left;
+}
+
+.options-overlay-item-divider {
+  border-top: 1px solid var(--cbt-border);
+  border-bottom: 1px solid var(--cbt-border);
+}
+
+.options-overlay-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
 }
 
 /* ---------- Text size (scoped zoom, not whole document) ---------- */
@@ -159,9 +254,11 @@
   background-color: #fff;
 }
 
-/* Options / popover / sticky note surfaces */
-.ielts-cbt-app[data-theme='white-on-black'] .options-overlay > div,
-.ielts-cbt-app[data-theme='yellow-on-black'] .options-overlay > div {
+/* Options panel / popover / sticky note surfaces */
+.ielts-cbt-app[data-theme='white-on-black'] .options-overlay-panel,
+.ielts-cbt-app[data-theme='yellow-on-black'] .options-overlay-panel,
+.ielts-cbt-app[data-theme='white-on-black'] .options-overlay-item,
+.ielts-cbt-app[data-theme='yellow-on-black'] .options-overlay-item {
   background-color: var(--cbt-surface);
   border-color: var(--cbt-border);
   color: var(--cbt-fg);
