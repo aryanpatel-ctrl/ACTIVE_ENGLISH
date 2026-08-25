@@ -6,6 +6,8 @@ import Redis from 'ioredis';
 export class RedisService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   private readonly client: Redis | null;
+  private subscriber: Redis | null = null;
+  private readonly handlers = new Map<string, Set<(payload: string) => void>>();
   readonly enabled: boolean;
 
   constructor(private readonly config: ConfigService) {
@@ -58,7 +60,56 @@ export class RedisService implements OnModuleDestroy {
     return this.client.get(this.attemptKey(attemptId));
   }
 
+  async publish(channel: string, payload: string) {
+    if (!this.client) return;
+    await this.client.publish(channel, payload);
+  }
+
+  /** Subscribe to a channel (dedicated connection). Safe to call multiple times. */
+  subscribe(channel: string, handler: (payload: string) => void) {
+    if (!this.client) return;
+
+    let set = this.handlers.get(channel);
+    if (!set) {
+      set = new Set();
+      this.handlers.set(channel, set);
+    }
+    set.add(handler);
+
+    if (!this.subscriber) {
+      this.subscriber = this.client.duplicate();
+      this.subscriber.on('error', (error) => {
+        this.logger.warn(`Redis subscriber error: ${error.message}`);
+      });
+      this.subscriber.on('message', (ch, message) => {
+        const handlers = this.handlers.get(ch);
+        if (!handlers) return;
+        for (const fn of handlers) {
+          try {
+            fn(message);
+          } catch (error) {
+            this.logger.warn(
+              `Redis handler error: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
+      });
+    }
+
+    void this.subscriber.subscribe(channel).catch((error) => {
+      this.logger.warn(
+        `Redis subscribe failed (${channel}): ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
+  }
+
   async onModuleDestroy() {
+    if (this.subscriber) {
+      await this.subscriber.quit().catch(() => undefined);
+      this.subscriber = null;
+    }
     if (this.client) {
       await this.client.quit().catch(() => undefined);
     }

@@ -7,6 +7,7 @@ import {
 import * as argon2 from 'argon2';
 import { Prisma, UserStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { SessionEventsService } from '../auth/session-events.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { BulkImportStudentsDto } from './dto/bulk-import-students.dto';
@@ -23,7 +24,10 @@ const userSelect = {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sessionEvents: SessionEventsService,
+  ) {}
 
   async list(query: ListUsersQueryDto) {
     const search = query.search?.trim();
@@ -126,13 +130,14 @@ export class UsersService {
       select: userSelect,
     });
 
-    // Kick active sessions immediately: revoke all refresh tokens so the
-    // browser cannot silently renew access after deactivate.
+    // Kick active sessions immediately: revoke refresh tokens + push logout
+    // to any open browser tab via Redis → SSE (no polling).
     if (dto.status === 'inactive') {
       await this.prisma.refreshToken.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      await this.sessionEvents.forceLogout(userId);
     }
 
     await this.prisma.auditLog.create({
