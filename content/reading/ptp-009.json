@@ -1,0 +1,1337 @@
+{
+  "schema_version": 1,
+  "id": "ptp-009-reading",
+  "title": "IELTS Reading Test 9",
+  "module": "reading",
+  "duration_minutes": 60,
+  "render_mode": "archive",
+  "metadata": {
+    "test": 9,
+    "topic": "IELTS Reading Test 9",
+    "difficulty": "medium",
+    "sort_order": 1009,
+    "types_label": "list_of_headings, multiple_choice, sentence_completion, table_completion, true_false_not_given",
+    "source": "ptp_readings"
+  },
+  "parts": [
+    {
+      "part": 1,
+      "title": "Ant Intelligence",
+      "passage_md": "**Ant Intelligence**\n\nWhen we think of intelligent members of the animal kingdom, the creatures that spring immediately to mind are apes and monkeys. But in fact the social lives of some members of the insect kingdom are sufficiently complex to suggest more than a hint of intelligence. Among these, the world of the ant has come in for considerable scrutiny lately, and the idea that ants demonstrate sparks of cognition has certainly not been rejected by those involved in these investigations.\n\nAnts store food, repel attackers and use chemical signals to contact one another in case of attack. Such chemical communication can be compared to the human use of visual and auditory channels (as in religious chants, advertising images and jingles, political slogans and martial music) to arouse and propagate moods and attitudes. The biologist Lewis Thomas wrote Ants are so much like human beings as to be an embarrassment. They farm fungi, raise aphids as livestock, launch armies to war, use chemical sprays to alarm and confuse enemies, capture slaves, engage in child labour, exchange information ceaselessly. They do everything but watch television.\n\nHowever, in ants there is no cultural transmission – everything must be encoded in the genes – whereas in humans the opposite is true. Only basic instincts are carried in the genes of a newborn baby, other skills being learned from others in the community as the child grows up. It may seem that this cultural continuity gives us a huge advantage over ants. They have never mastered fire nor progressed. Their fungus farming and aphid herding crafts are sophisticated when compared to the agricultural skills of humans five thousand-years ago but have been totally overtaken by modem human agribusiness.\n\nOr have they? The farming methods of ants are at least sustainable. They do not ruin environments or use enormous amounts of energy. Moreover, recent evidence suggests that the crop farming of ants may be more sophisticated and adaptable than was thought.\n\nAnts were farmers fifty million years before humans were. Ants can’t digest the cellulose in leaves – but some fungi can. The ants therefore cultivate these fungi in their nests, bringing them leaves to feed on, and then use them as a source of food. Farmer ants secrete antibiotics to control other fungi that might act as ‘weeds’, and spread waste to fertilise the crop.\n\nIt was once thought that the fungus that ants cultivate was a single type that they had propagated, essentially unchanged from the distant past. Not so. Ulrich Mueller of Maryland and his colleagues genetically screened 862 different types of fungi taken from ants’ nests. These turned out to be highly diverse: it seems that ants are continually domesticating new species. Even more impressively, DNA analysis of the fungi suggests that the ants improve or modify the fungi by regularly swapping and sharing strains with neigh boring ant colonies.\n\nWhereas prehistoric man had no exposure to urban lifestyles – the forcing house, of intelligence – the evidence suggests that ants have lived in urban settings for close on a hundred million years, developing and maintaining underground cities of specialised chambers and tunnels.\n\nWhen we survey Mexico City, Tokyo, Los Angeles, we are amazed at what has been accomplished by humans. Yet Hoelldobler and Wilson’s magnificent work for ant lovers, the Ants, describes a supercolony of the ant Formica yessensis on the Ishikari Coast of Hokkaido. This ‘megalopolis’ was reported to be composed of 360 million workers and a million queens living in 4,500 interconnected nests across a territory of 2.7 square kilometers.\n\nSuch enduring and intricately meshed levels of technical achievement outstrip by far anything achieved by our distant ancestors. We hail as masterpieces the cave paintings in southern France and elsewhere, dating back some 20,000 years. Ant societies existed in something like their present form more than seventy million years ago. Beside this, prehistoric man looks technologically primitive. Is this then some kind of intelligence, albeit of a different kind?\n\nResearch conducted at Oxford, Sussex and Zurich Universities has shown that when; desert ants return from a foraging trip, they navigate by integrating bearings and distances, which they continuously update their heads. They combine the evidence of visual landmarks with a mental library of local directions, all within a framework which is consulted and updated. So ants can learn too.\n\nAnd in a twelve-year programme of work, Ryabko and Reznikova have found evidence that ants can transmit very complex messages. Scouts who had located food in a maze returned to mobilise their foraging teams. They engaged in contact sessions, at the end of which the scout was removed in order to observe what her team might do. Often the foragers proceeded to the exact spot in the maze where the food had been Elaborate precautions were taken to prevent the foraging team using odour clues. Discussion now centers on whether the route through the maze is communicated as a ‘left- right sequence of turns or as a ‘compass bearing and distance’ message.\n\nDuring the course of this exhaustive study, Reznikova has grown so attached to her laboratory ants that she feels she knows them as individuals – even without the paint spots used to mark them. It’s no surprise that Edward Wilson, in his essay, ‘In the company of ants’, advises readers who ask what to do with the ants in their kitchen to: ‘Watch where you step. Be careful of little lives.’"
+    },
+    {
+      "part": 2,
+      "title": "Population Movement and Genetics",
+      "passage_md": "**Population Movement and Genetics**\n\n**A** Study of the origins and distribution of human populations used to be based on archaeological and fossil evidence. A number of techniques developed since the 1950s, however, have placed the study of these subjects on a sounder and more objective footing. The best information on early population movements is now being obtained from the ‘archaeology of the living body’, the clues to be found in genetic material.\n\n**B** Recent work on the problem of when people first entered the Americas is an example of the value of these new techniques. North-east Asia and Siberia have long been accepted as the launching ground for the first human colonisers of the New World*. But was there one major wave of migration across the Bering Strait into the Americas, or several? And when did this event, or events, take place? In recent years, new clues have come from research into genetics, including the distribution of genetic markers in modern Native Americans.\n\n**C** An important project, led by the biological anthropologist Robert Williams, focused on the variants (called Gm allotypes) of one particular protein – immunoglobin G — found in the fluid portion of human blood. All proteins ‘drift’, or produce variants, over the generations, and members of an interbreeding human population will share a set of such variants. Thus, by comparing the Gm allotypes of two different populations (e.g. two Indian tribes), one can establish their genetic ‘distance’, which itself can be calibrated to give an indication of the length of time since these populations last interbred.\n\n**D** Williams and his colleagues sampled the blood of over 5,000 American Indians in western North America during a twenty- year period. They found that their Gm allotypes could be divided into two groups, one of which also corresponded to the genetic typing of Central and South American Indians. Other tests showed that the Inuit (or Eskimo) and Aleut formed a third group. From this evidence it was deduced that there had been three major waves of migration across the Bering Strait. The first, Paleo-lndian, wave more than 15,000 years ago was ancestral to all Central and South American Indians. The second wave, about 14,000-12,000 years ago, brought Na-Dene hunters, ancestors of the Navajo and Apache (who only migrated south from Canada about 600 or 700 years ago). The third wave, perhaps 10,000 or 9,000 years ago, saw the migration from North-east Asia of groups ancestral to the modern Eskimo and Aleut.\n\n**E** How far does other research support these conclusions? Geneticist Douglas Wallace has studied mitochondrial DNA in blood samples from three widely separated Native American groups: Pima- Papago Indians in Arizona, Maya Indians on the Yucatdn peninsula, Mexico, and Ticuna Indians in the Upper Amazon region of Brazil. As would have been predicted by Robert Williams’s work, all three groups appear to be descended from the same ancestral (Paleo-lndian) population.\n\n**F** There are two other kinds of research that have thrown some light on the origins of the Native American population; they involve the study of teeth and of languages. The biological anthropologist Christy Turner is an expert in the analysis of changing physical characteristics in human teeth. He argues that tooth crowns and roots have a high genetic component, minimally affected by environmental and other factors. Studies carried out by Turner of many thousands of New and Old World specimens, both ancient and modern, suggest that the majority of prehistoric Americans are linked to Northern Asian populations by crown and root traits such as incisor6 shoveling (a scooping out on one or both surfaces of the tooth), single-rooted upper first premolars6 and triple-rooted lower first molars.\n\nAccording to Turner, this ties in with the idea of a single Paleo-lndian migration out of North Asia, which he sets at before 14,000 years ago by calibrating rates of dental micro-evolution. Tooth analyses also suggest that there were two later migrations of Na-Denes and Eskimo- Aleut.\n\n**G** The linguist Joseph Greenberg has, since the 1950s, argued that all Native American languages belong to a single ‘Amerind’ family, except for Na-Dene and Eskimo-Aleut – a view that gives credence to the idea of three main migrations. Greenberg is in a minority among fellow linguists, most of whom favour the notion of a great many waves of migration to account for the more than 1,000 languages spoken at one time by American Indians. But there is no doubt that the new genetic and dental evidence provides strong backing for Greenberg’s view. Dates given for the migrations should nevertheless be treated with caution, except where supported by hard archaeological evidence."
+    },
+    {
+      "part": 3,
+      "title": "Reading Passage 3",
+      "passage_md": "**Reading Passage 3**\n\nForests are one of the main elements of our natural heritage. The decline of Europe’s forests over the last decade and a half has led to an increasing awareness and understanding of the serious imbalances which threaten them. European countries are becoming increasingly concerned by major threats to European forests, threats which know no frontiers other than those of geography or climate: air pollution, soil deterioration, the increasing number of forest fires and sometimes even the mismanagement of our woodland and forest heritage. There has been a growing awareness of the need for countries to get together to co-ordinate their policies. In December 1990, Strasbourg hosted the first Ministerial Conference on the protection of Europe’s forests. The conference brought together 31 countries from both Western and Eastern Europe. The topics discussed included the coordinated study of the destruction of forests, as well as how to combat forest fires and the extension of European research programs on the forest ecosystem. The preparatory work for the conference had been undertaken at two meetings of experts. Their initial task was to decide which of the many forest problems of concern to Europe involved the largest number of countries and might be the subject of joint action. Those confined to particular geographical areas, such as countries bordering the Mediterranean or the Nordic countries therefore had to be discarded. However, this does not mean that in future they will be ignored.\n\nAs a whole, European countries see forests as performing a triple function: biological, economic and recreational. The first is to act as a ‘green lung’ for our planet; by means of photosynthesis, forests produce oxygen through the transformation of solar energy, thus fulfilling what for humans is the essential role of an immense, non-polluting power plant. At the same time, forests provide raw materials for human activities through their constantly renewed production of wood. Finally, they offer those condemned to spend five days a week in an urban environment an unrivalled area of freedom to unwind and take part in a range of leisure activities, such as hunting, riding and hiking. The economic importance of forests has been understood since the dawn of man – wood was the first fuel. The other aspects have been recognised only for a few centuries but they are becoming more and more important. Hence, there is a real concern throughout Europe about the damage to the forest environment which threatens these three basic roles.\n\nThe myth of the ‘natural’ forest has survived, yet there are effectively no remaining ‘primary’ forests in Europe. All European forests are artificial, having been adapted and exploited by man for thousands of years. This means that a forest policy is vital, that it must transcend national frontiers and generations of people, and that it must allow for the inevitable changes that take place in the forests, in needs, and hence in policy. The Strasbourg conference was one of the first events on such a scale to reach this conclusion. A general declaration was made that ‘a central place in any ecologically coherent forest policy must be given to continuity over time and to the possible effects of unforeseen events, to ensure that the full potential of these forests is maintained.\n\nThat general declaration was accompanied by six detailed resolutions to assist national policy-making. The first proposes the extension and systematisation of surveillance sites to monitor forest decline. Forest decline is still poorly understood but leads to the loss of a high proportion of a tree’s needles or leaves. The entire continent and the majority of species are now affected: between 30% and 50% of the tree population. The condition appears to result from the cumulative effect of a number of factors, with atmospheric pollutants the principal culprits. Compounds of nitrogen and sulphur dioxide should be particularly closely watched. However, their effects are probably accentuated by climatic factors, such as drought and hard winters, or soil imbalances such as soil acidification, which damages the roots. The second resolution concentrates on the need to preserve the genetic diversity of European forests. The aim is to reverse the decline in the number of tree species or at least to preserve the ‘genetic material’ of all of them. Although forest fires do not affect all of Europe to the same extent, the amount of damage caused the experts to propose as the third resolution that the Strasbourg conference consider the establishment of a European databank on the subject. All information used in the development of national preventative policies would become generally available. The subject of the fourth resolution discussed by the ministers was mountain forests. In Europe, it is undoubtedly the mountain ecosystem which has changed most rapidly and is most at risk. A thinly scattered permanent population and development of leisure activities, particularly skiing, have resulted in significant long-term changes to the local ecosystems. Proposed developments include a preferential research program on mountain forests. The fifth resolution relaunched the European research network on the physiology of trees, called Eurosilva. Eurosilva should support joint European research on tree diseases and their physiological and biochemical aspects. Each country concerned could increase the number of scholarships and other financial support for doctoral theses and research projects in this area. Finally, the conference established the framework for a European research network on forest ecosystems. This would also involve harmonising activities in individual countries as well as identifying a number of priority research topics relating to the protection of forests. The Strasbourg conference’s main concern was to provide for the future. This was the initial motivation, one now shared by all 31 participants representing 31 European countries. Their final text commits them to on-going discussion between government representatives with responsibility for forests."
+    }
+  ],
+  "questions": [
+    {
+      "number": 1,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-6 on your answer sheet, write: TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Ants use the same channels of communication as humans do.",
+        "title": "Ants use the same channels of communication as humans do.",
+        "group_heading": "Questions 1-6"
+      },
+      "accepted": [
+        "FALSE"
+      ]
+    },
+    {
+      "number": 2,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-6 on your answer sheet, write: TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "City life is one factor that encourages the development of intelligence.",
+        "title": "City life is one factor that encourages the development of intelligence.",
+        "group_heading": "Questions 1-6"
+      },
+      "accepted": [
+        "TRUE"
+      ]
+    },
+    {
+      "number": 3,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-6 on your answer sheet, write: TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Ants can build large cities more quickly than humans do.",
+        "title": "Ants can build large cities more quickly than humans do.",
+        "group_heading": "Questions 1-6"
+      },
+      "accepted": [
+        "NOT GIVEN"
+      ]
+    },
+    {
+      "number": 4,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-6 on your answer sheet, write: TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Some ants can find their way by making calculations based on distance and position.",
+        "title": "Some ants can find their way by making calculations based on distance and position.",
+        "group_heading": "Questions 1-6"
+      },
+      "accepted": [
+        "TRUE"
+      ]
+    },
+    {
+      "number": 5,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-6 on your answer sheet, write: TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "In one experiment, foraging teams were able to use their sense of smell to find food.",
+        "title": "In one experiment, foraging teams were able to use their sense of smell to find food.",
+        "group_heading": "Questions 1-6"
+      },
+      "accepted": [
+        "FALSE"
+      ]
+    },
+    {
+      "number": 6,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-6 on your answer sheet, write: TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "The essay. ‘In the company of ants’ explores ant communication.",
+        "title": "The essay. ‘In the company of ants’ explores ant communication.",
+        "group_heading": "Questions 1-6"
+      },
+      "accepted": [
+        "NOT GIVEN"
+      ]
+    },
+    {
+      "number": 7,
+      "part": 1,
+      "instruction": "Complete the summary using the list of words, A-O, below. Write the correct letter, A-O, in boxes 7-13 on your answer sheet.",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 7",
+        "title": "Question 7",
+        "group_heading": "Questions 7-13",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "7",
+        "notes_title": "Ants as farmers",
+        "notes_lines": [
+          "Ants have sophisticated methods of farming, including herding livestock and growing crops, which are in many ways similar to those used in human agriculture. The ants cultivate a large number of different species of edible fungi which convert (7)………………… into a form which they can digest. They use their own natural (8)………………… as weed-killers and also use unwanted materials as (9)…………………… Genetic analysis shows they constantly upgrade these fungi by developing new species and by (10)………………… species with neighboring ant colonies. In fact, the farming methods of ants could be said to be more advanced than human agribusiness, since they use (11)………………… methods, they do not affect the (12)……………… and do not waste (13)……………………",
+          "[Cambridge IELTS Test 1 to 17](/cambridge-ielts-1-13-tests/)"
+        ],
+        "table": {
+          "headers": [
+            "**A** aphids",
+            "**B** agricultural",
+            "**C** cellulose",
+            "**D** exchanging"
+          ],
+          "rows": [
+            [
+              "**E** energy",
+              "**F** fertilizers",
+              "**G** food",
+              "**H** fungi"
+            ],
+            [
+              "**I** growing",
+              "**J** interbreeding",
+              "**K** natural",
+              "**L** other species"
+            ],
+            [
+              "**M** secretions",
+              "**N** sustainable",
+              "**O** environment",
+              ""
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "C"
+      ]
+    },
+    {
+      "number": 8,
+      "part": 1,
+      "instruction": "Complete the summary using the list of words, A-O, below. Write the correct letter, A-O, in boxes 7-13 on your answer sheet.",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 8",
+        "title": "Question 8",
+        "group_heading": "Questions 7-13",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "8",
+        "notes_title": "Ants as farmers",
+        "notes_lines": [
+          "Ants have sophisticated methods of farming, including herding livestock and growing crops, which are in many ways similar to those used in human agriculture. The ants cultivate a large number of different species of edible fungi which convert (7)………………… into a form which they can digest. They use their own natural (8)………………… as weed-killers and also use unwanted materials as (9)…………………… Genetic analysis shows they constantly upgrade these fungi by developing new species and by (10)………………… species with neighboring ant colonies. In fact, the farming methods of ants could be said to be more advanced than human agribusiness, since they use (11)………………… methods, they do not affect the (12)……………… and do not waste (13)……………………",
+          "[Cambridge IELTS Test 1 to 17](/cambridge-ielts-1-13-tests/)"
+        ],
+        "table": {
+          "headers": [
+            "**A** aphids",
+            "**B** agricultural",
+            "**C** cellulose",
+            "**D** exchanging"
+          ],
+          "rows": [
+            [
+              "**E** energy",
+              "**F** fertilizers",
+              "**G** food",
+              "**H** fungi"
+            ],
+            [
+              "**I** growing",
+              "**J** interbreeding",
+              "**K** natural",
+              "**L** other species"
+            ],
+            [
+              "**M** secretions",
+              "**N** sustainable",
+              "**O** environment",
+              ""
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "M"
+      ]
+    },
+    {
+      "number": 9,
+      "part": 1,
+      "instruction": "Complete the summary using the list of words, A-O, below. Write the correct letter, A-O, in boxes 7-13 on your answer sheet.",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 9",
+        "title": "Question 9",
+        "group_heading": "Questions 7-13",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "9",
+        "notes_title": "Ants as farmers",
+        "notes_lines": [
+          "Ants have sophisticated methods of farming, including herding livestock and growing crops, which are in many ways similar to those used in human agriculture. The ants cultivate a large number of different species of edible fungi which convert (7)………………… into a form which they can digest. They use their own natural (8)………………… as weed-killers and also use unwanted materials as (9)…………………… Genetic analysis shows they constantly upgrade these fungi by developing new species and by (10)………………… species with neighboring ant colonies. In fact, the farming methods of ants could be said to be more advanced than human agribusiness, since they use (11)………………… methods, they do not affect the (12)……………… and do not waste (13)……………………",
+          "[Cambridge IELTS Test 1 to 17](/cambridge-ielts-1-13-tests/)"
+        ],
+        "table": {
+          "headers": [
+            "**A** aphids",
+            "**B** agricultural",
+            "**C** cellulose",
+            "**D** exchanging"
+          ],
+          "rows": [
+            [
+              "**E** energy",
+              "**F** fertilizers",
+              "**G** food",
+              "**H** fungi"
+            ],
+            [
+              "**I** growing",
+              "**J** interbreeding",
+              "**K** natural",
+              "**L** other species"
+            ],
+            [
+              "**M** secretions",
+              "**N** sustainable",
+              "**O** environment",
+              ""
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "F"
+      ]
+    },
+    {
+      "number": 10,
+      "part": 1,
+      "instruction": "Complete the summary using the list of words, A-O, below. Write the correct letter, A-O, in boxes 7-13 on your answer sheet.",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 10",
+        "title": "Question 10",
+        "group_heading": "Questions 7-13",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "10",
+        "notes_title": "Ants as farmers",
+        "notes_lines": [
+          "Ants have sophisticated methods of farming, including herding livestock and growing crops, which are in many ways similar to those used in human agriculture. The ants cultivate a large number of different species of edible fungi which convert (7)………………… into a form which they can digest. They use their own natural (8)………………… as weed-killers and also use unwanted materials as (9)…………………… Genetic analysis shows they constantly upgrade these fungi by developing new species and by (10)………………… species with neighboring ant colonies. In fact, the farming methods of ants could be said to be more advanced than human agribusiness, since they use (11)………………… methods, they do not affect the (12)……………… and do not waste (13)……………………",
+          "[Cambridge IELTS Test 1 to 17](/cambridge-ielts-1-13-tests/)"
+        ],
+        "table": {
+          "headers": [
+            "**A** aphids",
+            "**B** agricultural",
+            "**C** cellulose",
+            "**D** exchanging"
+          ],
+          "rows": [
+            [
+              "**E** energy",
+              "**F** fertilizers",
+              "**G** food",
+              "**H** fungi"
+            ],
+            [
+              "**I** growing",
+              "**J** interbreeding",
+              "**K** natural",
+              "**L** other species"
+            ],
+            [
+              "**M** secretions",
+              "**N** sustainable",
+              "**O** environment",
+              ""
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "D"
+      ]
+    },
+    {
+      "number": 11,
+      "part": 1,
+      "instruction": "Complete the summary using the list of words, A-O, below. Write the correct letter, A-O, in boxes 7-13 on your answer sheet.",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 11",
+        "title": "Question 11",
+        "group_heading": "Questions 7-13",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "11",
+        "notes_title": "Ants as farmers",
+        "notes_lines": [
+          "Ants have sophisticated methods of farming, including herding livestock and growing crops, which are in many ways similar to those used in human agriculture. The ants cultivate a large number of different species of edible fungi which convert (7)………………… into a form which they can digest. They use their own natural (8)………………… as weed-killers and also use unwanted materials as (9)…………………… Genetic analysis shows they constantly upgrade these fungi by developing new species and by (10)………………… species with neighboring ant colonies. In fact, the farming methods of ants could be said to be more advanced than human agribusiness, since they use (11)………………… methods, they do not affect the (12)……………… and do not waste (13)……………………",
+          "[Cambridge IELTS Test 1 to 17](/cambridge-ielts-1-13-tests/)"
+        ],
+        "table": {
+          "headers": [
+            "**A** aphids",
+            "**B** agricultural",
+            "**C** cellulose",
+            "**D** exchanging"
+          ],
+          "rows": [
+            [
+              "**E** energy",
+              "**F** fertilizers",
+              "**G** food",
+              "**H** fungi"
+            ],
+            [
+              "**I** growing",
+              "**J** interbreeding",
+              "**K** natural",
+              "**L** other species"
+            ],
+            [
+              "**M** secretions",
+              "**N** sustainable",
+              "**O** environment",
+              ""
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "N"
+      ]
+    },
+    {
+      "number": 12,
+      "part": 1,
+      "instruction": "Complete the summary using the list of words, A-O, below. Write the correct letter, A-O, in boxes 7-13 on your answer sheet.",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 12",
+        "title": "Question 12",
+        "group_heading": "Questions 7-13",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "12",
+        "notes_title": "Ants as farmers",
+        "notes_lines": [
+          "Ants have sophisticated methods of farming, including herding livestock and growing crops, which are in many ways similar to those used in human agriculture. The ants cultivate a large number of different species of edible fungi which convert (7)………………… into a form which they can digest. They use their own natural (8)………………… as weed-killers and also use unwanted materials as (9)…………………… Genetic analysis shows they constantly upgrade these fungi by developing new species and by (10)………………… species with neighboring ant colonies. In fact, the farming methods of ants could be said to be more advanced than human agribusiness, since they use (11)………………… methods, they do not affect the (12)……………… and do not waste (13)……………………",
+          "[Cambridge IELTS Test 1 to 17](/cambridge-ielts-1-13-tests/)"
+        ],
+        "table": {
+          "headers": [
+            "**A** aphids",
+            "**B** agricultural",
+            "**C** cellulose",
+            "**D** exchanging"
+          ],
+          "rows": [
+            [
+              "**E** energy",
+              "**F** fertilizers",
+              "**G** food",
+              "**H** fungi"
+            ],
+            [
+              "**I** growing",
+              "**J** interbreeding",
+              "**K** natural",
+              "**L** other species"
+            ],
+            [
+              "**M** secretions",
+              "**N** sustainable",
+              "**O** environment",
+              ""
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "O"
+      ]
+    },
+    {
+      "number": 13,
+      "part": 1,
+      "instruction": "Complete the summary using the list of words, A-O, below. Write the correct letter, A-O, in boxes 7-13 on your answer sheet.",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 13",
+        "title": "Question 13",
+        "group_heading": "Questions 7-13",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "13",
+        "notes_title": "Ants as farmers",
+        "notes_lines": [
+          "Ants have sophisticated methods of farming, including herding livestock and growing crops, which are in many ways similar to those used in human agriculture. The ants cultivate a large number of different species of edible fungi which convert (7)………………… into a form which they can digest. They use their own natural (8)………………… as weed-killers and also use unwanted materials as (9)…………………… Genetic analysis shows they constantly upgrade these fungi by developing new species and by (10)………………… species with neighboring ant colonies. In fact, the farming methods of ants could be said to be more advanced than human agribusiness, since they use (11)………………… methods, they do not affect the (12)……………… and do not waste (13)……………………",
+          "[Cambridge IELTS Test 1 to 17](/cambridge-ielts-1-13-tests/)"
+        ],
+        "table": {
+          "headers": [
+            "**A** aphids",
+            "**B** agricultural",
+            "**C** cellulose",
+            "**D** exchanging"
+          ],
+          "rows": [
+            [
+              "**E** energy",
+              "**F** fertilizers",
+              "**G** food",
+              "**H** fungi"
+            ],
+            [
+              "**I** growing",
+              "**J** interbreeding",
+              "**K** natural",
+              "**L** other species"
+            ],
+            [
+              "**M** secretions",
+              "**N** sustainable",
+              "**O** environment",
+              ""
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "E"
+      ]
+    },
+    {
+      "number": 14,
+      "part": 2,
+      "instruction": "Reading Passage 2 has seven sections, A-G. Choose the correct headings for sections A-F from the list of headings below. Write the correct number, i-x, in boxes 14-19 on your answer sheet.",
+      "question_type_code": "list_of_headings",
+      "question_data": {
+        "statement": "Passage A",
+        "title": "Passage A",
+        "group_heading": "Questions 14-19",
+        "options": [
+          {
+            "code": "i",
+            "label": "The results of the research into blood-variants"
+          },
+          {
+            "code": "ii",
+            "label": "Dental evidence"
+          },
+          {
+            "code": "iii",
+            "label": "Greenberg’s analysis of the dental and linguistic evidence"
+          },
+          {
+            "code": "iv",
+            "label": "Developments in the methods used to study early population movements"
+          },
+          {
+            "code": "v",
+            "label": "Indian migration from Canada to the U.S.A."
+          },
+          {
+            "code": "vi",
+            "label": "Further genetic evidence relating to the three-wave theory"
+          },
+          {
+            "code": "vii",
+            "label": "Long-standing questions about prehistoric migration to America"
+          },
+          {
+            "code": "viii",
+            "label": "Conflicting views of the three-wave theory, based on non-genetic Evidence"
+          },
+          {
+            "code": "ix",
+            "label": "Questions about the causes of prehistoric migration to America"
+          },
+          {
+            "code": "x",
+            "label": "How analysis of blood-variants measures the closeness of the relationship between different populations"
+          }
+        ]
+      },
+      "accepted": [
+        "iv"
+      ]
+    },
+    {
+      "number": 15,
+      "part": 2,
+      "instruction": "Reading Passage 2 has seven sections, A-G. Choose the correct headings for sections A-F from the list of headings below. Write the correct number, i-x, in boxes 14-19 on your answer sheet.",
+      "question_type_code": "list_of_headings",
+      "question_data": {
+        "statement": "Passage B",
+        "title": "Passage B",
+        "group_heading": "Questions 14-19",
+        "options": [
+          {
+            "code": "i",
+            "label": "The results of the research into blood-variants"
+          },
+          {
+            "code": "ii",
+            "label": "Dental evidence"
+          },
+          {
+            "code": "iii",
+            "label": "Greenberg’s analysis of the dental and linguistic evidence"
+          },
+          {
+            "code": "iv",
+            "label": "Developments in the methods used to study early population movements"
+          },
+          {
+            "code": "v",
+            "label": "Indian migration from Canada to the U.S.A."
+          },
+          {
+            "code": "vi",
+            "label": "Further genetic evidence relating to the three-wave theory"
+          },
+          {
+            "code": "vii",
+            "label": "Long-standing questions about prehistoric migration to America"
+          },
+          {
+            "code": "viii",
+            "label": "Conflicting views of the three-wave theory, based on non-genetic Evidence"
+          },
+          {
+            "code": "ix",
+            "label": "Questions about the causes of prehistoric migration to America"
+          },
+          {
+            "code": "x",
+            "label": "How analysis of blood-variants measures the closeness of the relationship between different populations"
+          }
+        ]
+      },
+      "accepted": [
+        "vii"
+      ]
+    },
+    {
+      "number": 16,
+      "part": 2,
+      "instruction": "Reading Passage 2 has seven sections, A-G. Choose the correct headings for sections A-F from the list of headings below. Write the correct number, i-x, in boxes 14-19 on your answer sheet.",
+      "question_type_code": "list_of_headings",
+      "question_data": {
+        "statement": "Passage C",
+        "title": "Passage C",
+        "group_heading": "Questions 14-19",
+        "options": [
+          {
+            "code": "i",
+            "label": "The results of the research into blood-variants"
+          },
+          {
+            "code": "ii",
+            "label": "Dental evidence"
+          },
+          {
+            "code": "iii",
+            "label": "Greenberg’s analysis of the dental and linguistic evidence"
+          },
+          {
+            "code": "iv",
+            "label": "Developments in the methods used to study early population movements"
+          },
+          {
+            "code": "v",
+            "label": "Indian migration from Canada to the U.S.A."
+          },
+          {
+            "code": "vi",
+            "label": "Further genetic evidence relating to the three-wave theory"
+          },
+          {
+            "code": "vii",
+            "label": "Long-standing questions about prehistoric migration to America"
+          },
+          {
+            "code": "viii",
+            "label": "Conflicting views of the three-wave theory, based on non-genetic Evidence"
+          },
+          {
+            "code": "ix",
+            "label": "Questions about the causes of prehistoric migration to America"
+          },
+          {
+            "code": "x",
+            "label": "How analysis of blood-variants measures the closeness of the relationship between different populations"
+          }
+        ]
+      },
+      "accepted": [
+        "X"
+      ]
+    },
+    {
+      "number": 17,
+      "part": 2,
+      "instruction": "Reading Passage 2 has seven sections, A-G. Choose the correct headings for sections A-F from the list of headings below. Write the correct number, i-x, in boxes 14-19 on your answer sheet.",
+      "question_type_code": "list_of_headings",
+      "question_data": {
+        "statement": "Passage D",
+        "title": "Passage D",
+        "group_heading": "Questions 14-19",
+        "options": [
+          {
+            "code": "i",
+            "label": "The results of the research into blood-variants"
+          },
+          {
+            "code": "ii",
+            "label": "Dental evidence"
+          },
+          {
+            "code": "iii",
+            "label": "Greenberg’s analysis of the dental and linguistic evidence"
+          },
+          {
+            "code": "iv",
+            "label": "Developments in the methods used to study early population movements"
+          },
+          {
+            "code": "v",
+            "label": "Indian migration from Canada to the U.S.A."
+          },
+          {
+            "code": "vi",
+            "label": "Further genetic evidence relating to the three-wave theory"
+          },
+          {
+            "code": "vii",
+            "label": "Long-standing questions about prehistoric migration to America"
+          },
+          {
+            "code": "viii",
+            "label": "Conflicting views of the three-wave theory, based on non-genetic Evidence"
+          },
+          {
+            "code": "ix",
+            "label": "Questions about the causes of prehistoric migration to America"
+          },
+          {
+            "code": "x",
+            "label": "How analysis of blood-variants measures the closeness of the relationship between different populations"
+          }
+        ]
+      },
+      "accepted": [
+        "I"
+      ]
+    },
+    {
+      "number": 18,
+      "part": 2,
+      "instruction": "Reading Passage 2 has seven sections, A-G. Choose the correct headings for sections A-F from the list of headings below. Write the correct number, i-x, in boxes 14-19 on your answer sheet.",
+      "question_type_code": "list_of_headings",
+      "question_data": {
+        "statement": "Passage E",
+        "title": "Passage E",
+        "group_heading": "Questions 14-19",
+        "options": [
+          {
+            "code": "i",
+            "label": "The results of the research into blood-variants"
+          },
+          {
+            "code": "ii",
+            "label": "Dental evidence"
+          },
+          {
+            "code": "iii",
+            "label": "Greenberg’s analysis of the dental and linguistic evidence"
+          },
+          {
+            "code": "iv",
+            "label": "Developments in the methods used to study early population movements"
+          },
+          {
+            "code": "v",
+            "label": "Indian migration from Canada to the U.S.A."
+          },
+          {
+            "code": "vi",
+            "label": "Further genetic evidence relating to the three-wave theory"
+          },
+          {
+            "code": "vii",
+            "label": "Long-standing questions about prehistoric migration to America"
+          },
+          {
+            "code": "viii",
+            "label": "Conflicting views of the three-wave theory, based on non-genetic Evidence"
+          },
+          {
+            "code": "ix",
+            "label": "Questions about the causes of prehistoric migration to America"
+          },
+          {
+            "code": "x",
+            "label": "How analysis of blood-variants measures the closeness of the relationship between different populations"
+          }
+        ]
+      },
+      "accepted": [
+        "vi"
+      ]
+    },
+    {
+      "number": 19,
+      "part": 2,
+      "instruction": "Reading Passage 2 has seven sections, A-G. Choose the correct headings for sections A-F from the list of headings below. Write the correct number, i-x, in boxes 14-19 on your answer sheet.",
+      "question_type_code": "list_of_headings",
+      "question_data": {
+        "statement": "Passage F",
+        "title": "Passage F",
+        "group_heading": "Questions 14-19",
+        "options": [
+          {
+            "code": "i",
+            "label": "The results of the research into blood-variants"
+          },
+          {
+            "code": "ii",
+            "label": "Dental evidence"
+          },
+          {
+            "code": "iii",
+            "label": "Greenberg’s analysis of the dental and linguistic evidence"
+          },
+          {
+            "code": "iv",
+            "label": "Developments in the methods used to study early population movements"
+          },
+          {
+            "code": "v",
+            "label": "Indian migration from Canada to the U.S.A."
+          },
+          {
+            "code": "vi",
+            "label": "Further genetic evidence relating to the three-wave theory"
+          },
+          {
+            "code": "vii",
+            "label": "Long-standing questions about prehistoric migration to America"
+          },
+          {
+            "code": "viii",
+            "label": "Conflicting views of the three-wave theory, based on non-genetic Evidence"
+          },
+          {
+            "code": "ix",
+            "label": "Questions about the causes of prehistoric migration to America"
+          },
+          {
+            "code": "x",
+            "label": "How analysis of blood-variants measures the closeness of the relationship between different populations"
+          }
+        ]
+      },
+      "accepted": [
+        "ii"
+      ]
+    },
+    {
+      "number": 20,
+      "part": 2,
+      "instruction": "The discussion of Williams’s research indicates the periods at which early people are thought to have migrated along certain routes. There are six routes, A-F, marked on the map below.",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 20",
+        "title": "Question 20",
+        "group_heading": "Questions 20 and 21",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "20",
+        "notes_lines": [
+          "Complete the form below. Write the correct letter A-F in boxes 20 and 21 on your answer sheet."
+        ],
+        "diagram_url": "https://engnovate.com/wp-content/uploads/2024/09/test-9-min-1.png",
+        "diagram_urls": [
+          "https://engnovate.com/wp-content/uploads/2024/09/test-9-min-1.png"
+        ],
+        "table": {
+          "headers": [
+            "Route",
+            "Period (number of years ago)"
+          ],
+          "rows": [
+            [
+              "(20)…………………..",
+              "15,000 or more"
+            ],
+            [
+              "(21)…………………..",
+              "600 to 700"
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "E"
+      ]
+    },
+    {
+      "number": 21,
+      "part": 2,
+      "instruction": "The discussion of Williams’s research indicates the periods at which early people are thought to have migrated along certain routes. There are six routes, A-F, marked on the map below.",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 21",
+        "title": "Question 21",
+        "group_heading": "Questions 20 and 21",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "21",
+        "notes_lines": [
+          "Complete the form below. Write the correct letter A-F in boxes 20 and 21 on your answer sheet."
+        ],
+        "diagram_url": "https://engnovate.com/wp-content/uploads/2024/09/test-9-min-1.png",
+        "diagram_urls": [
+          "https://engnovate.com/wp-content/uploads/2024/09/test-9-min-1.png"
+        ],
+        "table": {
+          "headers": [
+            "Route",
+            "Period (number of years ago)"
+          ],
+          "rows": [
+            [
+              "(20)…………………..",
+              "15,000 or more"
+            ],
+            [
+              "(21)…………………..",
+              "600 to 700"
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "D"
+      ]
+    },
+    {
+      "number": 22,
+      "part": 2,
+      "instruction": "Reading Passage 2 refers to the three-wave theory of early migration to the Americas. It also suggests in which of these three waves the ancestors of various groups of modern native Americans first reached the continent. Classify the groups named in the table below as originating from",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 22",
+        "title": "Question 22",
+        "group_heading": "Questions 22-25",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "22",
+        "notes_lines": [
+          "A the first wave",
+          "B the second wave",
+          "C the third wave",
+          "Write the correct letter A, B or C in boxes on your answer sheet."
+        ],
+        "table": {
+          "headers": [
+            "Name of Group",
+            "Wave Number"
+          ],
+          "rows": [
+            [
+              "Inuit",
+              "(22)…………………………."
+            ],
+            [
+              "Apache",
+              "(23)…………………………."
+            ],
+            [
+              "Pima-Papago",
+              "(24)…………………………."
+            ],
+            [
+              "Ticuna",
+              "(25)…………………………."
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "C"
+      ]
+    },
+    {
+      "number": 23,
+      "part": 2,
+      "instruction": "Reading Passage 2 refers to the three-wave theory of early migration to the Americas. It also suggests in which of these three waves the ancestors of various groups of modern native Americans first reached the continent. Classify the groups named in the table below as originating from",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 23",
+        "title": "Question 23",
+        "group_heading": "Questions 22-25",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "23",
+        "notes_lines": [
+          "A the first wave",
+          "B the second wave",
+          "C the third wave",
+          "Write the correct letter A, B or C in boxes on your answer sheet."
+        ],
+        "table": {
+          "headers": [
+            "Name of Group",
+            "Wave Number"
+          ],
+          "rows": [
+            [
+              "Inuit",
+              "(22)…………………………."
+            ],
+            [
+              "Apache",
+              "(23)…………………………."
+            ],
+            [
+              "Pima-Papago",
+              "(24)…………………………."
+            ],
+            [
+              "Ticuna",
+              "(25)…………………………."
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "B"
+      ]
+    },
+    {
+      "number": 24,
+      "part": 2,
+      "instruction": "Reading Passage 2 refers to the three-wave theory of early migration to the Americas. It also suggests in which of these three waves the ancestors of various groups of modern native Americans first reached the continent. Classify the groups named in the table below as originating from",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 24",
+        "title": "Question 24",
+        "group_heading": "Questions 22-25",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "24",
+        "notes_lines": [
+          "A the first wave",
+          "B the second wave",
+          "C the third wave",
+          "Write the correct letter A, B or C in boxes on your answer sheet."
+        ],
+        "table": {
+          "headers": [
+            "Name of Group",
+            "Wave Number"
+          ],
+          "rows": [
+            [
+              "Inuit",
+              "(22)…………………………."
+            ],
+            [
+              "Apache",
+              "(23)…………………………."
+            ],
+            [
+              "Pima-Papago",
+              "(24)…………………………."
+            ],
+            [
+              "Ticuna",
+              "(25)…………………………."
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "A"
+      ]
+    },
+    {
+      "number": 25,
+      "part": 2,
+      "instruction": "Reading Passage 2 refers to the three-wave theory of early migration to the Americas. It also suggests in which of these three waves the ancestors of various groups of modern native Americans first reached the continent. Classify the groups named in the table below as originating from",
+      "question_type_code": "table_completion",
+      "question_data": {
+        "statement": "Question 25",
+        "title": "Question 25",
+        "group_heading": "Questions 22-25",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "25",
+        "notes_lines": [
+          "A the first wave",
+          "B the second wave",
+          "C the third wave",
+          "Write the correct letter A, B or C in boxes on your answer sheet."
+        ],
+        "table": {
+          "headers": [
+            "Name of Group",
+            "Wave Number"
+          ],
+          "rows": [
+            [
+              "Inuit",
+              "(22)…………………………."
+            ],
+            [
+              "Apache",
+              "(23)…………………………."
+            ],
+            [
+              "Pima-Papago",
+              "(24)…………………………."
+            ],
+            [
+              "Ticuna",
+              "(25)…………………………."
+            ]
+          ]
+        }
+      },
+      "accepted": [
+        "A"
+      ]
+    },
+    {
+      "number": 26,
+      "part": 2,
+      "instruction": "Choose the correct letter A, B, C or D. Write the correct letter in box 26 on your answer sheet.",
+      "question_type_code": "multiple_choice",
+      "question_data": {
+        "statement": "Christy Turner’s research involved the examination of",
+        "title": "Christy Turner’s research involved the examination of",
+        "group_heading": "Question 26",
+        "options": [
+          {
+            "code": "A",
+            "label": "teeth from both prehistoric and modern Americans and Asians"
+          },
+          {
+            "code": "B",
+            "label": "thousands of people who live in either the New of the Old World"
+          },
+          {
+            "code": "C",
+            "label": "dental specimens from the majority of prehistoric Americans"
+          },
+          {
+            "code": "D",
+            "label": "the eating habits of American and Asian populations"
+          }
+        ]
+      },
+      "accepted": [
+        "A"
+      ]
+    },
+    {
+      "number": 27,
+      "part": 3,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 3? In boxes 27-33 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Forest problems of Mediterranean countries are to be discussed at the next meeting of experts.",
+        "title": "Forest problems of Mediterranean countries are to be discussed at the next meeting of experts.",
+        "group_heading": "Questions 27-33"
+      },
+      "accepted": [
+        "NOT GIVEN"
+      ]
+    },
+    {
+      "number": 28,
+      "part": 3,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 3? In boxes 27-33 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Problems in Nordic countries were excluded because they are outside the European Economic Community.",
+        "title": "Problems in Nordic countries were excluded because they are outside the European Economic Community.",
+        "group_heading": "Questions 27-33"
+      },
+      "accepted": [
+        "FALSE"
+      ]
+    },
+    {
+      "number": 29,
+      "part": 3,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 3? In boxes 27-33 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Forests are a renewable source of raw material.",
+        "title": "Forests are a renewable source of raw material.",
+        "group_heading": "Questions 27-33"
+      },
+      "accepted": [
+        "TRUE"
+      ]
+    },
+    {
+      "number": 30,
+      "part": 3,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 3? In boxes 27-33 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "The biological functions of forests were recognised only in the twentieth century.",
+        "title": "The biological functions of forests were recognised only in the twentieth century.",
+        "group_heading": "Questions 27-33"
+      },
+      "accepted": [
+        "FALSE"
+      ]
+    },
+    {
+      "number": 31,
+      "part": 3,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 3? In boxes 27-33 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Natural forests still exist in parts of Europe.",
+        "title": "Natural forests still exist in parts of Europe.",
+        "group_heading": "Questions 27-33"
+      },
+      "accepted": [
+        "FALSE"
+      ]
+    },
+    {
+      "number": 32,
+      "part": 3,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 3? In boxes 27-33 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Forest policy should be limited by national boundaries.",
+        "title": "Forest policy should be limited by national boundaries.",
+        "group_heading": "Questions 27-33"
+      },
+      "accepted": [
+        "FALSE"
+      ]
+    },
+    {
+      "number": 33,
+      "part": 3,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 3? In boxes 27-33 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "The Strasbourg conference decided that a forest policy must allow for the possibility of change.",
+        "title": "The Strasbourg conference decided that a forest policy must allow for the possibility of change.",
+        "group_heading": "Questions 27-33"
+      },
+      "accepted": [
+        "TRUE"
+      ]
+    },
+    {
+      "number": 34,
+      "part": 3,
+      "instruction": "Look at the following statements issued by the conference. Which SIX of the following statements. A-J, refer to the resolutions that were issued? Match the statements with the appropriate resolutions (",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Question 34",
+        "title": "Question 34",
+        "group_heading": "Questions 34-39",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "34"
+      },
+      "accepted": [
+        "J"
+      ]
+    },
+    {
+      "number": 35,
+      "part": 3,
+      "instruction": "Look at the following statements issued by the conference. Which SIX of the following statements. A-J, refer to the resolutions that were issued? Match the statements with the appropriate resolutions (",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Question 35",
+        "title": "Question 35",
+        "group_heading": "Questions 34-39",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "35"
+      },
+      "accepted": [
+        "A"
+      ]
+    },
+    {
+      "number": 36,
+      "part": 3,
+      "instruction": "Look at the following statements issued by the conference. Which SIX of the following statements. A-J, refer to the resolutions that were issued? Match the statements with the appropriate resolutions (",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Question 36",
+        "title": "Question 36",
+        "group_heading": "Questions 34-39",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "36"
+      },
+      "accepted": [
+        "E"
+      ]
+    },
+    {
+      "number": 37,
+      "part": 3,
+      "instruction": "Look at the following statements issued by the conference. Which SIX of the following statements. A-J, refer to the resolutions that were issued? Match the statements with the appropriate resolutions (",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Question 37",
+        "title": "Question 37",
+        "group_heading": "Questions 34-39",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "37"
+      },
+      "accepted": [
+        "B"
+      ]
+    },
+    {
+      "number": 38,
+      "part": 3,
+      "instruction": "Look at the following statements issued by the conference. Which SIX of the following statements. A-J, refer to the resolutions that were issued? Match the statements with the appropriate resolutions (",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Question 38",
+        "title": "Question 38",
+        "group_heading": "Questions 34-39",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "38"
+      },
+      "accepted": [
+        "G"
+      ]
+    },
+    {
+      "number": 39,
+      "part": 3,
+      "instruction": "Look at the following statements issued by the conference. Which SIX of the following statements. A-J, refer to the resolutions that were issued? Match the statements with the appropriate resolutions (",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Question 39",
+        "title": "Question 39",
+        "group_heading": "Questions 34-39",
+        "prefix": "",
+        "suffix": "",
+        "blank_label": "39"
+      },
+      "accepted": [
+        "D"
+      ]
+    },
+    {
+      "number": 40,
+      "part": 3,
+      "instruction": "Choose the correct letter, A. B, C or D. Write the correct letter in box 40 on your answer sheet",
+      "question_type_code": "multiple_choice",
+      "question_data": {
+        "statement": "What is the best title for Reading Passage 3?",
+        "title": "What is the best title for Reading Passage 3?",
+        "group_heading": "Question 40",
+        "options": [
+          {
+            "code": "A",
+            "label": "The biological, economic and recreational role of forests"
+          },
+          {
+            "code": "B",
+            "label": "Plans to protect the forests of Europe"
+          },
+          {
+            "code": "C",
+            "label": "The priority of European research into ecosystems"
+          },
+          {
+            "code": "D",
+            "label": "Proposals for a world-wide policy on forest management"
+          }
+        ]
+      },
+      "accepted": [
+        "B"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+/* Top strip */
+.topStrip {
+  display: flex;
+  min-height: 25px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--theme-red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.topStrip span {
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.32);
+  padding: 2px 6px;
+}
+
+.topStrip a {
+  opacity: 0.9;
+}
+

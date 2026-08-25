@@ -1,0 +1,40 @@
+# Optional local infra. Preferred DB is Neon — set DATABASE_URL in apps/api/.env
+# Postgres below is only needed if you are not using Neon:
+#   docker compose --profile local-db up -d
+services:
+  postgres:
+    profiles: ['local-db']
+    image: postgres:16-alpine
+    container_name: ielts-postgres
+    restart: unless-stopped
+    ports:
+      - '5435:5432'
+    environment:
+      POSTGRES_USER: ielts
+      POSTGRES_PASSWORD: ielts
+      POSTGRES_DB: ielts_cbt
+    volumes:
+      - ielts_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ielts -d ielts_cbt']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: ielts-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - ielts_redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ielts_pg_data:
+  ielts_redis_data:

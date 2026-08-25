@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Neon / serverless poolers: use non-pooler host for migrations
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  admin
+  faculty
+  student
+}
+
+enum UserStatus {
+  active
+  inactive
+}
+
+enum PaperSkill {
+  reading
+  listening
+  writing_task1
+  writing_task2
+}
+
+enum PaperStatus {
+  draft
+  published
+  archived
+}
+
+enum SectionType {
+  reading_passage
+  listening_audio
+}
+
+enum QuestionSkill {
+  reading
+  listening
+}
+
+enum WritingTaskType {
+  task1
+  task2
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  fullName     String     @map("full_name")
+  role         UserRole
+  status       UserStatus @default(active)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  refreshTokens RefreshToken[]
+  auditLogs     AuditLog[]     @relation("AuditActor")
+  papersCreated Paper[]        @relation("PaperCreator")
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  target    String?
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Paper {
+  id        String      @id @default(uuid()) @db.Uuid
+  sourceKey String?     @unique @map("source_key")
+  skill     PaperSkill
+  title     String
+  version   Int         @default(1)
+  status    PaperStatus @default(draft)
+  createdBy String?     @map("created_by") @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  creator        User?            @relation("PaperCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  sections       Section[]
+  paperQuestions PaperQuestion[]
+  writingPrompt  WritingPrompt?
+
+  @@index([skill, status])
+  @@map("papers")
+}
+
+model Section {
+  id              String      @id @default(uuid()) @db.Uuid
+  paperId         String      @map("paper_id") @db.Uuid
+  sectionType     SectionType @map("section_type")
+  orderIndex      Int         @map("order_index")
+  title           String?
+  passageText     String?     @map("passage_text") @db.Text
+  audioUrl        String?     @map("audio_url")
+  transcriptText  String?     @map("transcript_text") @db.Text
+  durationSeconds Int?        @map("duration_seconds")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@unique([paperId, orderIndex])
+  @@index([paperId])
+  @@map("sections")
+}
+
+model Question {
+  id           String        @id @default(uuid()) @db.Uuid
+  skill        QuestionSkill
+  questionType String        @map("question_type")
+  payload      Json
+  difficulty   String?
+  topicTags    String[]      @default([]) @map("topic_tags")
+  marks        Decimal       @default(1) @db.Decimal(4, 2)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  paperQuestions PaperQuestion[]
+
+  @@index([skill, questionType])
+  @@map("questions")
+}
+
+model PaperQuestion {
+  paperId     String @map("paper_id") @db.Uuid
+  questionId  String @map("question_id") @db.Uuid
+  orderIndex  Int    @map("order_index")
+  sectionId   String? @map("section_id") @db.Uuid
+
+  paper    Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([paperId, questionId])
+  @@unique([paperId, orderIndex])
+  @@index([questionId])
+  @@map("paper_questions")
+}
+
+model WritingPrompt {
+  id             String          @id @default(uuid()) @db.Uuid
+  paperId        String          @unique @map("paper_id") @db.Uuid
+  taskType       WritingTaskType @map("task_type")
+  promptText     String          @map("prompt_text") @db.Text
+  chartImageUrl  String?         @map("chart_image_url")
+  minWordCount   Int             @default(150) @map("min_word_count")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@map("writing_prompts")
+}

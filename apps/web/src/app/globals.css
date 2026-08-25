@@ -1,0 +1,57 @@
+:root {
+  --orange: #e91d24;
+  --orange-soft: #ff6b6b;
+  --black: #080707;
+  --ink: #171717;
+  --muted: #6f6f6f;
+  --line: #e9e9e9;
+  --soft: #f7f7f6;
+  --card: #fbfbfa;
+  --theme-red: #e91d24;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: #fff;
+  color: var(--black);
+  font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+p,
+h1,
+h2,
+h3,
+blockquote {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.page {
+  min-height: 100vh;
+  background: #fff;
+}
+
+.container {
+  width: min(1060px, calc(100% - 48px));
+  margin: 0 auto;
+}

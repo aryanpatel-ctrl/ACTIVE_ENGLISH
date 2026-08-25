@@ -1,0 +1,404 @@
+.featuresSection {
+  padding: 100px 0 90px;
+  background: #ffffff;
+}
+
+.container {
+  width: min(1060px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.titleHeader {
+  max-width: 680px;
+  margin: 0 auto 64px;
+  text-align: center;
+}
+
+.mainTitle {
+  font-size: clamp(2.2rem, 4vw, 3.2rem);
+  font-weight: 780;
+  letter-spacing: -0.05em;
+  line-height: 1.08;
+  color: #0c0c0d;
+  margin: 0;
+  font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-wrap: balance;
+}
+
+.featureGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 48px 40px;
+}
+
+.featureCard {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ================= FUSE AI STYLE CANVAS BOX ================= */
+.visualBox {
+  position: relative;
+  width: 100%;
+  height: 250px;
+  border-radius: 12px;
+  background: #f6f6f4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 20px;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.featureCard:hover .visualBox {
+  transform: translateY(-4px);
+}
+
+/* ================= GRAPHIC 1: CBT INTERFACE ================= */
+.cbtCard {
+  width: 88%;
+  background: #ffffff;
+  border: 1px solid #e3e3e0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cbtHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #f0f0ed;
+  padding-bottom: 8px;
+}
+
+.cbtUser {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #2b2b2b;
+}
+
+.cbtVerified {
+  font-size: 10px;
+  color: #10b981;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+}
+
+.cbtBody {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 10px;
+}
+
+.cbtLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cbtLine {
+  height: 5px;
+  border-radius: 99px;
+  background: #e8e8e5;
+}
+
+.cbtRight {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: #fafaf8;
+  border: 1px solid #eeeeeb;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.cbtChoice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: #3b3b3b;
+}
+
+.choiceDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d65d00;
+}
+
+.mutedText {
+  color: #999;
+}
+
+.invalidDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.invalidText {
+  color: #ef4444;
+}
+
+.linkedinMark {
+  color: #0077b5;
+}
+
+.launchLabel {
+  font-size: 10px;
+  font-weight: 700;
+  color: #333;
+}
+
+.isoMuted {
+  opacity: 0.6;
+}
+
+/* ================= GRAPHIC 2: OFFLINE-SAFE ATTEMPTS ================= */
+.envelopeCard {
+  width: 76%;
+  height: 110px;
+  background: #ffffff;
+  border: 1.5px solid #d9d9d5;
+  border-radius: 10px;
+  position: relative;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.03);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 18px;
+}
+
+.envelopeTop {
+  position: absolute;
+  top: -14px;
+  width: 50px;
+  height: 26px;
+  background: #efefe9;
+  border: 1.5px solid #d9d9d5;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+
+.envelopeContent {
+  width: 82%;
+  height: 12px;
+  background: #f0f0ea;
+  border-radius: 99px;
+}
+
+/* ================= GRAPHIC 3: MOCK LAUNCHES ================= */
+.rosterCard {
+  width: 90%;
+  background: #ffffff;
+  border: 1px solid #e3e3e0;
+  border-radius: 8px;
+  padding: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rosterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #383838;
+}
+
+.rosterBadge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #d65d00;
+}
+
+.launchBox {
+  background: #fafaf8;
+  border: 1px solid #eeeeeb;
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.launchBarTrack {
+  height: 8px;
+  background: #e8e8e5;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.launchBarFill {
+  height: 100%;
+  width: 65%;
+  background: #d65d00;
+  border-radius: 99px;
+}
+
+/* ================= GRAPHIC 4: CALENDAR / STRICT MARKING ================= */
+.calendarCard {
+  width: 78%;
+  background: #ffffff;
+  border: 1.5px solid #dcdcd8;
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.03);
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.calCell {
+  height: 24px;
+  border-radius: 4px;
+  background: #f2f2ee;
+}
+
+.calCell.activeCell {
+  background: #d65d00;
+}
+
+/* ================= GRAPHIC 5: ISOMETRIC QUESTION BANK ================= */
+.isoWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.isoCard {
+  width: 140px;
+  height: 90px;
+  background: #ffffff;
+  border: 1.5px solid #d9d9d5;
+  border-radius: 10px;
+  transform: rotate(-22deg) skewX(20deg);
+  box-shadow: 10px 14px 28px rgba(0, 0, 0, 0.08);
+}
+
+.isoSwitch {
+  background: #767676;
+  border-radius: 99px;
+  padding: 4px 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.isoDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+/* ================= GRAPHIC 6: CREDITS / TEACHER REVIEW ================= */
+.creditsCard {
+  width: 84%;
+  background: #ffffff;
+  border: 1.5px solid #dcdcd8;
+  border-radius: 10px;
+  padding: 16px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.creditsTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.creditsTitle {
+  font-size: 13px;
+  font-weight: 800;
+  color: #111;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.creditsPill {
+  border: 1px solid #e2e2dd;
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #444;
+}
+
+.creditsBarTrack {
+  height: 10px;
+  background: #f0f0ea;
+  border-radius: 99px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+}
+
+.creditsBarFill {
+  height: 6px;
+  width: 80%;
+  background: #d65d00;
+  border-radius: 99px;
+}
+
+.creditsCount {
+  font-size: 10px;
+  font-weight: 700;
+  color: #777;
+  text-align: right;
+}
+
+/* ================= TEXT CONTENT BELOW CANVAS ================= */
+.cardTitle {
+  margin-top: 22px;
+  font-size: 17px;
+  font-weight: 780;
+  color: #0c0c0d;
+  letter-spacing: -0.02em;
+}
+
+.cardBody {
+  margin-top: 8px;
+  color: #555555;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+  .featureGrid {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "source": "engnovate.com",
+  "purpose": "UI/HTML/CSS reference for IELTS CBT Reading chrome \u2014 do not use as product content source of truth for copyrighted passages.",
+  "pages": [
+    {
+      "id": "c21-t1",
+      "url": "https://engnovate.com/ielts-reading-tests/cambridge-ielts-21-academic-reading-test-1/",
+      "file": "html/cambridge-ielts-21-academic-reading-test-1.html"
+    },
+    {
+      "id": "c20-t1",
+      "url": "https://engnovate.com/ielts-reading-tests/cambridge-ielts-20-academic-reading-test-1/",
+      "file": "html/cambridge-ielts-20-academic-reading-test-1.html"
+    },
+    {
+      "id": "c20-t2",
+      "url": "https://engnovate.com/ielts-reading-tests/cambridge-ielts-20-academic-reading-test-2/",
+      "file": "html/cambridge-ielts-20-academic-reading-test-2.html"
+    },
+    {
+      "id": "c20-t3",
+      "url": "https://engnovate.com/ielts-reading-tests/cambridge-ielts-20-academic-reading-test-3/",
+      "file": "html/cambridge-ielts-20-academic-reading-test-3.html"
+    },
+    {
+      "id": "c20-t4",
+      "url": "https://engnovate.com/ielts-reading-tests/cambridge-ielts-20-academic-reading-test-4/",
+      "file": "html/cambridge-ielts-20-academic-reading-test-4.html"
+    }
+  ],
+  "css": [
+    "css/single_ielts_reading_test.css",
+    "css/main.min.css",
+    "css/style.css"
+  ],
+  "also_in_repo": [
+    "../../ielts20",
+    "../../ielts21"
+  ],
+  "key_markup": {
+    "tfng_option_order": "label.ielts-reading-option-letter \u2192 input[type=radio] \u2192 span",
+    "option_indent": ".ielts-reading-option-letter { margin-left: 20px; margin-right: 10px; }",
+    "option_vertical": ".ielts-reading-option { margin-top: 1rem; margin-bottom: 1rem; }",
+    "question_block_gap": ".ielts-reading-questions { margin-bottom: 4rem; }",
+    "item_gap": ".ielts-reading-question-item { margin-bottom: 1.5rem; }"
+  }
+}

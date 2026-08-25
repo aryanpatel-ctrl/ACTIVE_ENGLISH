@@ -1,0 +1,1006 @@
+{
+  "schema_version": 1,
+  "id": "ptp-010-reading",
+  "title": "IELTS Reading Test 10",
+  "module": "reading",
+  "duration_minutes": 60,
+  "render_mode": "archive",
+  "metadata": {
+    "test": 10,
+    "topic": "IELTS Reading Test 10",
+    "difficulty": "medium",
+    "sort_order": 1010,
+    "types_label": "matching_information, multiple_choice, sentence_completion, true_false_not_given, yes_no_not_given",
+    "source": "ptp_readings"
+  },
+  "parts": [
+    {
+      "part": 1,
+      "title": "Making Time for Science",
+      "passage_md": "**Making Time for Science**\n\nChronobiology might sound a little futuristic – like something from a science fiction novel, perhaps – but it’s actually a field of study that concerns one of the oldest processes life on this planet has ever known: short-term rhythms of time and their effect on flora and fauna.\n\nThis can take many forms. Marine life, for example, is influenced by tidal patterns. Animals tend to be active or inactive depending on the position of the sun or moon. Numerous creatures, humans included, are largely diurnal – that is, they like to come out during the hours of sunlight. Nocturnal animals, such as bats and possums, prefer to forage by night. A third group are known as crepuscular: they thrive in the low- light of dawn and dusk and remain inactive at other hours.\n\nWhen it comes to humans, chronobiologists are interested in what is known as the circadian rhythm. This is the complete cycle our bodies are naturally geared to undergo within the passage of a twenty-four hour day. Aside from sleeping at night and waking during the day, each cycle involves many other factors such as changes in blood pressure and body temperature. Not everyone has an identical circadian rhythm. ‘Night people’, for example, often describe how they find it very hard to operate during the morning, but become alert and focused by evening. This is a benign variation within circadian rhythms known as a chronotype.\n\nScientists have limited abilities to create durable modifications of chronobiological demands. Recent therapeutic developments for humans such as artificial light machines and melatonin administration can reset our circadian rhythms, for example, but our bodies can tell the difference and health suffers when we breach these natural rhythms for extended periods of time. Plants appear no more malleable in this respect; studies demonstrate that vegetables grown in season and ripened on the tree are far higher in essential nutrients than those grown in greenhouses and ripened by laser.\n\nKnowledge of chronobiological patterns can have many pragmatic implications for our day-to-day lives. While contemporary living can sometimes appear to subjugate biology – after all, who needs circadian rhythms when we have caffeine pills, energy drinks, shift work and cities that never sleep? – keeping in synch with our body clock is important.\n\nThe average urban resident, for example, rouses at the eye-blearing time of 6.04 a.m., which researchers believe to be far too early. One study found that even rising at 7.00 a.m. has deleterious effects on health unless exercise is performed for 30 minutes afterward. The optimum moment has been whittled down to 7.22 a.m.; muscle aches, headaches and moodiness were reported to be lowest by participants in the study who awoke then.\n\nOnce you’re up and ready to go, what then? If you’re trying to shed some extra pounds, dieticians are adamant: never skip breakfast. This disorients your circadian rhythm and puts your body in starvation mode. The recommended course of action is to follow an intense workout with a carbohydrate-rich breakfast; the other way round and weight loss results are not as pronounced.\n\nMorning is also great for breaking out the vitamins. Supplement absorption by the body is not temporal-dependent, but naturopath Pam Stone notes that the extra boost at breakfast helps us get energised for the day ahead. For improved absorption, Stone suggests pairing supplements with a food in which they are soluble and steering clear of caffeinated beverages. Finally, Stone warns to take care with storage; high potency is best for absorption, and warmth and humidity are known to deplete the potency of a supplement.\n\nAfter-dinner espressos are becoming more of a tradition – we have the Italians to thank for that – but to prepare for a good night’s sleep we are better off putting the brakes on caffeine consumption as early as 3 p.m. With a seven hour half-life, a cup of coffee containing 90 mg of caffeine taken at this hour could still leave 45 mg of caffeine in your nervous system at ten o’clock that evening. It is essential that, by the time you are ready to sleep, your body is rid of all traces.\n\nEvenings are important for winding down before sleep; however, dietician Geraldine Georgeou warns that an after-five carbohydrate-fast is more cultural myth than chronobiological demand. This will deprive your body of vital energy needs. Overloading your gut could lead to indigestion, though. Our digestive tracts do not shut down for the night entirely, but their work slows to a crawl as our bodies prepare for sleep. Consuming a modest snack should be entirely sufficient."
+    },
+    {
+      "part": 2,
+      "title": "The Triune Brain",
+      "passage_md": "**The Triune Brain**\n\nThe first of our three brains to evolve is what scientists call the reptilian cortex. This brain sustains the elementary activities of animal survival such as respiration, adequate rest and a beating heart. We are not required to consciously “think” about these activities. The reptilian cortex also houses the “startle centre”, a mechanism that facilitates swift reactions to unexpected occurrences in our surroundings. That panicked lurch you experience when a door slams shut somewhere in the house, or the heightened awareness you feel when a twig cracks in a nearby bush while out on an evening stroll are both examples of the reptilian cortex at work. When it comes to our interaction with others, the reptilian brain offers up only the most basic impulses: aggression, mating, and territorial defence. There is no great difference, in this sense, between a crocodile defending its spot along the river and a turf war between two urban gangs.\n\nAlthough the lizard may stake a claim to its habitat, it exerts total indifference toward the well-being of its young. Listen to the anguished squeal of a dolphin separated from its pod or witness the sight of elephants mourning their dead, however, and it is clear that a new development is at play. Scientists have identified this as the limbic cortex. Unique to mammals, the limbic cortex impels creatures to nurture their offspring by delivering feelings of tenderness and warmth to the parent when children are nearby. These same sensations also cause mammals to develop various types of social relations and kinship networks. When we are with others of “our kind” – be it at soccer practice, church, school or a nightclub – we experience positive sensations of togetherness, solidarity and comfort. If we spend too long away from these networks, then loneliness sets in and encourages us to seek companionship.\n\nOnly human capabilities extend far beyond the scope of these two cortexes. Humans eat, sleep and play, but we also speak, plot, rationalise and debate finer points of morality. Our unique abilities are the result of an expansive third brain – the neocortex – which engages with logic, reason and ideas. The power of the neocortex comes from its ability to think beyond the present, concrete moment. While other mammals are mainly restricted to impulsive actions (although some, such as apes, can learn and remember simple lessons), humans can think about the “big picture”. We can string together simple lessons (for example, an apple drops downwards from a tree; hurting others causes unhappiness) to develop complex theories of physical or social phenomena (such as the laws of gravity and a concern for human rights).\n\nThe neocortex is also responsible for the process by which we decide on and commit to particular courses of action. Strung together over time, these choices can accumulate into feats of progress unknown to other animals. Anticipating a better grade on the following morning’s exam, a student can ignore the limbic urge to socialise and go to sleep early instead. Over three years, this ongoing sacrifice translates into a first class degree and a scholarship to graduate school; over a lifetime, it can mean ground¬breaking contributions to human knowledge and development. The ability to sacrifice our drive for immediate satisfaction in order to benefit later is a product of the neocortex.\n\nUnderstanding the triune brain can help us appreciate the different natures of brain damage and psychological disorders. The most devastating form of brain damage, for example, is a condition in which someone is understood to be brain dead. In this state a person appears merely unconscious – sleeping, perhaps – but this is illusory. Here, the reptilian brain is functioning on autopilot despite the permanent loss of other cortexes.\n\nDisturbances to the limbic cortex are registered in a different manner. Pups with limbic damage can move around and feed themselves well enough but do not register the presence of their littermates. Scientists have observed how, after a limbic lobotomy ,“one impaired monkey stepped on his outraged peers as if treading on a log or a rock”. In our own species, limbic damage is closely related to sociopathic behaviour. Sociopaths in possession of fully-functioning neocortexes are often shrewd and emotionally intelligent people but lack any ability to relate to, empathise with or express concern for others.\n\nOne of the neurological wonders of history occurred when a railway worker named Phineas Gage survived an incident during which a metal rod skewered his skull, taking a considerable amount of his neocortex with it. Though Gage continued to live and work as before, his fellow employees observed a shift in the equilibrium of his personality. Gage’s animal propensities were now sharply pronounced while his intellectual abilities suffered; garrulous or obscene jokes replaced his once quick wit. New findings suggest, however, that Gage managed to soften these abrupt changes over time and rediscover an appropriate social manner. This would indicate that reparative therapy has the potential to help patients with advanced brain trauma to gain an improved quality of life."
+    },
+    {
+      "part": 3,
+      "title": "HELIUM’S FUTURE UP IN THE AIR",
+      "passage_md": "**HELIUM’S FUTURE UP IN THE AIR**\n\n**A** In recent years we have all been exposed to dire media reports concerning the impending demise of global coal and oil reserves, but the depletion of another key non-renewable resource continues without receiving much press at all. Helium – an inert, odourless, monatomic element known to lay people as the substance that makes balloons float and voices squeak when inhaled – could be gone from this planet within a generation.\n\n**B** Helium itself is not rare; there is actually a plentiful supply of it in the cosmos. In fact, 24 per cent of our galaxy’s elemental mass consists of helium, which makes it the second most abundant element in our universe. Because of its lightness, however, most helium vanished from our own planet many years ago. Consequently, only a miniscule proportion – 0.00052%, to be exact – remains in earth’s atmosphere. Helium is the by¬product of millennia of radioactive decay from the elements thorium and uranium. The helium is mostly trapped in subterranean natural gas bunkers and commercially extracted through a method known as fractional distillation.\n\n**C** The loss of helium on Earth would affect society greatly. Defying the perception of it as a novelty substance for parties and gimmicks, the element actually has many vital applications in society. Probably the most well known commercial usage is in airships and blimps (non-flammable helium replaced hydrogen as the lifting gas du jour after the Hindenburg catastrophe in 1932, during which an airship burst into flames and crashed to the ground killing some passengers and crew). But helium is also instrumental in deep-sea diving, where it is blended with nitrogen to mitigate the dangers of inhaling ordinary air under high pressure; as a cleaning agent for rocket engines; and, in its most prevalent use, as a coolant for superconducting magnets in hospital MRI (magnetic resonance imaging) scanners.\n\n**D** The possibility of losing helium forever poses the threat of a real crisis because its unique qualities are extraordinarily difficult, if not impossible to duplicate (certainly, no biosynthetic ersatz product is close to approaching the point of feasibility for helium, even as similar developments continue apace for oil and coal). Helium is even cheerfully derided as a “loner” element since it does not adhere to other molecules like its cousin, hydrogen. According to Dr. Lee Sobotka, helium is the “most noble of gases, meaning it’s very stable and non-reactive for the most part … it has a closed electronic configuration, a very tightly bound atom. It is this coveting of its own electrons that prevents combination with other elements’. Another important attribute is helium’s unique boiling point, which is lower than that for any other element. The worsening global shortage could render millions of dollars of high-value, life-saving equipment totally useless. The dwindling supplies have already resulted in the postponement of research and development projects in physics laboratories and manufacturing plants around the world. There is an enormous supply and demand imbalance partly brought about by the expansion of high-tech manufacturing in Asia.\n\n**E** The source of the problem is the Helium Privatisation Act (HPA), an American law passed in 1996 that requires the U.S. National Helium Reserve to liquidate its helium assets by 2015 regardless of the market price. Although intended to settle the original cost of the reserve by a U.S. Congress ignorant of its ramifications, the result of this fire sale is that global helium prices are so artificially deflated that few can be bothered recycling the substance or using it judiciously. Deflated values also mean that natural gas extractors see no reason to capture helium. Much is lost in the process of extraction. As Sobotka notes: “[t]he government had the good vision to store helium, and the question now is: Will the corporations have the vision to capture it when extracting natural gas, and consumers the wisdom to recycle? This takes long-term vision because present market forces are not sufficient to compel prudent practice”. For Nobel-prize laureate Robert Richardson, the U.S. government must be prevailed upon to repeal its privatisation policy as the country supplies over 80 per cent of global helium, mostly from the National Helium Reserve. For Richardson, a twenty- to fifty-fold increase in prices would provide incentives to recycle.\n\n**F** A number of steps need to be taken in order to avert a costly predicament in the coming decades. Firstly, all existing supplies of helium ought to be conserved and released only by permit, with medical uses receiving precedence over other commercial or recreational demands. Secondly, conservation should be obligatory and enforced by a regulatory agency. At the moment some users, such as hospitals, tend to recycle diligently while others, such as NASA, squander massive amounts of helium. Lastly, research into alternatives to helium must begin in earnest."
+    }
+  ],
+  "questions": [
+    {
+      "number": 1,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-7 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Chronobiology is the study of how living things have evolved over time.",
+        "title": "Chronobiology is the study of how living things have evolved over time.",
+        "group_heading": "Questions 1-7"
+      },
+      "accepted": [
+        "FALSE"
+      ]
+    },
+    {
+      "number": 2,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-7 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "The rise and fall of sea levels affects how sea creatures behave.",
+        "title": "The rise and fall of sea levels affects how sea creatures behave.",
+        "group_heading": "Questions 1-7"
+      },
+      "accepted": [
+        "TRUE"
+      ]
+    },
+    {
+      "number": 3,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-7 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Most animals are active during the daytime.",
+        "title": "Most animals are active during the daytime.",
+        "group_heading": "Questions 1-7"
+      },
+      "accepted": [
+        "NOT GIVEN"
+      ]
+    },
+    {
+      "number": 4,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-7 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Circadian rhythms identify how we do different things on different days.",
+        "title": "Circadian rhythms identify how we do different things on different days.",
+        "group_heading": "Questions 1-7"
+      },
+      "accepted": [
+        "FALSE"
+      ]
+    },
+    {
+      "number": 5,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-7 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "A ‘night person’ can still have a healthy circadian rhythm.",
+        "title": "A ‘night person’ can still have a healthy circadian rhythm.",
+        "group_heading": "Questions 1-7"
+      },
+      "accepted": [
+        "TRUE"
+      ]
+    },
+    {
+      "number": 6,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-7 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "New therapies can permanently change circadian rhythms without causing harm.",
+        "title": "New therapies can permanently change circadian rhythms without causing harm.",
+        "group_heading": "Questions 1-7"
+      },
+      "accepted": [
+        "FALSE"
+      ]
+    },
+    {
+      "number": 7,
+      "part": 1,
+      "instruction": "Do the following statements agree with the information given in Reading Passage 1? In boxes 1-7 on your answer sheet, write TRUE if the statement agrees with the information FALSE if the statement contradicts the information NOT GIVEN if there is no information on this",
+      "question_type_code": "true_false_not_given",
+      "question_data": {
+        "statement": "Naturally-produced vegetables have more nutritional value.",
+        "title": "Naturally-produced vegetables have more nutritional value.",
+        "group_heading": "Questions 1-7"
+      },
+      "accepted": [
+        "TRUE"
+      ]
+    },
+    {
+      "number": 8,
+      "part": 1,
+      "instruction": "Choose the correct letter, A, B, C or D. Write the correct letter in boxes 8-13 on your answer sheet.",
+      "question_type_code": "multiple_choice",
+      "question_data": {
+        "statement": "What did researchers identify as the ideal time to wake up in the morning?",
+        "title": "What did researchers identify as the ideal time to wake up in the morning?",
+        "group_heading": "Questions 8-13",
+        "options": [
+          {
+            "code": "A",
+            "label": "6.04"
+          },
+          {
+            "code": "B",
+            "label": "7.00"
+          },
+          {
+            "code": "C",
+            "label": "7.22"
+          },
+          {
+            "code": "D",
+            "label": "7.30"
+          }
+        ]
+      },
+      "accepted": [
+        "C"
+      ]
+    },
+    {
+      "number": 9,
+      "part": 1,
+      "instruction": "Choose the correct letter, A, B, C or D. Write the correct letter in boxes 8-13 on your answer sheet.",
+      "question_type_code": "multiple_choice",
+      "question_data": {
+        "statement": "In order to lose weight, we should",
+        "title": "In order to lose weight, we should",
+        "group_heading": "Questions 8-13",
+        "options": [
+          {
+            "code": "A",
+            "label": "avoid eating breakfast"
+          },
+          {
+            "code": "B",
+            "label": "eat a low carbohydrate breakfast"
+          },
+          {
+            "code": "C",
+            "label": "exercise before breakfast"
+          },
+          {
+            "code": "D",
+            "label": "exercise after breakfast"
+          }
+        ]
+      },
+      "accepted": [
+        "C"
+      ]
+    },
+    {
+      "number": 10,
+      "part": 1,
+      "instruction": "Choose the correct letter, A, B, C or D. Write the correct letter in boxes 8-13 on your answer sheet.",
+      "question_type_code": "multiple_choice",
+      "question_data": {
+        "statement": "Which is NOT mentioned as a way to improve supplement absorption?",
+        "title": "Which is NOT mentioned as a way to improve supplement absorption?",
+        "group_heading": "Questions 8-13",
+        "options": [
+          {
+            "code": "A",
+            "label": "avoiding drinks containing caffeine while taking supplements"
+          },
+          {
+            "code": "B",
+            "label": "taking supplements at breakfast"
+          },
+          {
+            "code": "C",
+            "label": "taking supplements with foods that can dissolve them"
+          },
+          {
+            "code": "D",
+            "label": "storing supplements in a cool, dry environment"
+          }
+        ]
+      },
+      "accepted": [
+        "B"
+      ]
+    },
+    {
+      "number": 11,
+      "part": 1,
+      "instruction": "Choose the correct letter, A, B, C or D. Write the correct letter in boxes 8-13 on your answer sheet.",
+      "question_type_code": "multiple_choice",
+      "question_data": {
+        "statement": "The best time to stop drinking coffee is",
+        "title": "The best time to stop drinking coffee is",
+        "group_heading": "Questions 8-13",
+        "options": [
+          {
+            "code": "A",
+            "label": "mid-afternoon"
+          },
+          {
+            "code": "B",
+            "label": "10 p.m."
+          },
+          {
+            "code": "C",
+            "label": "only when feeling anxious"
+          },
+          {
+            "code": "D",
+            "label": "after dinner"
+          }
+        ]
+      },
+      "accepted": [
+        "A"
+      ]
+    },
+    {
+      "number": 12,
+      "part": 1,
+      "instruction": "Choose the correct letter, A, B, C or D. Write the correct letter in boxes 8-13 on your answer sheet.",
+      "question_type_code": "multiple_choice",
+      "question_data": {
+        "statement": "In the evening, we should",
+        "title": "In the evening, we should",
+        "group_heading": "Questions 8-13",
+        "options": [
+          {
+            "code": "A",
+            "label": "stay away from carbohydrates"
+          },
+          {
+            "code": "B",
+            "label": "stop exercising"
+          },
+          {
+            "code": "C",
+            "label": "eat as much as possible"
+          },
+          {
+            "code": "D",
+            "label": "eat a light meal"
+          }
+        ]
+      },
+      "accepted": [
+        "D"
+      ]
+    },
+    {
+      "number": 13,
+      "part": 1,
+      "instruction": "Choose the correct letter, A, B, C or D. Write the correct letter in boxes 8-13 on your answer sheet.",
+      "question_type_code": "multiple_choice",
+      "question_data": {
+        "statement": "Which of the following phrases best describes the main aim of Reading Passage 1?",
+        "title": "Which of the following phrases best describes the main aim of Reading Passage 1?",
+        "group_heading": "Questions 8-13",
+        "options": [
+          {
+            "code": "A",
+            "label": "to suggest healthier ways of eating, sleeping and exercising"
+          },
+          {
+            "code": "B",
+            "label": "to describe how modern life has made chronobiology largely irrelevant"
+          },
+          {
+            "code": "C",
+            "label": "to introduce chronobiology and describe some practical applications"
+          },
+          {
+            "code": "D",
+            "label": "to plan a daily schedule that can alter our natural chronobiological rhythms"
+          }
+        ]
+      },
+      "accepted": [
+        "C"
+      ]
+    },
+    {
+      "number": 14,
+      "part": 2,
+      "instruction": "Classify the following as typical of",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "giving up short-term happiness for future gains",
+        "title": "giving up short-term happiness for future gains",
+        "group_heading": "Questions 14-22",
+        "options": [
+          {
+            "code": "A",
+            "label": "the reptilian cortex"
+          },
+          {
+            "code": "B",
+            "label": "the limbic cortex"
+          },
+          {
+            "code": "C",
+            "label": "the neocortex"
+          }
+        ]
+      },
+      "accepted": [
+        "C"
+      ]
+    },
+    {
+      "number": 15,
+      "part": 2,
+      "instruction": "Classify the following as typical of",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "maintaining the bodily functions necessary for life",
+        "title": "maintaining the bodily functions necessary for life",
+        "group_heading": "Questions 14-22",
+        "options": [
+          {
+            "code": "A",
+            "label": "the reptilian cortex"
+          },
+          {
+            "code": "B",
+            "label": "the limbic cortex"
+          },
+          {
+            "code": "C",
+            "label": "the neocortex"
+          }
+        ]
+      },
+      "accepted": [
+        "A"
+      ]
+    },
+    {
+      "number": 16,
+      "part": 2,
+      "instruction": "Classify the following as typical of",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "experiencing the pain of losing another",
+        "title": "experiencing the pain of losing another",
+        "group_heading": "Questions 14-22",
+        "options": [
+          {
+            "code": "A",
+            "label": "the reptilian cortex"
+          },
+          {
+            "code": "B",
+            "label": "the limbic cortex"
+          },
+          {
+            "code": "C",
+            "label": "the neocortex"
+          }
+        ]
+      },
+      "accepted": [
+        "B"
+      ]
+    },
+    {
+      "number": 17,
+      "part": 2,
+      "instruction": "Classify the following as typical of",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "forming communities and social groups",
+        "title": "forming communities and social groups",
+        "group_heading": "Questions 14-22",
+        "options": [
+          {
+            "code": "A",
+            "label": "the reptilian cortex"
+          },
+          {
+            "code": "B",
+            "label": "the limbic cortex"
+          },
+          {
+            "code": "C",
+            "label": "the neocortex"
+          }
+        ]
+      },
+      "accepted": [
+        "B"
+      ]
+    },
+    {
+      "number": 18,
+      "part": 2,
+      "instruction": "Classify the following as typical of",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "making a decision and carrying it out",
+        "title": "making a decision and carrying it out",
+        "group_heading": "Questions 14-22",
+        "options": [
+          {
+            "code": "A",
+            "label": "the reptilian cortex"
+          },
+          {
+            "code": "B",
+            "label": "the limbic cortex"
+          },
+          {
+            "code": "C",
+            "label": "the neocortex"
+          }
+        ]
+      },
+      "accepted": [
+        "C"
+      ]
+    },
+    {
+      "number": 19,
+      "part": 2,
+      "instruction": "Classify the following as typical of",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "guarding areas of land",
+        "title": "guarding areas of land",
+        "group_heading": "Questions 14-22",
+        "options": [
+          {
+            "code": "A",
+            "label": "the reptilian cortex"
+          },
+          {
+            "code": "B",
+            "label": "the limbic cortex"
+          },
+          {
+            "code": "C",
+            "label": "the neocortex"
+          }
+        ]
+      },
+      "accepted": [
+        "A"
+      ]
+    },
+    {
+      "number": 20,
+      "part": 2,
+      "instruction": "Classify the following as typical of",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "developing explanations for things",
+        "title": "developing explanations for things",
+        "group_heading": "Questions 14-22",
+        "options": [
+          {
+            "code": "A",
+            "label": "the reptilian cortex"
+          },
+          {
+            "code": "B",
+            "label": "the limbic cortex"
+          },
+          {
+            "code": "C",
+            "label": "the neocortex"
+          }
+        ]
+      },
+      "accepted": [
+        "C"
+      ]
+    },
+    {
+      "number": 21,
+      "part": 2,
+      "instruction": "Classify the following as typical of",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "looking after one’s young",
+        "title": "looking after one’s young",
+        "group_heading": "Questions 14-22",
+        "options": [
+          {
+            "code": "A",
+            "label": "the reptilian cortex"
+          },
+          {
+            "code": "B",
+            "label": "the limbic cortex"
+          },
+          {
+            "code": "C",
+            "label": "the neocortex"
+          }
+        ]
+      },
+      "accepted": [
+        "B"
+      ]
+    },
+    {
+      "number": 22,
+      "part": 2,
+      "instruction": "Classify the following as typical of",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "responding quickly to sudden movement and noise",
+        "title": "responding quickly to sudden movement and noise",
+        "group_heading": "Questions 14-22",
+        "options": [
+          {
+            "code": "A",
+            "label": "the reptilian cortex"
+          },
+          {
+            "code": "B",
+            "label": "the limbic cortex"
+          },
+          {
+            "code": "C",
+            "label": "the neocortex"
+          }
+        ]
+      },
+      "accepted": [
+        "A"
+      ]
+    },
+    {
+      "number": 23,
+      "part": 2,
+      "instruction": "Complete the sentences below. Write NO MORE THAN TWO WORDS from the passage for each answer. Write your answers in boxes 23-26 on your answer sheet.",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "A person with only a functioning reptilian cortex is known as…………………",
+        "title": "A person with only a functioning reptilian cortex is known as…………………",
+        "group_heading": "Questions 23-26",
+        "prefix": "A person with only a functioning reptilian cortex is known as…………………",
+        "suffix": "",
+        "blank_label": "23"
+      },
+      "accepted": [
+        "brain dead"
+      ]
+    },
+    {
+      "number": 24,
+      "part": 2,
+      "instruction": "Complete the sentences below. Write NO MORE THAN TWO WORDS from the passage for each answer. Write your answers in boxes 23-26 on your answer sheet.",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "…………………………in humans is associated with limbic disruption.",
+        "title": "…………………………in humans is associated with limbic disruption.",
+        "group_heading": "Questions 23-26",
+        "prefix": "…………………………in humans is associated with limbic disruption.",
+        "suffix": "",
+        "blank_label": "24"
+      },
+      "accepted": [
+        "sociopath behaviour"
+      ]
+    },
+    {
+      "number": 25,
+      "part": 2,
+      "instruction": "Complete the sentences below. Write NO MORE THAN TWO WORDS from the passage for each answer. Write your answers in boxes 23-26 on your answer sheet.",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "An industrial accident caused Phineas Gage to lose part of his……………………….",
+        "title": "An industrial accident caused Phineas Gage to lose part of his……………………….",
+        "group_heading": "Questions 23-26",
+        "prefix": "An industrial accident caused Phineas Gage to lose part of his……………………….",
+        "suffix": "",
+        "blank_label": "25"
+      },
+      "accepted": [
+        "neocortex"
+      ]
+    },
+    {
+      "number": 26,
+      "part": 2,
+      "instruction": "Complete the sentences below. Write NO MORE THAN TWO WORDS from the passage for each answer. Write your answers in boxes 23-26 on your answer sheet.",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "After his accident, co-workers noticed an imbalance between Gage’s…………………………….and higher-order thinking.",
+        "title": "After his accident, co-workers noticed an imbalance between Gage’s…………………………….and higher-order thinking.",
+        "group_heading": "Questions 23-26",
+        "prefix": "After his accident, co-workers noticed an imbalance between Gage’s…………………………….and higher-order thinking.",
+        "suffix": "",
+        "blank_label": "26"
+      },
+      "accepted": [
+        "animal propensities"
+      ]
+    },
+    {
+      "number": 27,
+      "part": 3,
+      "instruction": "Reading Passage 3 has six paragraphs, A-F. Which paragraph contains the following information?",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "a use for helium which makes an activity safer",
+        "title": "a use for helium which makes an activity safer",
+        "group_heading": "Questions 27-31",
+        "options": [
+          {
+            "code": "A",
+            "label": "A"
+          },
+          {
+            "code": "B",
+            "label": "B"
+          },
+          {
+            "code": "C",
+            "label": "C"
+          },
+          {
+            "code": "D",
+            "label": "D"
+          },
+          {
+            "code": "E",
+            "label": "E"
+          },
+          {
+            "code": "F",
+            "label": "F"
+          }
+        ]
+      },
+      "accepted": [
+        "C"
+      ]
+    },
+    {
+      "number": 28,
+      "part": 3,
+      "instruction": "Reading Passage 3 has six paragraphs, A-F. Which paragraph contains the following information?",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "the possibility of creating an alternative to helium",
+        "title": "the possibility of creating an alternative to helium",
+        "group_heading": "Questions 27-31",
+        "options": [
+          {
+            "code": "A",
+            "label": "A"
+          },
+          {
+            "code": "B",
+            "label": "B"
+          },
+          {
+            "code": "C",
+            "label": "C"
+          },
+          {
+            "code": "D",
+            "label": "D"
+          },
+          {
+            "code": "E",
+            "label": "E"
+          },
+          {
+            "code": "F",
+            "label": "F"
+          }
+        ]
+      },
+      "accepted": [
+        "D"
+      ]
+    },
+    {
+      "number": 29,
+      "part": 3,
+      "instruction": "Reading Passage 3 has six paragraphs, A-F. Which paragraph contains the following information?",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "a term which describes the process of how helium is taken out of the ground",
+        "title": "a term which describes the process of how helium is taken out of the ground",
+        "group_heading": "Questions 27-31",
+        "options": [
+          {
+            "code": "A",
+            "label": "A"
+          },
+          {
+            "code": "B",
+            "label": "B"
+          },
+          {
+            "code": "C",
+            "label": "C"
+          },
+          {
+            "code": "D",
+            "label": "D"
+          },
+          {
+            "code": "E",
+            "label": "E"
+          },
+          {
+            "code": "F",
+            "label": "F"
+          }
+        ]
+      },
+      "accepted": [
+        "B"
+      ]
+    },
+    {
+      "number": 30,
+      "part": 3,
+      "instruction": "Reading Passage 3 has six paragraphs, A-F. Which paragraph contains the following information?",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "a reason why users of helium do not make efforts to conserve it",
+        "title": "a reason why users of helium do not make efforts to conserve it",
+        "group_heading": "Questions 27-31",
+        "options": [
+          {
+            "code": "A",
+            "label": "A"
+          },
+          {
+            "code": "B",
+            "label": "B"
+          },
+          {
+            "code": "C",
+            "label": "C"
+          },
+          {
+            "code": "D",
+            "label": "D"
+          },
+          {
+            "code": "E",
+            "label": "E"
+          },
+          {
+            "code": "F",
+            "label": "F"
+          }
+        ]
+      },
+      "accepted": [
+        "E"
+      ]
+    },
+    {
+      "number": 31,
+      "part": 3,
+      "instruction": "Reading Passage 3 has six paragraphs, A-F. Which paragraph contains the following information?",
+      "question_type_code": "matching_information",
+      "question_data": {
+        "statement": "a contrast between helium’s chemical properties and how non-scientists think about it",
+        "title": "a contrast between helium’s chemical properties and how non-scientists think about it",
+        "group_heading": "Questions 27-31",
+        "options": [
+          {
+            "code": "A",
+            "label": "A"
+          },
+          {
+            "code": "B",
+            "label": "B"
+          },
+          {
+            "code": "C",
+            "label": "C"
+          },
+          {
+            "code": "D",
+            "label": "D"
+          },
+          {
+            "code": "E",
+            "label": "E"
+          },
+          {
+            "code": "F",
+            "label": "F"
+          }
+        ]
+      },
+      "accepted": [
+        "A"
+      ]
+    },
+    {
+      "number": 32,
+      "part": 3,
+      "instruction": "Do the following statements agree with the claims of the writer in Reading Passage 3? In boxes 32-35 on your answer sheet, write YES if the statement agrees with the claims of the writer NO if the statement contradicts the claims of the writer NOT GIVEN if it is impossible to say what the writer thinks about this",
+      "question_type_code": "yes_no_not_given",
+      "question_data": {
+        "statement": "Helium chooses to be on its own.",
+        "title": "Helium chooses to be on its own.",
+        "group_heading": "Questions 32-35"
+      },
+      "accepted": [
+        "YES"
+      ]
+    },
+    {
+      "number": 33,
+      "part": 3,
+      "instruction": "Do the following statements agree with the claims of the writer in Reading Passage 3? In boxes 32-35 on your answer sheet, write YES if the statement agrees with the claims of the writer NO if the statement contradicts the claims of the writer NOT GIVEN if it is impossible to say what the writer thinks about this",
+      "question_type_code": "yes_no_not_given",
+      "question_data": {
+        "statement": "Helium is a very cold substance.",
+        "title": "Helium is a very cold substance.",
+        "group_heading": "Questions 32-35"
+      },
+      "accepted": [
+        "NOT GIVEN"
+      ]
+    },
+    {
+      "number": 34,
+      "part": 3,
+      "instruction": "Do the following statements agree with the claims of the writer in Reading Passage 3? In boxes 32-35 on your answer sheet, write YES if the statement agrees with the claims of the writer NO if the statement contradicts the claims of the writer NOT GIVEN if it is impossible to say what the writer thinks about this",
+      "question_type_code": "yes_no_not_given",
+      "question_data": {
+        "statement": "High-tech industries in Asia use more helium than laboratories and manufacturers in other parts of the world.",
+        "title": "High-tech industries in Asia use more helium than laboratories and manufacturers in other parts of the world.",
+        "group_heading": "Questions 32-35"
+      },
+      "accepted": [
+        "NOT GIVEN"
+      ]
+    },
+    {
+      "number": 35,
+      "part": 3,
+      "instruction": "Do the following statements agree with the claims of the writer in Reading Passage 3? In boxes 32-35 on your answer sheet, write YES if the statement agrees with the claims of the writer NO if the statement contradicts the claims of the writer NOT GIVEN if it is impossible to say what the writer thinks about this",
+      "question_type_code": "yes_no_not_given",
+      "question_data": {
+        "statement": "The US Congress understood the possible consequences of the HPA.",
+        "title": "The US Congress understood the possible consequences of the HPA.",
+        "group_heading": "Questions 32-35"
+      },
+      "accepted": [
+        "NO"
+      ]
+    },
+    {
+      "number": 36,
+      "part": 3,
+      "instruction": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer.",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "title": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "group_heading": "Questions 36-40",
+        "prefix": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer. Sobotka argues that big business and users of helium need to help look after helium stocks because",
+        "suffix": "",
+        "blank_label": "36",
+        "notes_lines": [
+          "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over.",
+          "People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully."
+        ]
+      },
+      "accepted": [
+        "prudent practice"
+      ]
+    },
+    {
+      "number": 37,
+      "part": 3,
+      "instruction": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer.",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "title": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "group_heading": "Questions 36-40",
+        "prefix": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer. Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the",
+        "suffix": "",
+        "blank_label": "37",
+        "notes_lines": [
+          "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over.",
+          "People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully."
+        ]
+      },
+      "accepted": [
+        "privatization policy"
+      ]
+    },
+    {
+      "number": 38,
+      "part": 3,
+      "instruction": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer.",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "title": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "group_heading": "Questions 36-40",
+        "prefix": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer. Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have",
+        "suffix": "",
+        "blank_label": "38",
+        "notes_lines": [
+          "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over.",
+          "People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully."
+        ]
+      },
+      "accepted": [
+        "incentives"
+      ]
+    },
+    {
+      "number": 39,
+      "part": 3,
+      "instruction": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer.",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "title": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "group_heading": "Questions 36-40",
+        "prefix": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer. Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a",
+        "suffix": "",
+        "blank_label": "39",
+        "notes_lines": [
+          "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over.",
+          "People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully."
+        ]
+      },
+      "accepted": [
+        "permit"
+      ]
+    },
+    {
+      "number": 40,
+      "part": 3,
+      "instruction": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer.",
+      "question_type_code": "sentence_completion",
+      "question_data": {
+        "statement": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "title": "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully.",
+        "group_heading": "Questions 36-40",
+        "prefix": "Complete the summary below. Choose NO MORE THAN TWO WORDS from the passage for each answer. Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over. People should need a (39)……………………………… to access helium that we still have. Furthermore, a",
+        "suffix": "",
+        "blank_label": "40",
+        "notes_lines": [
+          "Sobotka argues that big business and users of helium need to help look after helium stocks because (36)………………… will not be encouraged through buying and selling alone. Richardson believes that the (37)………………………….needs to be withdrawn, as the U.S. provides most of the world’s helium. He argues that higher costs would mean people have (38)…………………………. to use the resource many times over.",
+          "People should need a (39)……………………………… to access helium that we still have. Furthermore, a (40)………………………….. should ensure that helium is used carefully."
+        ]
+      },
+      "accepted": [
+        "regulatory agency"
+      ]
+    }
+  ]
+}

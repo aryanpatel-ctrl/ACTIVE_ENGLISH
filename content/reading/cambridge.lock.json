@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "lockedAt": "2026-08-25T04:50:36.179Z",
+  "description": "Golden Cambridge Academic Reading papers. Format lock: import refuses any paper that fails finalizePtpPaper({ cambridge: true }). Do not edit these JSON files without re-running: node scripts/validate-cambridge-papers.cjs --write",
+  "papers": [
+    {
+      "file": "cam-c20-t1.json",
+      "sourceKey": "cam-c20-t1-reading",
+      "sha256": "46025018e5dadb83020ea26d1cd2d4461065ef897dd6b89a246457613dad828b",
+      "answerSlots": 40,
+      "bankItems": 20,
+      "primitives": {
+        "radio_select": 15,
+        "text_blank": 2,
+        "classification_grid": 2,
+        "drag_drop_bank": 1
+      },
+      "questionTypes": {
+        "true_false_not_given": 6,
+        "note_completion": 1,
+        "matching_features": 2,
+        "summary_completion_typed": 1,
+        "multiple_choice_one": 4,
+        "summary_completion_list": 1,
+        "yes_no_not_given": 5
+      }
+    },
+    {
+      "file": "cam-c20-t2.json",
+      "sourceKey": "cam-c20-t2-reading",
+      "sha256": "286e6127cc419741b3b65576e19dc643a2e5c17d520d80e7e9f86cf22cd6cbdb",
+      "answerSlots": 40,
+      "bankItems": 22,
+      "primitives": {
+        "text_blank": 2,
+        "radio_select": 16,
+        "classification_grid": 2,
+        "checkbox_multi": 2
+      },
+      "questionTypes": {
+        "note_completion": 1,
+        "true_false_not_given": 7,
+        "matching_features": 2,
+        "summary_completion_typed": 1,
+        "multiple_choice_multi": 2,
+        "yes_no_not_given": 6,
+        "multiple_choice_one": 3
+      }
+    },
+    {
+      "file": "cam-c20-t3.json",
+      "sourceKey": "cam-c20-t3-reading",
+      "sha256": "2828ed7ddab819291a5e2c62800425616d4defaf1a0080cfa64a0c819968f5c0",
+      "answerSlots": 40,
+      "bankItems": 17,
+      "primitives": {
+        "text_blank": 2,
+        "radio_select": 10,
+        "classification_grid": 2,
+        "checkbox_multi": 2,
+        "drag_drop_bank": 1
+      },
+      "questionTypes": {
+        "note_completion": 1,
+        "true_false_not_given": 6,
+        "matching_headings": 1,
+        "multiple_choice_multi": 2,
+        "summary_completion_typed": 1,
+        "matching_features": 1,
+        "summary_completion_list": 1,
+        "multiple_choice_one": 4
+      }
+    },
+    {
+      "file": "cam-c20-t4.json",
+      "sourceKey": "cam-c20-t4-reading",
+      "sha256": "4fcb9e67d2a448b0b8584f6eb44d34430f3a04517616ae3580d8c17d63762d54",
+      "answerSlots": 40,
+      "bankItems": 13,
+      "primitives": {
+        "text_blank": 3,
+        "radio_select": 6,
+        "classification_grid": 4
+      },
+      "questionTypes": {
+        "note_completion": 1,
+        "true_false_not_given": 6,
+        "matching_features": 4,
+        "summary_completion_typed": 2
+      }
+    },
+    {
+      "file": "cam-c21-t1.json",
+      "sourceKey": "cam-c21-t1-reading",
+      "sha256": "9a2f89ad09ddfb9756c8244f20c1bd5608f8cadda5ea457b99b8b7fb04069b36",
+      "answerSlots": 40,
+      "bankItems": 19,
+      "primitives": {
+        "text_blank": 2,
+        "radio_select": 14,
+        "classification_grid": 2,
+        "drag_drop_bank": 1
+      },
+      "questionTypes": {
+        "note_completion": 1,
+        "true_false_not_given": 6,
+        "matching_features": 2,
+        "summary_completion_typed": 1,
+        "multiple_choice_one": 4,
+        "summary_completion_list": 1,
+        "yes_no_not_given": 4
+      }
+    }
+  ]
+}

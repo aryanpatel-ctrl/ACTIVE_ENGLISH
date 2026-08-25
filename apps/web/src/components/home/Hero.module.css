@@ -1,0 +1,110 @@
+/* Hero */
+.hero {
+  display: grid;
+  justify-items: center;
+  padding: 72px 0 68px;
+  text-align: center;
+}
+
+.backed {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  margin-bottom: 32px;
+  border: 1px solid #e3e3e3;
+  border-radius: 999px;
+  background: #fff;
+  color: #737373;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.backedMark {
+  color: var(--theme-red);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.backed b {
+  font-weight: 600;
+  color: #444;
+}
+
+.heroTitle {
+  max-width: none;
+  margin: 0;
+  color: #000;
+  font-size: clamp(3rem, 5.4vw, 5.35rem);
+  font-weight: 700;
+  letter-spacing: -0.042em;
+  line-height: 1.02;
+}
+
+.heroLine {
+  display: block;
+}
+
+.heroCopy {
+  max-width: 760px;
+  margin-top: 26px;
+  color: #3a3a3a;
+  font-size: clamp(1.02rem, 1.45vw, 1.125rem);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 1.6;
+}
+
+.heroActions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 40px;
+}
+
+.button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  padding: 0 20px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.button.light {
+  border: 1px solid #d9d9d9;
+  background: #fff;
+  color: #111;
+}
+
+.button.light span {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.button.light:hover {
+  border-color: var(--theme-red);
+  color: var(--theme-red);
+  background: #fafafa;
+}
+
+.button.dark {
+  border: 1px solid var(--theme-red);
+  background: var(--theme-red);
+  color: #fff;
+}
+
+.button.dark:hover {
+  background: #c81319;
+  border-color: #c81319;
+}
+

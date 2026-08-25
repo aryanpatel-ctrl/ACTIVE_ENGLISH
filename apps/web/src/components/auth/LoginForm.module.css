@@ -1,0 +1,519 @@
+.loginPage {
+  min-height: 100vh;
+  background-color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  box-sizing: border-box;
+  font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #0f172a;
+}
+
+.layoutGrid {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 28px;
+  width: min(1160px, 100%);
+  align-items: center;
+}
+
+/* ================= LEFT COLUMN: COMPACT ELEGANT SIGN IN FORM ================= */
+.formWrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.card {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 32px 28px;
+  box-shadow: 0 4px 25px rgba(15, 23, 42, 0.04);
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 6px;
+  letter-spacing: -0.02em;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: #64748b;
+  margin: 0;
+}
+
+.demoAlert {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: 11px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.alertIcon {
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+
+.googleBtn {
+  width: 100%;
+  height: 40px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.googleBtn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.googleIcon {
+  width: 16px;
+  height: 16px;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.line {
+  flex: 1;
+  height: 1px;
+  background: #e2e8f0;
+}
+
+.dividerText {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.inputGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.inputContainer {
+  position: relative;
+  width: 100%;
+}
+
+.input {
+  width: 100%;
+  height: 40px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.eyeBtn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+}
+
+.eyeBtn:hover {
+  color: #475569;
+}
+
+.optionsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.rememberLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox {
+  width: 15px;
+  height: 15px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.forgotLink {
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.forgotLink:hover {
+  text-decoration: underline;
+}
+
+.submitBtn {
+  width: 100%;
+  height: 42px;
+  background: #2563eb;
+  border: none;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.1s ease;
+  margin-top: 4px;
+}
+
+.submitBtn:hover {
+  background: #1d4ed8;
+}
+
+.submitBtn:active {
+  transform: scale(0.99);
+}
+
+.signupPrompt {
+  text-align: center;
+  margin-top: 20px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.signupLink {
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+  margin-left: 4px;
+}
+
+.signupLink:hover {
+  text-decoration: underline;
+}
+
+/* ================= RIGHT COLUMN: COMPACT HERO PREVIEW PANEL ================= */
+.previewPanel {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 40px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 540px;
+  position: relative;
+  overflow: hidden;
+}
+
+.brandHeader {
+  margin-bottom: 20px;
+}
+
+.logoIcon {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, #e91d24 0%, #ff4b4b 100%);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 18px;
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(233, 29, 36, 0.2);
+}
+
+.heroHeading {
+  font-size: 28px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+  margin: 0 0 12px;
+  letter-spacing: -0.02em;
+}
+
+.heroSubtext {
+  font-size: 14px;
+  color: #475569;
+  line-height: 1.55;
+  max-width: 480px;
+  margin: 0 0 30px;
+}
+
+/* Mockup UI Showcase */
+.mockupContainer {
+  margin-top: auto;
+  position: relative;
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 16px;
+  width: 100%;
+}
+
+.themeCard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.03);
+}
+
+.cardTitle {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.themeOptions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.themeItem {
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  position: relative;
+  background: #f8fafc;
+  height: 56px;
+  padding: 4px;
+}
+
+.themeItem.activeTheme {
+  border-color: #10b981;
+}
+
+.checkBadge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 8px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+
+.themeLabel {
+  font-size: 10px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.toggleSwitch {
+  width: 28px;
+  height: 16px;
+  background: #2563eb;
+  border-radius: 999px;
+  position: relative;
+}
+
+.toggleSwitch::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.integrationsCard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.03);
+}
+
+.integrationsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.integrationItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.itemLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.appIcon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.appName {
+  font-size: 11px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.appDesc {
+  font-size: 9px;
+  color: #64748b;
+}
+
+.themeDarkSwatch,
+.themeLightSwatch {
+  height: 100%;
+  border-radius: 4px;
+  padding: 4px;
+}
+
+.themeDarkSwatch {
+  background: #1c1f2b;
+}
+
+.themeLightSwatch {
+  background: #f3f4f6;
+}
+
+.themeAccentBar,
+.themeMutedBar {
+  width: 40%;
+  height: 6px;
+  border-radius: 2px;
+}
+
+.themeAccentBar {
+  background: #e91d24;
+}
+
+.themeMutedBar {
+  background: #d1d5db;
+}
+
+.appIconBrand {
+  background: #e91d24;
+  color: #fff;
+}
+
+.appIconGoogle {
+  background: #2563eb;
+  color: #fff;
+}
+
+.appIconJira {
+  background: #059669;
+  color: #fff;
+}
+
+.statusConnected {
+  font-size: 10px;
+  color: #10b981;
+  font-weight: 700;
+}
+
+.statusMuted {
+  font-size: 10px;
+  color: #64748b;
+}
+
+@media (max-width: 900px) {
+  .layoutGrid {
+    grid-template-columns: 1fr;
+  }
+  .previewPanel {
+    display: none;
+  }
+}

@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IELTS CBT OS
 
-## Getting Started
+Monorepo for the Active English IELTS CBT practice platform.
 
-First, run the development server:
+## Structure
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```text
+apps/web          Next.js (marketing + portals)
+apps/api          NestJS API (Auth, Users, Papers, …)
+packages/shared   Shared types + Reading mapper / Cambridge lock
+content/reading   PTP + Cambridge golden papers
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Prerequisites
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+- Node.js 20+
+- A Postgres database ([Neon](https://neon.tech) recommended — free tier works)
+- Redis optional for now (`docker compose up -d redis` if you want it locally)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Quick start (clone → Neon → run)
 
-## Learn More
+```bash
+# 1) Install
+npm install
 
-To learn more about Next.js, take a look at the following resources:
+# 2) Point API at Neon (do NOT commit real passwords)
+cp .env.example apps/api/.env
+# Edit apps/api/.env:
+#   DATABASE_URL = Neon pooler URL (…-pooler….neon.tech)
+#   DIRECT_URL   = same user/password/db, host WITHOUT "-pooler"
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# 3) Schema + seed users + import all Reading papers
+npm run db:setup
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# 4) Run API + Web (two terminals)
+npm run dev:api
+npm run dev:web
+```
 
-## Deploy on Vercel
+- Web: http://localhost:3000  
+- API health: http://localhost:4000/api/health  
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Anyone who clones only needs a valid `DATABASE_URL` / `DIRECT_URL` in `apps/api/.env`, then `npm run db:setup`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Demo logins (seeded)
+
+| Role | Email | Password |
+|------|-------|----------|
+| Admin | admin@activeenglish.in | Admin123! |
+| Faculty | faculty@activeenglish.in | Faculty123! |
+| Student | student@activeenglish.in | Student123! |
+
+### Local Docker Postgres (optional)
+
+If you prefer local DB instead of Neon:
+
+```bash
+docker compose --profile local-db up -d
+# In apps/api/.env use localhost:5435 URLs from .env.example comments
+npm run db:setup
+```
+
+## Product rules
+
+- Online-only (no offline exam mode)
+- Server-authoritative timers (Phase 3)
+- See `docs/PROGRESS.md` for the full phased plan
