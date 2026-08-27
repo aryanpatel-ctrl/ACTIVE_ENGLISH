@@ -1,22 +1,36 @@
-import { gradeQuestion } from '@ielts/shared';
+import {
+  gradeQuestion,
+  textsMatch,
+  normalizeAnswerText,
+  idsMatch,
+} from '@ielts/shared';
 
 function optionLabel(payload, optionId) {
   if (!optionId) return '';
-  const opt = payload?.options?.find((o) => String(o.id) === String(optionId));
+  const opt = payload?.options?.find(
+    (o) =>
+      String(o.id) === String(optionId) ||
+      idsMatch(o.id, optionId) ||
+      idsMatch(o.label, optionId),
+  );
   if (!opt) return String(optionId);
   return opt.label || opt.text || opt.value || String(optionId);
 }
 
 function categoryLabel(payload, categoryId) {
   if (!categoryId) return '';
-  const cat = payload?.categories?.find((c) => String(c.id) === String(categoryId));
+  const cat = payload?.categories?.find(
+    (c) => String(c.id) === String(categoryId) || idsMatch(c.id, categoryId),
+  );
   if (!cat) return String(categoryId);
   return cat.label || cat.text || String(categoryId);
 }
 
 function bankItemLabel(payload, itemId) {
   if (!itemId) return '';
-  const item = payload?.bank?.find((b) => String(b.id) === String(itemId));
+  const item = payload?.bank?.find(
+    (b) => String(b.id) === String(itemId) || idsMatch(b.id, itemId),
+  );
   if (!item) return String(itemId);
   return item.label || item.text || String(itemId);
 }
@@ -59,8 +73,8 @@ export function formatCorrectAnswer(payload, slotId) {
   }
   if (prim === 'text_blank' || prim === 'diagram_label') {
     const blank = payload.blanks?.find((b) => String(b.id) === String(slotId));
-    const answers = blank?.correct_answers || [];
-    return answers[0] || '';
+    const answers = (blank?.correct_answers || []).filter(Boolean);
+    return answers.length ? answers.join(' / ') : '';
   }
   if (prim === 'drag_drop_bank') {
     const blank = payload.blanks?.find((b) => String(b.id) === String(slotId));
@@ -73,6 +87,38 @@ export function formatCorrectAnswer(payload, slotId) {
   return '';
 }
 
+function resolveSlotCorrect(grade, slot, payload, yourAnswer, correctAnswer) {
+  const slotResult = grade.slotResults?.find(
+    (row) => String(row.slotId) === String(slot.id),
+  );
+  if (slotResult) return Boolean(slotResult.correct);
+
+  // radio_select: grader uses slotId "1", palette uses question number
+  if (payload?.primitive === 'radio_select') {
+    return Boolean(grade.isCorrect);
+  }
+
+  // single-slot questions: use the only slot result
+  if (grade.slotResults?.length === 1) {
+    return Boolean(grade.slotResults[0].correct);
+  }
+
+  if (payload?.primitive === 'checkbox_multi') {
+    return Boolean(grade.isCorrect);
+  }
+
+  // Never show matching display text as incorrect (trust visual parity)
+  if (yourAnswer && correctAnswer) {
+    const accepted = String(correctAnswer)
+      .split(/\s*\/\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (textsMatch(yourAnswer, accepted)) return true;
+  }
+
+  return false;
+}
+
 /**
  * Build Engnovate-style result rows from palette slots + answers.
  * Requires payloads with answer keys (post-submit).
@@ -83,6 +129,8 @@ export function buildResultRows(paletteSlots, answers) {
   return paletteSlots.map((slot) => {
     const answer = answers?.[slot.questionId] ?? null;
     const payload = slot.payload;
+    const yourAnswer = formatYourAnswer(answer, slot.id, payload);
+    const correctAnswer = formatCorrectAnswer(payload, slot.id);
     let correct = false;
 
     if (payload) {
@@ -91,17 +139,17 @@ export function buildResultRows(paletteSlots, answers) {
         try {
           grade = gradeQuestion(payload, answer);
         } catch {
-          grade = { slotResults: [] };
+          grade = { slotResults: [], isCorrect: false };
         }
         gradeCache.set(slot.questionId, grade);
       }
-      const slotResult = grade.slotResults?.find(
-        (row) => String(row.slotId) === String(slot.id),
+      correct = resolveSlotCorrect(
+        grade,
+        slot,
+        payload,
+        yourAnswer,
+        correctAnswer,
       );
-      if (slotResult) correct = Boolean(slotResult.correct);
-      else if (payload.primitive === 'checkbox_multi') {
-        correct = Boolean(grade.isCorrect);
-      }
     }
 
     return {
@@ -109,10 +157,10 @@ export function buildResultRows(paletteSlots, answers) {
       questionId: slot.questionId,
       slotId: slot.id,
       partNumber: slot.partNumber,
-      yourAnswer: formatYourAnswer(answer, slot.id, payload),
-      correctAnswer: formatCorrectAnswer(payload, slot.id),
+      yourAnswer,
+      correctAnswer,
       correct,
-      answered: Boolean(formatYourAnswer(answer, slot.id, payload)),
+      answered: Boolean(yourAnswer),
     };
   });
 }
@@ -127,3 +175,5 @@ export function formatElapsed(startedAt, submittedAt) {
   const ss = String(s % 60).padStart(2, '0');
   return `${hh}:${mm}:${ss}`;
 }
+
+export { normalizeAnswerText, textsMatch };

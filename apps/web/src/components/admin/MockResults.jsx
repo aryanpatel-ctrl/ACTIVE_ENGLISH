@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from 'sonner';
 
 function formatBand(value) {
   if (value == null || Number.isNaN(Number(value))) return '—';
@@ -78,7 +79,6 @@ function initials(name) {
 
 export default function MockResults({ mockId }) {
   const [data, setData] = useState(null);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -91,7 +91,7 @@ export default function MockResults({ mockId }) {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Could not load mock results');
+          toast.error(err instanceof Error ? err.message : 'Could not load mock results');
         }
       })
       .finally(() => {
@@ -139,10 +139,10 @@ export default function MockResults({ mockId }) {
     );
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
-      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-        {error || 'Mock results unavailable'}
+      <div className="rounded-xl border border-dashed border-border bg-white px-6 py-12 text-center text-sm text-muted-foreground">
+        Mock results unavailable.
       </div>
     );
   }

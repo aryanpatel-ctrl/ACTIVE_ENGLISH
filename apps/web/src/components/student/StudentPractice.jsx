@@ -6,12 +6,12 @@ import { useRouter } from 'next/navigation';
 import { listStudentPracticePapers, startAttempt } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from 'sonner';
 
 export default function StudentPractice({ skill = 'reading' }) {
   const router = useRouter();
   const listening = skill === 'listening';
   const [items, setItems] = useState([]);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [startingId, setStartingId] = useState('');
 
@@ -19,13 +19,12 @@ export default function StudentPractice({ skill = 'reading' }) {
     let cancelled = false;
     async function load() {
       setLoading(true);
-      setError('');
       try {
         const data = await listStudentPracticePapers(skill);
         if (!cancelled) setItems(data.items ?? []);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load practice papers');
+          toast.error(err instanceof Error ? err.message : 'Failed to load practice papers');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -39,12 +38,11 @@ export default function StudentPractice({ skill = 'reading' }) {
 
   const handleStart = async (paperId) => {
     setStartingId(paperId);
-    setError('');
     try {
       const attempt = await startAttempt({ paperId });
       router.push(`/student/attempts/${attempt.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to start attempt');
+      toast.error(err instanceof Error ? err.message : 'Failed to start attempt');
       setStartingId('');
     }
   };
@@ -72,14 +70,7 @@ export default function StudentPractice({ skill = 'reading' }) {
           <Skeleton className="h-36" />
         </div>
       ) : null}
-
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
-
-      {!loading && !error && items.length === 0 ? (
+{!loading && items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-white px-6 py-12 text-center text-sm text-muted-foreground">
           No published {listening ? 'Listening' : 'Reading'} papers yet.
         </div>

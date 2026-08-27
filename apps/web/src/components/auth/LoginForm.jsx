@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { portalPathForRole } from '@ielts/shared';
 import { loginRequest, storeAuth } from '@/lib/auth-client';
+import { toast } from 'sonner';
 import styles from './LoginForm.module.css';
 
 const DEMO_ACCOUNTS = [
@@ -36,19 +37,16 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
 
   const selectDemoRole = (account) => {
     setDemoRole(account.id);
     setEmail(account.email);
     setPassword(account.password);
-    setError('');
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setPending(true);
-    setError('');
 
     try {
       const result = await loginRequest(email, password);
@@ -58,7 +56,7 @@ export default function LoginForm() {
       }
       router.replace(portalPathForRole(result.user.role));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      toast.error(err instanceof Error ? err.message : 'Login failed');
     } finally {
       setPending(false);
     }
@@ -156,12 +154,6 @@ export default function LoginForm() {
               <span>Remember me</span>
             </label>
           </div>
-
-          {error ? (
-            <p role="alert" style={{ margin: 0, color: '#b91c1c', fontSize: 13, fontWeight: 600 }}>
-              {error}
-            </p>
-          ) : null}
 
           <button type="submit" className={styles.submitBtn} disabled={pending}>
             {pending ? 'Signing In...' : 'Sign In'}

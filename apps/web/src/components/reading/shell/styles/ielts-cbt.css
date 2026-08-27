@@ -817,6 +817,7 @@ html, body {
     align-items: center;
     gap: 7px;
     padding: 8px 15px;
+    border: none;
     border-radius: 6px;
     background: #d4a017;
     color: #fff !important;
@@ -825,9 +826,14 @@ html, body {
     text-decoration: none;
     white-space: nowrap;
     line-height: 1.5;
+    cursor: pointer;
 }
 .ielts-reading-premium-cta-button:hover {
     background: #b8860b;
+}
+.ielts-reading-premium-cta-button:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
 }
 
 .ielts-reading-premium-cta-promo {
@@ -854,6 +860,7 @@ html, body {
     font-size: 12px;
     line-height: 1.5;
     color: #333;
+    cursor: pointer;
 }
 
 .ielts-reading-premium-cta-close:hover, .ielts-reading-premium-cta-close:focus {
@@ -862,11 +869,220 @@ html, body {
     color: black;
 }
 
-.correct-ielts-reading-answer {
+/* Listening result overlay mirrors reading (IELTS_PROJECT ArchiveResultsOverlay) */
+.ielts-listening-result-overlay-content,
+.ielts-listening-preview-overlay-content {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    max-width: 80vw;
+    max-height: 80vh;
+    padding: 20px;
+    background-color: white;
+    border-radius: 5px;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.ielts-listening-preview-overlay,
+.ielts-listening-result-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+    display: none;
+}
+
+.ielts-listening-preview-overlay.completed,
+.ielts-listening-result-overlay.completed {
+    display: flex;
+}
+
+.ielts-listening-preview-table-wrapper,
+.ielts-listening-result-table-wrapper {
+    flex: 0 1 auto;
+    min-width: 50vw;
+    max-height: 55vh;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+#ielts-listening-preview-close-button,
+#ielts-listening-result-close-button {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    background-color: white;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid gray;
+    border-radius: 50%;
+    font-size: 20px;
+    color: black;
+    cursor: pointer;
+}
+
+.ielts-listening-result-info {
+    flex-shrink: 0;
+}
+
+.ielts-listening-band-score,
+.ielts-reading-band-score {
+    font-weight: bold;
+    font-size: 20px;
+    white-space: nowrap;
+}
+
+.ielts-listening-timer,
+.ielts-reading-timer {
+    font-size: 16px;
+    margin-top: 4px;
+}
+
+.ielts-listening-premium-cta {
+    display: flex;
+    position: relative;
+    flex-wrap: wrap;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 12px;
+    max-width: 100%;
+    margin: 12px 0;
+    padding: 11px 15px;
+    border: 1px solid #f0c14b;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #fffdf5 0%, #fff6e0 100%);
+    text-align: left;
+    box-sizing: border-box;
+}
+.ielts-listening-premium-cta-text { flex: 1 1 240px; min-width: 0; }
+.ielts-listening-premium-cta-headline {
+    display: block;
+    font-weight: 700;
+    font-size: 18px;
+    color: #4a3a00;
+    line-height: 1.5;
+}
+.ielts-listening-premium-cta-features {
+    display: block;
+    margin-top: 2px;
+    font-size: 15px;
+    color: #4a4020;
+    line-height: 1.5;
+    font-style: italic;
+}
+.ielts-listening-premium-cta-button {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 15px;
+    border-radius: 6px;
+    background: #d4a017;
+    color: #fff !important;
+    font-weight: 700;
+    font-size: 18px;
+    text-decoration: none;
+    white-space: nowrap;
+    line-height: 1.5;
+    border: none;
+    cursor: pointer;
+}
+.ielts-listening-premium-cta-button:hover { background: #b8860b; }
+.ielts-listening-premium-cta-close {
+    position: absolute;
+    top: -12px;
+    left: 12px;
+    background-color: white;
+    padding: 1px 10px;
+    border: 1px solid gray;
+    border-radius: 20px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #333;
+    cursor: pointer;
+}
+
+/* Results overlay — carbon copy of IELTS_PROJECT exam.css Archive template */
+.archive-results-overlay.ielts-reading-result-overlay.completed,
+.archive-results-overlay.ielts-listening-result-overlay.completed {
+    display: flex !important;
+    z-index: 10050;
+}
+
+.archive-results-overlay .ielts-reading-result-table,
+.archive-results-overlay .ielts-listening-result-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+}
+
+.archive-results-overlay .ielts-reading-result-table th,
+.archive-results-overlay .ielts-listening-result-table th,
+.archive-results-overlay .ielts-reading-result-table td,
+.archive-results-overlay .ielts-listening-result-table td {
+    border: 1px solid #ddd;
+    padding: 8px 10px;
+    text-align: center;
+    vertical-align: middle;
+    font-style: normal;
+    font-weight: 400;
+    color: inherit;
+}
+
+.archive-results-overlay .ielts-reading-result-table thead th,
+.archive-results-overlay .ielts-listening-result-table thead th {
+    background: #f3f3f3;
+    font-weight: 700;
+}
+
+.archive-results-overlay .ielts-reading-band-score,
+.archive-results-overlay .ielts-listening-band-score {
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.archive-results-overlay .ielts-reading-timer,
+.archive-results-overlay .ielts-listening-timer {
+    margin-top: 4px;
+    font-size: 16px;
+}
+
+/* Tailwind preflight can wipe button chrome — restore Archive control look */
+.archive-results-overlay button {
+    font-family: inherit;
+}
+
+.archive-results-overlay #ielts-reading-result-close-button,
+.archive-results-overlay #ielts-listening-result-close-button {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    background-color: white;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid gray;
+    border-radius: 50%;
+    font-size: 20px;
+    line-height: 28px;
+    color: black;
+    cursor: pointer;
+}
+
+.correct-ielts-reading-answer,
+.correct-ielts-listening-answer {
     background-color: rgb(210, 255, 210);
 }
 
-.incorrect-ielts-reading-answer {
+.incorrect-ielts-reading-answer,
+.incorrect-ielts-listening-answer {
     background-color: rgb(255, 215, 215);
 }
 

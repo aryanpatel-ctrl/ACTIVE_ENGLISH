@@ -34,12 +34,12 @@ export default function RadioSelect({
           type="radio"
           name={groupName}
           inputId={`${groupName}-${option.id}`}
-          checked={selected === option.id}
+          checked={String(selected) === String(option.id)}
           disabled={disabled}
           onChange={() =>
             onChange({
               primitive: QuestionPrimitive.RADIO_SELECT,
-              selected_option_id: option.id,
+              selected_option_id: String(option.id),
             })
           }
         />

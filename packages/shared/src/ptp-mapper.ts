@@ -523,7 +523,23 @@ function summaryPromptFromGroup(group: PtpQuestion[]): string {
     .sort((a, b) => a.first - b.first)
     .map((l) => l.text)
     .join('\n');
-  return prompt || 'Complete the summary.';
+  if (prompt) return prompt;
+
+  // Matching sentence endings often ship stems without inline (N) markers.
+  return [...group]
+    .sort((a, b) => a.number - b.number)
+    .map((q) => {
+      const id = clean(q.question_data?.blank_label) || String(q.number);
+      const stem =
+        clean(q.question_data?.statement) ||
+        clean(q.question_data?.prefix) ||
+        clean(q.question_data?.title) ||
+        `Question ${q.number}`;
+      return new RegExp(`\\(${id}\\)`).test(stem)
+        ? stem
+        : `${stem.replace(/\s+$/, '')} (${id})`;
+    })
+    .join('\n');
 }
 
 function cleanInstructions(raw: string | undefined, title?: string): string | undefined {
@@ -651,6 +667,8 @@ function classify(q: PtpQuestion): Family {
 
   if (code === 'multiple_choice') {
     if (/which (section|paragraph)/i.test(instruction)) return 'matching';
+    // Shared A–K endings bank → one drag_drop block, not N radio MCQs.
+    if (/correct ending/i.test(instruction)) return 'summary_list';
     if (
       /complete the summary|list of words/i.test(instruction) ||
       (qd.notes_lines ?? []).some(isOptionBankLine)
@@ -663,6 +681,8 @@ function classify(q: PtpQuestion): Family {
 
   if (code === 'sentence_completion') {
     if (qd.diagram_url || qd.diagram_urls?.length) return 'diagram';
+    // Letter answers for "correct ending" are a shared bank, not a matching table.
+    if (/correct ending/i.test(instruction)) return 'summary_list';
     if (isLetterOnly(q)) return 'matching';
     if (isTypedNotesOrSummary(q)) return 'text_notes';
     return 'text_blank';
@@ -732,6 +752,9 @@ function questionTypeFor(family: Family, q: PtpQuestion): string {
       }
       return 'matching_information';
     case 'summary_list':
+      if (/correct ending/i.test(q.instruction ?? '')) {
+        return 'matching_sentence_endings';
+      }
       return 'summary_completion_list';
     case 'diagram':
       return 'diagram_label_completion';
@@ -969,7 +992,7 @@ function buildSummaryList(group: PtpQuestion[]): MappedPtpQuestion {
     number: sorted[0].number,
     numbers: sorted.map((q) => q.number),
     part: sorted[0].part,
-    questionType: 'summary_completion_list',
+    questionType: questionTypeFor('summary_list', sorted[0]),
     marks: sorted.length,
     payload: parseQuestionPayload({
       primitive: QuestionPrimitive.DRAG_DROP_BANK,

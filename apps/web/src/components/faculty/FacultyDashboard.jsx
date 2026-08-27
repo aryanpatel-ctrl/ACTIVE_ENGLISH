@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { getFacultyOverview } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from 'sonner';
 
 export default function FacultyDashboard() {
   const [data, setData] = useState(null);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -19,7 +19,7 @@ export default function FacultyDashboard() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load overview');
+          toast.error(err instanceof Error ? err.message : 'Failed to load overview');
         }
       })
       .finally(() => {
@@ -48,14 +48,7 @@ export default function FacultyDashboard() {
           when a band is released.
         </p>
       </section>
-
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
-
-      {loading ? (
+{loading ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -14,12 +15,12 @@ import {
   YAxis,
 } from 'recharts';
 import { getStudentProgress, listStudentAssignments } from '@/lib/auth-client';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  assignmentStatusLabel,
-  assignmentStatusTone,
-  formatBand,
-} from './student-utils';
+import { toast } from 'sonner';
+import { formatBand, mockBadge } from './student-utils';
+
+const HISTORY_PAGE_SIZE = 8;
 
 function skillLabel(skill) {
   if (skill === 'listening') return 'Listening';
@@ -30,14 +31,13 @@ function skillLabel(skill) {
 export default function StudentResults() {
   const [progress, setProgress] = useState(null);
   const [items, setItems] = useState([]);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [historyPage, setHistoryPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       setLoading(true);
-      setError('');
       try {
         const [progressData, assignmentData] = await Promise.all([
           getStudentProgress(),
@@ -49,7 +49,7 @@ export default function StudentResults() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load results');
+          toast.error(err instanceof Error ? err.message : 'Failed to load results');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -86,6 +86,16 @@ export default function StudentResults() {
 
   const trendChart = progress?.charts?.overallTrend ?? [];
   const history = progress?.history ?? [];
+  const historyPageCount = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE));
+  const pagedHistory = useMemo(() => {
+    const page = Math.min(historyPage, historyPageCount);
+    const start = (page - 1) * HISTORY_PAGE_SIZE;
+    return history.slice(start, start + HISTORY_PAGE_SIZE);
+  }, [history, historyPage, historyPageCount]);
+
+  useEffect(() => {
+    setHistoryPage((page) => Math.min(page, historyPageCount));
+  }, [historyPageCount]);
 
   if (loading) {
     return (
@@ -105,14 +115,7 @@ export default function StudentResults() {
           Mock bands, practice history, and skill trends. Writing stays pending until faculty review.
         </p>
       </section>
-
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           ['Overall avg', progress?.averages?.overall],
           ['Reading avg', progress?.averages?.reading],
@@ -207,9 +210,9 @@ export default function StudentResults() {
                       </p>
                     </div>
                     <span
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${assignmentStatusTone(row.status)}`}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${mockBadge(row).tone}`}
                     >
-                      {assignmentStatusLabel(row.status)}
+                      {mockBadge(row).label}
                     </span>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -241,30 +244,62 @@ export default function StudentResults() {
             Practice or mock submissions will show here.
           </div>
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-white shadow-sm">
-            {history.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{row.paperTitle}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {skillLabel(row.skill)}
-                    {row.submittedAt
-                      ? ` · ${new Date(row.submittedAt).toLocaleString()}`
-                      : ''}
-                    {row.rawScore != null && row.maxScore != null
-                      ? ` · ${row.rawScore}/${row.maxScore}`
-                      : ''}
+          <div className="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+            <ul className="divide-y divide-border">
+              {pagedHistory.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{row.paperTitle}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {skillLabel(row.skill)}
+                      {row.submittedAt
+                        ? ` · ${new Date(row.submittedAt).toLocaleString()}`
+                        : ''}
+                      {row.rawScore != null && row.maxScore != null
+                        ? ` · ${row.rawScore}/${row.maxScore}`
+                        : ''}
+                    </p>
+                  </div>
+                  <p className="text-lg font-semibold tabular-nums">
+                    {formatBand(row.bandScore)}
                   </p>
-                </div>
-                <p className="text-lg font-semibold tabular-nums">
-                  {formatBand(row.bandScore)}
-                </p>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+            <div className="flex items-center justify-between border-t border-border px-4 py-3">
+              <p className="text-sm text-muted-foreground">
+                {history.length} attempt{history.length === 1 ? '' : 's'}
+              </p>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  Page {Math.min(historyPage, historyPageCount)} of {historyPageCount}
+                </span>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  disabled={historyPage <= 1}
+                  onClick={() => setHistoryPage((page) => Math.max(1, page - 1))}
+                >
+                  <ChevronLeft />
+                  <span className="sr-only">Previous page</span>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  disabled={historyPage >= historyPageCount}
+                  onClick={() =>
+                    setHistoryPage((page) => Math.min(historyPageCount, page + 1))
+                  }
+                >
+                  <ChevronRight />
+                  <span className="sr-only">Next page</span>
+                </Button>
+              </div>
+            </div>
+          </div>
         )}
       </section>
     </div>

@@ -80,7 +80,7 @@ export class StudentService {
           },
         },
         orderBy: { submittedAt: 'desc' },
-        take: 50,
+        take: 100,
       }),
     ]);
 
@@ -130,7 +130,7 @@ export class StudentService {
       if (band != null) practiceBands[key].push(band);
     }
 
-    const history = attempts.slice(0, 20).map((attempt) => ({
+    const history = attempts.map((attempt) => ({
       id: attempt.id,
       paperId: attempt.paperId,
       paperTitle: attempt.paper.title,

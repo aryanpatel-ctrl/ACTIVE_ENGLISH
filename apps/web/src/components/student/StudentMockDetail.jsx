@@ -6,33 +6,34 @@ import { useParams, useRouter } from 'next/navigation';
 import { getStudentAssignment, startAttempt } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  assignmentStatusLabel,
-  assignmentStatusTone,
-  formatBand,
-} from './student-utils';
+import { toast } from 'sonner';
+import { formatBand, getMockWindow, mockBadge } from './student-utils';
 
 export default function StudentMockDetail() {
   const params = useParams();
   const router = useRouter();
   const assignmentId = params?.id;
   const [data, setData] = useState(null);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!assignmentId) return undefined;
     let cancelled = false;
     async function load() {
       setLoading(true);
-      setError('');
       try {
         const assignment = await getStudentAssignment(assignmentId);
         if (!cancelled) setData(assignment);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load assignment');
+          toast.error(err instanceof Error ? err.message : 'Failed to load assignment');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -52,8 +53,14 @@ export default function StudentMockDetail() {
           ? data?.papers?.writing?.id
           : data?.papers?.reading?.id;
     if (!paperId) return;
+
+    const windowState = getMockWindow(data?.mockTest);
+    if (!windowState.canStart) {
+      toast.error(windowState.reason || 'Mock is not open yet');
+      return;
+    }
+
     setStarting(skill);
-    setError('');
     try {
       const attempt = await startAttempt({
         paperId,
@@ -61,7 +68,7 @@ export default function StudentMockDetail() {
       });
       router.push(`/student/attempts/${attempt.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to start ${skill}`);
+      toast.error(err instanceof Error ? err.message : `Failed to start ${skill}`);
       setStarting('');
     }
   };
@@ -76,28 +83,22 @@ export default function StudentMockDetail() {
     );
   }
 
-  if ((error && !data) || !data) {
+  if (!data) {
     return (
       <div className="space-y-4">
         <Button asChild variant="ghost" size="sm">
           <Link href="/student/mocks">← Back to mocks</Link>
         </Button>
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error || 'Assignment not found'}
+        <div className="rounded-xl border border-dashed border-border bg-white px-6 py-12 text-center text-sm text-muted-foreground">
+          Assignment not found.
         </div>
       </div>
     );
   }
 
-  const mockOpen =
-    data.mockTest?.status === 'live' ||
-    (data.mockTest?.status === 'scheduled' &&
-      (!data.mockTest?.scheduledLaunchAt ||
-        new Date(data.mockTest.scheduledLaunchAt).getTime() <= Date.now()));
-  const mockClosed =
-    data.mockTest?.availableUntil &&
-    new Date(data.mockTest.availableUntil).getTime() <= Date.now();
-  const canStartAttempts = mockOpen && !mockClosed;
+  const windowState = getMockWindow(data.mockTest, now);
+  const badge = mockBadge(data, now);
+  const canStartAttempts = windowState.canStart;
 
   const papers = [
     { key: 'reading', label: 'Reading', paper: data.papers?.reading, band: data.readingBandScore },
@@ -131,33 +132,31 @@ export default function StudentMockDetail() {
                 {data.mockTest.instructions}
               </p>
             ) : null}
+            <p className="mt-2 text-xs text-muted-foreground">
+              {windowState.opensAt
+                ? `Opens ${new Date(windowState.opensAt).toLocaleString()}`
+                : 'No scheduled start time'}
+              {windowState.closesAt
+                ? ` · Closes ${new Date(windowState.closesAt).toLocaleString()}`
+                : ''}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <span className="rounded-full border border-border bg-white px-2.5 py-1 text-[11px] font-semibold capitalize text-muted-foreground">
               Mock: {data.mockTest.status}
             </span>
             <span
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${assignmentStatusTone(data.status)}`}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${badge.tone}`}
             >
-              {assignmentStatusLabel(data.status)}
+              {badge.label}
             </span>
           </div>
         </div>
       </div>
 
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
-
       {!canStartAttempts ? (
-        <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          {mockClosed
-            ? 'This mock’s availability window has ended.'
-            : data.mockTest.status === 'scheduled'
-              ? 'This mock is scheduled but not open yet. Come back at the start time.'
-              : 'This mock is not live yet. Wait for your admin to launch it.'}
+        <section className="rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm text-foreground">
+          {windowState.reason}
         </section>
       ) : null}
 

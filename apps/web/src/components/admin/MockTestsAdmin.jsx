@@ -19,6 +19,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { toast } from 'sonner';
 
 const tabs = [
   ['', 'All'],
@@ -53,17 +54,15 @@ export default function MockTestsAdmin() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError('');
     try {
       const result = await listMockTests({ status, search, page, pageSize: 12 });
       setItems(result.items ?? []);
       setMeta(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load mock tests');
+      toast.error(err instanceof Error ? err.message : 'Could not load mock tests');
     } finally {
       setLoading(false);
     }
@@ -109,10 +108,7 @@ export default function MockTestsAdmin() {
             <Input className="pl-9" placeholder="Search mock title…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
           </div>
         </div>
-
-        {error ? <p role="alert" className="m-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
-
-        <div className="divide-y divide-border">
+<div className="divide-y divide-border">
           {loading ? (
             [1, 2, 3].map((row) => <div key={row} className="p-5"><Skeleton className="h-16" /></div>)
           ) : items.length ? (

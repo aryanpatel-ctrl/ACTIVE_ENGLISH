@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { logAttemptIntegrityEvent } from '@/lib/auth-client';
+import { toast } from 'sonner';
 import './WritingCbtLayout.css';
 
 function formatClock(totalSeconds) {
@@ -46,7 +47,6 @@ export default function WritingCbtLayout({
   const [essays, setEssays] = useState(initialEssays);
   const [remaining, setRemaining] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
   const [focusMode, setFocusMode] = useState(false);
 
   const currentTask = tasks[activeIndex] ?? tasks[0];
@@ -94,11 +94,10 @@ export default function WritingCbtLayout({
   const handleSubmit = async () => {
     if (!onSubmitAttempt || readOnly) return;
     setSubmitting(true);
-    setError('');
     try {
       await onSubmitAttempt();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Submit failed');
+      toast.error(err instanceof Error ? err.message : 'Submit failed');
     } finally {
       setSubmitting(false);
     }
@@ -217,7 +216,6 @@ export default function WritingCbtLayout({
               Word count: {words} / {minWords} minimum
             </span>
           </div>
-          {error ? <p className="ielts-writing-error">{error}</p> : null}
         </section>
       </div>
 

@@ -1,6 +1,6 @@
 import { QuestionPrimitive } from './question-primitives';
 import type { QuestionPayload, StudentAnswer } from './question-payload';
-import { sameStringSet, textsMatch } from './answer-match';
+import { idsMatch, sameStringSet, textsMatch } from './answer-match';
 
 export type GradeQuestionResult = {
   marksPossible: number;
@@ -16,6 +16,29 @@ function emptyResult(marksPossible = 0): GradeQuestionResult {
     isCorrect: false,
     slotResults: [],
   };
+}
+
+function radioCorrect(
+  payload: Extract<QuestionPayload, { primitive: typeof QuestionPrimitive.RADIO_SELECT }>,
+  selectedId: unknown,
+): boolean {
+  const selected = String(selectedId ?? '').trim();
+  const expected = String(payload.correct_answer ?? '').trim();
+  if (!selected || !expected) return false;
+  if (idsMatch(selected, expected)) return true;
+
+  const selectedOpt = payload.options.find(
+    (o) => idsMatch(o.id, selected) || idsMatch(o.label, selected),
+  );
+  const expectedOpt = payload.options.find(
+    (o) => idsMatch(o.id, expected) || idsMatch(o.label, expected),
+  );
+  if (selectedOpt && expectedOpt && selectedOpt.id === expectedOpt.id) {
+    return true;
+  }
+  if (selectedOpt && idsMatch(selectedOpt.id, expected)) return true;
+  if (expectedOpt && idsMatch(expectedOpt.id, selected)) return true;
+  return false;
 }
 
 /**
@@ -36,11 +59,12 @@ export function gradeQuestion(
       if (answer.primitive !== QuestionPrimitive.RADIO_SELECT) {
         return emptyResult(1);
       }
-      const correct = answer.selected_option_id === payload.correct_answer;
+      const correct = radioCorrect(payload, answer.selected_option_id);
       return {
         marksPossible: 1,
         marksAwarded: correct ? 1 : 0,
         isCorrect: correct,
+        // Palette slots use question number; UI falls back via isCorrect.
         slotResults: [{ slotId: '1', correct }],
       };
     }
@@ -66,7 +90,7 @@ export function gradeQuestion(
         slotResults: (payload.answer_slots?.length
           ? payload.answer_slots
           : payload.correct_answers
-        ).map((slotId) => ({ slotId, correct })),
+        ).map((slotId) => ({ slotId: String(slotId), correct })),
       };
     }
 
@@ -93,7 +117,7 @@ export function gradeQuestion(
       }
       const slotResults = payload.blanks.map((blank) => ({
         slotId: blank.id,
-        correct: String(answer.blanks?.[blank.id] ?? '') === blank.correct_answer,
+        correct: idsMatch(answer.blanks?.[blank.id], blank.correct_answer),
       }));
       const marksAwarded = slotResults.filter((row) => row.correct).length;
       return {
@@ -110,8 +134,10 @@ export function gradeQuestion(
       }
       const slotResults = payload.items.map((item) => ({
         slotId: item.id,
-        correct:
-          String(answer.assignments?.[item.id] ?? '') === item.correct_category_id,
+        correct: idsMatch(
+          answer.assignments?.[item.id],
+          item.correct_category_id,
+        ),
       }));
       const marksAwarded = slotResults.filter((row) => row.correct).length;
       return {

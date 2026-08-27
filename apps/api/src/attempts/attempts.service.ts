@@ -804,13 +804,27 @@ export class AttemptsService implements OnModuleInit {
     await this.expireIfPastDeadline(attemptId);
     const attempt = await this.prisma.testAttempt.findUnique({
       where: { id: attemptId },
+      include: {
+        mockTest: { select: { status: true, availableUntil: true } },
+      },
     });
     if (!attempt) throw new NotFoundException('Attempt not found');
     if (attempt.studentId !== studentId) {
       throw new ForbiddenException('This attempt does not belong to you');
     }
     if (attempt.status !== AttemptStatus.in_progress) {
-      throw new BadRequestException('Attempt is no longer open for answers');
+      const mock = attempt.mockTest;
+      const closedByWindow =
+        mock != null &&
+        ((mock.availableUntil != null &&
+          mock.availableUntil.getTime() <= Date.now()) ||
+          mock.status === 'cancelled' ||
+          mock.status === 'completed');
+      throw new BadRequestException(
+        closedByWindow
+          ? 'This mock has ended. Your answers were submitted automatically.'
+          : 'Attempt is no longer open for answers',
+      );
     }
     if (attempt.serverDeadline.getTime() <= Date.now()) {
       await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
@@ -822,10 +836,33 @@ export class AttemptsService implements OnModuleInit {
   private async expireIfPastDeadline(attemptId: string) {
     const attempt = await this.prisma.testAttempt.findUnique({
       where: { id: attemptId },
-      select: { id: true, status: true, serverDeadline: true },
+      select: {
+        id: true,
+        status: true,
+        serverDeadline: true,
+        mockTest: {
+          select: { status: true, availableUntil: true },
+        },
+      },
     });
     if (!attempt || attempt.status !== AttemptStatus.in_progress) return;
-    if (attempt.serverDeadline.getTime() <= Date.now()) {
+
+    const now = Date.now();
+    if (attempt.serverDeadline.getTime() <= now) {
+      await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
+      return;
+    }
+
+    // A mock whose availability window closed (or was cancelled/completed)
+    // must not stay open, even if the per-attempt timer still has time left.
+    const mock = attempt.mockTest;
+    if (!mock) return;
+    const windowClosed =
+      (mock.availableUntil != null &&
+        mock.availableUntil.getTime() <= now) ||
+      mock.status === 'cancelled' ||
+      mock.status === 'completed';
+    if (windowClosed) {
       await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
     }
   }
@@ -871,12 +908,11 @@ export class AttemptsService implements OnModuleInit {
     }
 
     const now = Date.now();
-    if (
-      mock.status === 'scheduled' &&
-      mock.scheduledLaunchAt &&
-      mock.scheduledLaunchAt.getTime() > now
-    ) {
-      throw new BadRequestException('Mock test has not opened yet');
+    // Always respect the schedule window, even if status was flipped to live early.
+    if (mock.scheduledLaunchAt && mock.scheduledLaunchAt.getTime() > now) {
+      throw new BadRequestException(
+        `Mock test opens at ${mock.scheduledLaunchAt.toISOString()}`,
+      );
     }
     if (mock.status !== 'live' && mock.status !== 'scheduled') {
       throw new BadRequestException('Mock test is not available');

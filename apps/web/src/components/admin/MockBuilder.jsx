@@ -32,6 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 
 const schema = z
   .object({
@@ -90,8 +91,6 @@ export default function MockBuilder({ mockId }) {
   const [readiness, setReadiness] = useState(null);
   const [loading, setLoading] = useState(Boolean(mockId));
   const [launching, setLaunching] = useState(false);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [mockStatus, setMockStatus] = useState(mockId ? 'draft' : null);
 
   const form = useForm({
@@ -120,7 +119,9 @@ export default function MockBuilder({ mockId }) {
         setPapers(Array.isArray(paperResult) ? paperResult : paperResult.items ?? []);
         setStudents(Array.isArray(userResult) ? userResult : userResult.items ?? []);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load builder options'));
+      .catch((err) =>
+        toast.error(err instanceof Error ? err.message : 'Could not load builder options'),
+      );
   }, []);
 
   useEffect(() => {
@@ -143,7 +144,9 @@ export default function MockBuilder({ mockId }) {
         setMockStatus(mock.status ?? 'draft');
         setReadiness(ready);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load mock'))
+      .catch((err) =>
+        toast.error(err instanceof Error ? err.message : 'Could not load mock'),
+      )
       .finally(() => setLoading(false));
   }, [form, mockId]);
 
@@ -174,10 +177,8 @@ export default function MockBuilder({ mockId }) {
   );
 
   const submit = form.handleSubmit(async (values) => {
-    setError('');
-    setMessage('');
     if (values.audienceMode === 'selected' && !selectedStudents.length) {
-      setError('Select at least one active student or choose all active students.');
+      toast.error('Select at least one active student or choose all active students.');
       return;
     }
     try {
@@ -185,7 +186,7 @@ export default function MockBuilder({ mockId }) {
       const saved = mockId
         ? await updateMockTest(mockId, payload)
         : await createMockTest(payload);
-      setMessage('Mock draft saved. Launch when Reading and Listening papers are ready.');
+      toast.success('Mock draft saved. Launch when Reading and Listening papers are ready.');
       const id = saved.id ?? mockId;
       if (!mockId && id) {
         router.replace(`/admin/mocks/${id}`);
@@ -194,7 +195,7 @@ export default function MockBuilder({ mockId }) {
         setReadiness(await getMockReadiness(id));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save mock');
+      toast.error(err instanceof Error ? err.message : 'Could not save mock');
     }
   });
 
@@ -206,20 +207,18 @@ export default function MockBuilder({ mockId }) {
 
   const handleLaunch = async () => {
     if (!mockId || !canLaunch) return;
-    setError('');
-    setMessage('');
     setLaunching(true);
     try {
       const launched = await launchMockTest(mockId);
       setMockStatus(launched.status);
       setReadiness(await getMockReadiness(mockId));
-      setMessage(
+      toast.success(
         launched.status === 'scheduled'
           ? 'Mock scheduled. Students can start when the window opens.'
           : 'Mock launched. Assigned students can start Reading and Listening now.',
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not launch mock');
+      toast.error(err instanceof Error ? err.message : 'Could not launch mock');
     } finally {
       setLaunching(false);
     }
@@ -258,9 +257,6 @@ export default function MockBuilder({ mockId }) {
             ) : null}
           </div>
       </div>
-
-      {message ? <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</div> : null}
-      {error ? <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div> : null}
 
       <form className="grid gap-5 xl:grid-cols-[1fr_340px]" onSubmit={submit}>
         <div className="space-y-5">

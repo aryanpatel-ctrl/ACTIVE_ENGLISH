@@ -6,8 +6,11 @@ Refresh tokens are **not** included (empty table). Demo password hashes are incl
 
 | File | What it is |
 |------|------------|
-| `ielts_cbt_full.sql` | **Use this.** Drop-in restore (~620 KB). |
+| `ielts_cbt_full.sql` | **Use this.** Drop-in restore (~650 KB). |
 | `ielts_cbt_schema_only.sql` | Tables only (no rows). Prefer the full dump. |
+| `restore.sh` | One-command restore of the full dump into Docker Postgres. |
+
+Contents of the current dump: 11 users, 19 papers (Cambridge 20/21 + PTP Reading, demo Listening, Writing), 326 questions, 4 mock tests.
 
 ## Friend laptop — quick start
 
@@ -28,6 +31,14 @@ docker compose up -d
 Wait until healthy (`docker ps` shows `ielts-postgres` / `ielts-redis`).
 
 ### 3. Load the SQL dump
+
+Easiest — the helper script starts Docker if needed and restores for you:
+
+```bash
+./db/restore.sh
+```
+
+Or do it manually:
 
 ```bash
 # From the repo root:

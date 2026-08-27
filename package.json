@@ -25,7 +25,8 @@
     "db:import-writing": "npm run prisma:import-writing -w @ielts/api",
     "content:cam-from-engnovate": "python3 scripts/engnovate_to_ptp.py",
     "content:validate-cambridge": "npm run build -w @ielts/shared && node scripts/validate-cambridge-papers.cjs",
-    "content:lock-cambridge": "npm run build -w @ielts/shared && node scripts/validate-cambridge-papers.cjs --write"
+    "content:lock-cambridge": "npm run build -w @ielts/shared && node scripts/validate-cambridge-papers.cjs --write",
+    "qa:grading": "npm run build -w @ielts/shared && node scripts/qa-grading-aggressive.mjs"
   },
   "engines": {
     "node": ">=20"

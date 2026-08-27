@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from 'sonner';
 
 const metricConfig = [
   { key: 'active', label: 'Active users', icon: UserRoundCheck },
@@ -46,7 +47,6 @@ function formatTime(value) {
 
 export default function AdminOverview() {
   const [data, setData] = useState(null);
-  const [error, setError] = useState('');
   const coverageData = [
     ['reading', 'R'],
     ['listening', 'L'],
@@ -68,7 +68,7 @@ export default function AdminOverview() {
 
   useEffect(() => {
     getAdminOverview().then(setData).catch((err) => {
-      setError(err instanceof Error ? err.message : 'Could not load overview');
+      toast.error(err instanceof Error ? err.message : 'Could not load overview');
     });
   }, []);
 
@@ -97,14 +97,7 @@ export default function AdminOverview() {
           </Button>
         </div>
       </div>
-
-      {error ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
-
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Admin metrics">
+<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Admin metrics">
         {metricConfig.map(({ key, label, icon: Icon, scope }) => {
           const value = scope === 'papers' ? data?.papers?.[key] : data?.users?.[key];
           return (

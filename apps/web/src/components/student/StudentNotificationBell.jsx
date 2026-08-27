@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   listStudentNotifications,
   markAllStudentNotificationsRead,
@@ -16,21 +17,59 @@ export default function StudentNotificationBell() {
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const panelRef = useRef(null);
+  const knownIdsRef = useRef(null);
+  const toastingRef = useRef(false);
 
-  const load = async () => {
+  const load = async ({ announce } = { announce: true }) => {
     try {
       const data = await listStudentNotifications();
-      setItems(data.items ?? []);
-      setUnreadCount(data.unreadCount ?? 0);
+      const nextItems = data.items ?? [];
+      const nextUnread = data.unreadCount ?? 0;
+
+      if (announce && knownIdsRef.current) {
+        const known = knownIdsRef.current;
+        const fresh = nextItems.filter(
+          (row) => !row.isRead && !known.has(row.id),
+        );
+        if (fresh.length && !toastingRef.current) {
+          toastingRef.current = true;
+          for (const row of fresh.slice(0, 3)) {
+            toast.info(row.title, {
+              description: row.message,
+              action: row.linkUrl
+                ? {
+                    label: 'View',
+                    onClick: () => {
+                      window.location.assign(row.linkUrl);
+                    },
+                  }
+                : undefined,
+            });
+          }
+          if (fresh.length > 3) {
+            toast.info(`${fresh.length - 3} more notification${fresh.length - 3 === 1 ? '' : 's'}`);
+          }
+          toastingRef.current = false;
+        }
+      }
+
+      knownIdsRef.current = new Set(nextItems.map((row) => row.id));
+      setItems(nextItems);
+      setUnreadCount(nextUnread);
     } catch {
       /* ignore transient errors in shell */
     }
   };
 
   useEffect(() => {
-    load();
-    const id = setInterval(load, 30000);
-    return () => clearInterval(id);
+    load({ announce: false });
+    const id = setInterval(() => load({ announce: true }), 15000);
+    const onFocus = () => load({ announce: true });
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   useEffect(() => {
@@ -46,7 +85,7 @@ export default function StudentNotificationBell() {
 
   const handleOpen = async () => {
     setOpen((value) => !value);
-    await load();
+    await load({ announce: false });
   };
 
   const handleRead = async (notification) => {

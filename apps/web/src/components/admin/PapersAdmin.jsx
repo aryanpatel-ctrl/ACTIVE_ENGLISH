@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from 'sonner';
 
 const PAGE_SIZE = 20;
 const skills = [
@@ -39,11 +40,9 @@ export default function PapersAdmin() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError('');
     try {
       const result = await listPapers({ search, skill, status, page, pageSize: PAGE_SIZE });
       const normalized = Array.isArray(result)
@@ -52,7 +51,7 @@ export default function PapersAdmin() {
       setItems(normalized.items ?? []);
       setMeta(normalized);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load papers');
+      toast.error(err instanceof Error ? err.message : 'Could not load papers');
     } finally {
       setLoading(false);
     }
@@ -92,12 +91,7 @@ export default function PapersAdmin() {
           </Card>
         ))}
       </div>
-
-      {error ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
-      ) : null}
-
-      <Card className="overflow-hidden">
+<Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

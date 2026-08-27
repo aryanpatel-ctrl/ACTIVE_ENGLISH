@@ -6,6 +6,7 @@ import { listFacultySubmissions } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
+import { toast } from 'sonner';
 
 const TABS = [
   { id: 'pending', label: 'Pending' },
@@ -24,20 +25,18 @@ function statusTone(status) {
 export default function FacultyReviewQueue() {
   const [tab, setTab] = useState('pending');
   const [items, setItems] = useState([]);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    setError('');
     listFacultySubmissions(tab)
       .then((data) => {
         if (!cancelled) setItems(data.items ?? []);
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load queue');
+          toast.error(err instanceof Error ? err.message : 'Failed to load queue');
         }
       })
       .finally(() => {
@@ -76,21 +75,14 @@ export default function FacultyReviewQueue() {
           </button>
         ))}
       </div>
-
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
-
-      {loading ? (
+{loading ? (
         <div className="space-y-3">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
         </div>
       ) : null}
 
-      {!loading && !error && items.length === 0 ? (
+      {!loading && items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-white px-6 py-12 text-center text-sm text-muted-foreground">
           No submissions in this tab yet. They appear when students submit Writing.
         </div>

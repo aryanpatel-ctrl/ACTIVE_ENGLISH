@@ -36,6 +36,7 @@ export const CAMBRIDGE_ALLOWED_QUESTION_TYPES = new Set<string>([
   'note_completion',
   'summary_completion_typed',
   'summary_completion_list',
+  'matching_sentence_endings',
   'table_completion',
   'flowchart_completion',
   'sentence_completion',

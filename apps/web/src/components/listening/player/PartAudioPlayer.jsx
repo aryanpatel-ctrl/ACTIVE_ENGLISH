@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import './PartAudioPlayer.css';
 
 function formatClock(seconds) {
@@ -27,7 +28,6 @@ export default function PartAudioPlayer({
   const [maxHeard, setMaxHeard] = useState(0);
   const [volume, setVolume] = useState(1);
   const [finished, setFinished] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     setPlaying(false);
@@ -35,7 +35,6 @@ export default function PartAudioPlayer({
     setDuration(0);
     setMaxHeard(0);
     setFinished(false);
-    setError('');
     const el = audioRef.current;
     if (el) {
       el.pause();
@@ -69,7 +68,7 @@ export default function PartAudioPlayer({
       await el.play();
       setPlaying(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Audio could not start');
+      toast.error(err instanceof Error ? err.message : 'Audio could not start');
     }
   };
 
@@ -125,7 +124,7 @@ export default function PartAudioPlayer({
           if (el) setDuration(el.duration || 0);
         }}
         onEnded={handleEnded}
-        onError={() => setError('Audio file could not be loaded')}
+        onError={() => toast.error('Audio file could not be loaded')}
       />
 
       <div className="ielts-listening-player-controls">
@@ -195,7 +194,6 @@ export default function PartAudioPlayer({
         </div>
       ) : null}
 
-      {error ? <p className="ielts-listening-error">{error}</p> : null}
       {!src ? (
         <p className="ielts-listening-error">No audio attached to this part.</p>
       ) : null}

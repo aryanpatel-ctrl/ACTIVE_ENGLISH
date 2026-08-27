@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from 'sonner';
 
 const PAGE_SIZE = 30;
 
@@ -23,7 +24,6 @@ function formatTime(value) {
 
 export default function AdminAuditLogs() {
   const [data, setData] = useState(null);
-  const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const [action, setAction] = useState('');
   const [actionDraft, setActionDraft] = useState('');
@@ -31,7 +31,6 @@ export default function AdminAuditLogs() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError('');
     try {
       const result = await listAdminAuditLogs({
         page,
@@ -40,7 +39,7 @@ export default function AdminAuditLogs() {
       });
       setData(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load audit logs');
+      toast.error(err instanceof Error ? err.message : 'Could not load audit logs');
     } finally {
       setLoading(false);
     }
@@ -108,12 +107,6 @@ export default function AdminAuditLogs() {
           </Button>
         ) : null}
       </form>
-
-      {error ? (
-        <p className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
 
       <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
         <div className="grid grid-cols-[9rem_1fr_10rem_minmax(0,1.2fr)] gap-3 border-b border-border/70 bg-muted/40 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground max-md:hidden">

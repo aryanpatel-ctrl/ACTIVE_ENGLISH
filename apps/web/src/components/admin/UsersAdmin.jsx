@@ -103,9 +103,7 @@ function UserFormDialog({ open, onOpenChange, role, onCreated }) {
       onOpenChange(false);
       onCreated(`${role === 'student' ? 'Student' : 'Faculty member'} created`);
     } catch (err) {
-      form.setError('root', {
-        message: err instanceof Error ? err.message : 'Could not create account',
-      });
+      toast.error(err instanceof Error ? err.message : 'Could not create account');
     }
   });
 
@@ -134,11 +132,6 @@ function UserFormDialog({ open, onOpenChange, role, onCreated }) {
               ) : null}
             </label>
           ))}
-          {form.formState.errors.root ? (
-            <p role="alert" className="text-sm text-red-600">
-              {form.formState.errors.root.message}
-            </p>
-          ) : null}
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
               Cancel
@@ -156,12 +149,10 @@ function UserFormDialog({ open, onOpenChange, role, onCreated }) {
 function ImportDialog({ open, onOpenChange, onImported }) {
   const [text, setText] = useState('email,fullName,password\n');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
 
   const submit = async (event) => {
     event.preventDefault();
     setBusy(true);
-    setError('');
     try {
       const students = parseStudentCsv(text);
       const result = await bulkImportStudents(students);
@@ -169,7 +160,7 @@ function ImportDialog({ open, onOpenChange, onImported }) {
       onOpenChange(false);
       setText('email,fullName,password\n');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Import failed');
+      toast.error(err instanceof Error ? err.message : 'Import failed');
     } finally {
       setBusy(false);
     }
@@ -191,7 +182,6 @@ function ImportDialog({ open, onOpenChange, onImported }) {
             onChange={(event) => setText(event.target.value)}
             aria-label="Student CSV data"
           />
-          {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
               Cancel
@@ -208,13 +198,22 @@ function ImportDialog({ open, onOpenChange, onImported }) {
 
 function UserDetailsDialog({ userId, onOpenChange }) {
   const [user, setUser] = useState(null);
-  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) return undefined;
+    let cancelled = false;
     getUser(userId)
-      .then(setUser)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load user'));
+      .then((next) => {
+        if (!cancelled) setUser(next);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          toast.error(err instanceof Error ? err.message : 'Could not load user');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   return (
@@ -226,8 +225,7 @@ function UserDetailsDialog({ userId, onOpenChange }) {
             Identity, access status, and role-specific operational information.
           </DialogDescription>
         </DialogHeader>
-        {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
-        {!user && !error ? <Skeleton className="h-48" /> : null}
+        {!user ? <Skeleton className="h-48" /> : null}
         {user ? (
           <div className="space-y-6">
             <div className="flex items-center gap-4 rounded-lg bg-secondary p-4">
@@ -267,14 +265,12 @@ export default function UsersAdmin() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(searchParams.get('action') === 'import');
   const [detailId, setDetailId] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError('');
     try {
       const result = await listUsers({
         role: tab,
@@ -291,9 +287,7 @@ export default function UsersAdmin() {
       setItems(normalized.items ?? []);
       setMeta(normalized);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not load users';
-      setError(msg);
-      toast.error(msg);
+      toast.error(err instanceof Error ? err.message : 'Could not load users');
     } finally {
       setLoading(false);
     }
@@ -360,12 +354,6 @@ export default function UsersAdmin() {
           </TabsTrigger>
         </TabsList>
       </Tabs>
-
-      {error ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">

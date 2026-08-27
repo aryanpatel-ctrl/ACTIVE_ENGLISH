@@ -10,6 +10,7 @@ import {
 } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from 'sonner';
 
 const BAND_OPTIONS = Array.from({ length: 19 }, (_, i) => i * 0.5);
 
@@ -47,8 +48,6 @@ function roundIeltsBand(average) {
 export default function FacultyReviewDetail({ submissionId }) {
   const router = useRouter();
   const [row, setRow] = useState(null);
-  const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -63,7 +62,6 @@ export default function FacultyReviewDetail({ submissionId }) {
     let cancelled = false;
     async function load() {
       setLoading(true);
-      setError('');
       try {
         const data = await getFacultySubmission(submissionId);
         if (cancelled) return;
@@ -83,7 +81,7 @@ export default function FacultyReviewDetail({ submissionId }) {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load submission');
+          toast.error(err instanceof Error ? err.message : 'Failed to load submission');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -107,8 +105,6 @@ export default function FacultyReviewDetail({ submissionId }) {
 
   const handleSave = async () => {
     setSaving(true);
-    setError('');
-    setMessage('');
     try {
       const saved = await scoreFacultySubmission(submissionId, {
         taskAchievement: Number(form.taskAchievement),
@@ -118,10 +114,12 @@ export default function FacultyReviewDetail({ submissionId }) {
         feedbackText: form.feedbackText,
       });
       setRow(saved);
-      setMessage(`Saved — Band ${Number(saved.savedBandScore ?? saved.score?.bandScore).toFixed(1)}`);
+      toast.success(
+        `Saved — Band ${Number(saved.savedBandScore ?? saved.score?.bandScore).toFixed(1)}`,
+      );
       setTimeout(() => router.push('/faculty/reviews?status=reviewed'), 900);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save score');
+      toast.error(err instanceof Error ? err.message : 'Could not save score');
     } finally {
       setSaving(false);
     }
@@ -136,14 +134,14 @@ export default function FacultyReviewDetail({ submissionId }) {
     );
   }
 
-  if (error && !row) {
+  if (!row) {
     return (
       <div className="space-y-4">
         <Button asChild variant="ghost" size="sm">
           <Link href="/faculty/reviews">← Back to queue</Link>
         </Button>
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <div className="rounded-xl border border-dashed border-border bg-white px-6 py-12 text-center text-sm text-muted-foreground">
+          Submission not found.
         </div>
       </div>
     );
@@ -167,17 +165,6 @@ export default function FacultyReviewDetail({ submissionId }) {
           </h1>
         </div>
       </div>
-
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
-      {message ? (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          {message}
-        </div>
-      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-4 rounded-xl border border-border bg-white p-5 shadow-sm">
@@ -260,7 +247,7 @@ export default function FacultyReviewDetail({ submissionId }) {
               {saving ? 'Saving…' : `Release band ${previewBand.toFixed(1)}`}
             </Button>
           ) : (
-            <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+            <p className="rounded-md border border-border bg-secondary/50 px-3 py-2 text-sm text-muted-foreground">
               Reviewed — Band {Number(row?.score?.bandScore ?? 0).toFixed(1)}
             </p>
           )}

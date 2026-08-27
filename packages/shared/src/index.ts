@@ -30,7 +30,7 @@ export {
   validateCambridgeFormat,
 } from './cambridge-format';
 export type { CambridgeLockEntry, CambridgeLockFile } from './cambridge-format';
-export { normalizeAnswerText, textsMatch, sameStringSet } from './answer-match';
+export { normalizeAnswerText, textsMatch, sameStringSet, idsMatch, expandAcceptedAnswers } from './answer-match';
 export { gradeQuestion, marksPossibleForPayload } from './grading';
 export type { GradeQuestionResult } from './grading';
 export {

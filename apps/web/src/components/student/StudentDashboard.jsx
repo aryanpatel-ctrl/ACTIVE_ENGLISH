@@ -24,28 +24,23 @@ import {
 import { getStudentOverview } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  assignmentStatusLabel,
-  assignmentStatusTone,
-  formatBand,
-} from './student-utils';
+import { toast } from 'sonner';
+import { formatBand, mockBadge } from './student-utils';
 
 export default function StudentDashboard() {
   const [data, setData] = useState(null);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       setLoading(true);
-      setError('');
       try {
         const overview = await getStudentOverview();
         if (!cancelled) setData(overview);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load dashboard');
+          toast.error(err instanceof Error ? err.message : 'Failed to load dashboard');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -80,14 +75,6 @@ export default function StudentDashboard() {
           <Skeleton className="h-28" />
         </div>
         <Skeleton className="h-64" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        {error}
       </div>
     );
   }
@@ -236,9 +223,9 @@ export default function StudentDashboard() {
                       </p>
                     </div>
                     <span
-                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${assignmentStatusTone(row.status)}`}
+                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${mockBadge(row).tone}`}
                     >
-                      {assignmentStatusLabel(row.status)}
+                      {mockBadge(row).label}
                     </span>
                   </Link>
                 </li>
