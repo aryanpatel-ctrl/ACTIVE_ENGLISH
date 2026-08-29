@@ -47,10 +47,6 @@ export default function StudentPractice({ skill = 'reading' }) {
     }
   };
 
-  const handleResume = (attemptId) => {
-    router.push(`/student/attempts/${attemptId}`);
-  };
-
   return (
     <div className="space-y-6">
       <section className="space-y-2">
@@ -86,12 +82,8 @@ export default function StudentPractice({ skill = 'reading' }) {
                     Number(latest.bandScore) % 1 === 0 ? 0 : 1,
                   )
                 : null;
-            let primaryLabel = 'Start timed attempt';
-            if (paper.canResume) primaryLabel = 'Resume attempt';
-            else if (paper.canRetake) primaryLabel = 'Retake';
-            if (startingId === paper.id) {
-              primaryLabel = paper.canRetake ? 'Starting…' : 'Starting…';
-            }
+            let primaryLabel = paper.canRetake ? 'Retake' : 'Start timed attempt';
+            if (startingId === paper.id) primaryLabel = 'Starting…';
 
             return (
               <li
@@ -119,29 +111,15 @@ export default function StudentPractice({ skill = 'reading' }) {
                   <Button
                     size="sm"
                     disabled={startingId === paper.id}
-                    onClick={() => {
-                      if (paper.canResume && latest?.id) {
-                        handleResume(latest.id);
-                        return;
-                      }
-                      void handleStart(paper.id);
-                    }}
+                    onClick={() => void handleStart(paper.id)}
                   >
                     {primaryLabel}
                   </Button>
                   {paper.canRetake && latest?.id ? (
-                    <Button
-                      asChild
-                      size="sm"
-                      variant="secondary"
-                    >
+                    <Button asChild size="sm" variant="secondary">
                       <Link href={`/student/attempts/${latest.id}`}>View results</Link>
                     </Button>
-                  ) : (
-                    <Button asChild size="sm" variant="secondary">
-                      <Link href={`/student/practice/${paper.id}`}>Open with autosave</Link>
-                    </Button>
-                  )}
+                  ) : null}
                 </div>
               </li>
             );

@@ -80,8 +80,34 @@ export default function StudentDashboard() {
   }
 
   const counts = data?.counts ?? {};
-  const practice = data?.practiceCounts ?? {};
-  const skills = data?.skillAverages ?? {};
+  const completion = data?.skillCompletion ?? {};
+
+  const skillProgress = [
+    { key: 'listening', label: 'Listening tests' },
+    { key: 'reading', label: 'Reading tests' },
+    { key: 'writing', label: 'Writing tests' },
+  ].map((item) => {
+    const done = completion[item.key]?.completed ?? 0;
+    const total = completion[item.key]?.total ?? 0;
+    return {
+      ...item,
+      done,
+      total,
+      percent: total > 0 ? Math.round((done / total) * 100) : 0,
+    };
+  });
+  const overallDone = skillProgress.reduce((sum, item) => sum + item.done, 0);
+  const overallTotal = skillProgress.reduce((sum, item) => sum + item.total, 0);
+  const progressBar = [
+    ...skillProgress,
+    {
+      key: 'overall',
+      label: 'Overall tests',
+      done: overallDone,
+      total: overallTotal,
+      percent: overallTotal > 0 ? Math.round((overallDone / overallTotal) * 100) : 0,
+    },
+  ];
 
   return (
     <div className="space-y-8">
@@ -111,23 +137,24 @@ export default function StudentDashboard() {
         ))}
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        {[
-          { label: 'Reading avg', value: formatBand(skills.reading), hint: `${practice.reading ?? 0} practice attempts` },
-          { label: 'Listening avg', value: formatBand(skills.listening), hint: `${practice.listening ?? 0} practice attempts` },
-          { label: 'Writing avg', value: formatBand(skills.writing), hint: `${practice.writing ?? 0} practice attempts` },
-        ].map((card) => (
-          <article
-            key={card.label}
-            className="rounded-xl border border-border bg-white p-5 shadow-sm"
-          >
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-              {card.label}
-            </p>
-            <p className="mt-3 text-3xl font-semibold tracking-tight">{card.value}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>
-          </article>
-        ))}
+      <section className="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+        <div className="flex flex-col divide-y divide-border lg:flex-row lg:divide-x lg:divide-y-0">
+          {progressBar.map((item) => (
+            <div key={item.key} className="min-w-0 flex-1 px-6 py-5 sm:px-8 sm:py-6">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <p className="text-[32px] font-bold leading-none tracking-tight text-slate-800">
+                  {item.done}
+                  <span className="text-[20px] font-semibold text-slate-400">/{item.total}</span>
+                </p>
+                <span className="rounded-full bg-[#fde8ea] px-2.5 py-0.5 text-xs font-semibold text-[#e91d24]">
+                  {item.percent}%
+                </span>
+              </div>
+              <div className="mt-4 border-t border-border" />
+              <p className="mt-3 text-sm text-muted-foreground">{item.label}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="grid gap-5 xl:grid-cols-2">

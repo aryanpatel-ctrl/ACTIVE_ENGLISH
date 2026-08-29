@@ -23,6 +23,7 @@ export class StudentService {
       latestOverallBand: progress.averages.latestOverall,
       skillAverages: progress.averages,
       practiceCounts: progress.practice.counts,
+      skillCompletion: progress.practice.completion,
       upcoming: progress.recentMocks,
       charts: {
         skillAverages: progress.charts.skillAverages,
@@ -32,7 +33,7 @@ export class StudentService {
   }
 
   async getProgress(studentId: string) {
-    const [assignments, attempts] = await Promise.all([
+    const [assignments, attempts, paperTotals, completedPapers] = await Promise.all([
       this.prisma.mockTestAssignment.findMany({
         where: { studentId },
         include: {
@@ -61,6 +62,23 @@ export class StudentService {
         orderBy: { submittedAt: 'desc' },
         take: 100,
       }),
+      this.prisma.paper.groupBy({
+        by: ['skill'],
+        where: { status: 'published' },
+        _count: { _all: true },
+      }),
+      this.prisma.testAttempt.findMany({
+        where: {
+          studentId,
+          status: { in: ['submitted', 'auto_submitted'] },
+          paper: { status: 'published' },
+        },
+        distinct: ['paperId'],
+        select: {
+          paperId: true,
+          paper: { select: { skill: true } },
+        },
+      }),
     ]);
 
     const completed = assignments.filter((row) => row.status === 'completed');
@@ -87,7 +105,7 @@ export class StudentService {
       .map((row) => toNumber(row.overallBandScore))
       .filter((band): band is number => band != null);
 
-    const skillKey = (skill: string) => {
+    const skillKey = (skill: string): 'reading' | 'listening' | 'writing' => {
       if (skill === 'listening') return 'listening';
       if (skill === 'writing' || skill === 'writing_task1' || skill === 'writing_task2') {
         return 'writing';
@@ -108,6 +126,33 @@ export class StudentService {
       const band = toNumber(attempt.bandScore);
       if (band != null) practiceBands[key].push(band);
     }
+
+    const paperTotalsBySkill = { reading: 0, listening: 0, writing: 0 };
+    for (const row of paperTotals) {
+      paperTotalsBySkill[skillKey(row.skill)] += row._count._all;
+    }
+    const completedIds = {
+      reading: new Set<string>(),
+      listening: new Set<string>(),
+      writing: new Set<string>(),
+    };
+    for (const row of completedPapers) {
+      completedIds[skillKey(row.paper.skill)].add(row.paperId);
+    }
+    const skillCompletion = {
+      reading: {
+        completed: completedIds.reading.size,
+        total: paperTotalsBySkill.reading,
+      },
+      listening: {
+        completed: completedIds.listening.size,
+        total: paperTotalsBySkill.listening,
+      },
+      writing: {
+        completed: completedIds.writing.size,
+        total: paperTotalsBySkill.writing,
+      },
+    };
 
     const history = attempts.map((attempt) => ({
       id: attempt.id,
@@ -174,6 +219,7 @@ export class StudentService {
       },
       practice: {
         counts: practiceCounts,
+        completion: skillCompletion,
         averages: {
           reading: avg(practiceBands.reading),
           listening: avg(practiceBands.listening),
@@ -324,38 +370,34 @@ export class StudentService {
         })
       : [];
 
-    const latestByPaper = new Map<string, (typeof attempts)[number]>();
-    for (const attempt of attempts) {
-      if (!latestByPaper.has(attempt.paperId)) {
-        latestByPaper.set(attempt.paperId, attempt);
-      }
-    }
-
     return {
       items: items.map((paper) => {
-        const latest = latestByPaper.get(paper.id) ?? null;
-        const completed =
-          latest &&
-          (latest.status === 'submitted' || latest.status === 'auto_submitted');
-        const inProgress = latest?.status === 'in_progress';
+        const paperAttempts = attempts.filter((row) => row.paperId === paper.id);
+        const latest = paperAttempts[0] ?? null;
+        const lastCompleted =
+          paperAttempts.find(
+            (row) =>
+              row.status === 'submitted' || row.status === 'auto_submitted',
+          ) ?? null;
+        const display = lastCompleted ?? latest;
         return {
           ...paper,
-          latestAttempt: latest
+          latestAttempt: display
             ? {
-                id: latest.id,
-                status: latest.status,
+                id: display.id,
+                status: display.status,
                 bandScore:
-                  latest.bandScore != null ? Number(latest.bandScore) : null,
+                  display.bandScore != null ? Number(display.bandScore) : null,
                 rawScore:
-                  latest.rawScore != null ? Number(latest.rawScore) : null,
+                  display.rawScore != null ? Number(display.rawScore) : null,
                 maxScore:
-                  latest.maxScore != null ? Number(latest.maxScore) : null,
-                submittedAt: latest.submittedAt,
-                startedAt: latest.startedAt,
+                  display.maxScore != null ? Number(display.maxScore) : null,
+                submittedAt: display.submittedAt,
+                startedAt: display.startedAt,
               }
             : null,
-          canResume: Boolean(inProgress),
-          canRetake: Boolean(completed),
+          canResume: false,
+          canRetake: Boolean(lastCompleted),
         };
       }),
       total: items.length,

@@ -6,7 +6,7 @@ import { UserRole } from '@ielts/shared';
 import { fetchMe, getStoredAuth, logoutRequest, startAttempt } from '@/lib/auth-client';
 
 /**
- * Opening a practice paper starts (or resumes) a timed attempt so answers autosave.
+ * Opening a practice paper starts a fresh timed attempt.
  */
 export default function StudentPracticePaperPage() {
   const params = useParams();

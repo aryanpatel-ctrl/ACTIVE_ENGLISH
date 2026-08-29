@@ -209,7 +209,7 @@ export default function StudentMockDetail() {
                   {starting === 'reading'
                     ? 'Starting…'
                     : data.readingBandScore != null
-                      ? 'Resume / retake Reading'
+                      ? 'Retake Reading'
                       : 'Start Reading attempt'}
                 </Button>
               ) : item.key === 'listening' && item.paper?.id ? (
@@ -222,7 +222,7 @@ export default function StudentMockDetail() {
                   {starting === 'listening'
                     ? 'Starting…'
                     : data.listeningBandScore != null
-                      ? 'Resume / retake Listening'
+                      ? 'Retake Listening'
                       : 'Start Listening attempt'}
                 </Button>
               ) : item.key === 'writing' && item.paper?.id ? (
@@ -235,7 +235,7 @@ export default function StudentMockDetail() {
                   {starting === 'writing'
                     ? 'Starting…'
                     : data.writingBandScore != null
-                      ? 'Resume / retake Writing'
+                      ? 'Retake Writing'
                       : 'Start Writing attempt'}
                 </Button>
               ) : (

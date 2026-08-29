@@ -100,7 +100,6 @@ export default function StudentResults() {
   if (loading) {
     return (
       <div className="space-y-3">
-        <Skeleton className="h-28" />
         <Skeleton className="h-56" />
         <Skeleton className="h-40" />
       </div>
@@ -114,24 +113,6 @@ export default function StudentResults() {
         <p className="max-w-2xl text-sm text-muted-foreground">
           Mock bands, practice history, and skill trends. Writing stays pending until faculty review.
         </p>
-      </section>
-<section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          ['Overall avg', progress?.averages?.overall],
-          ['Reading avg', progress?.averages?.reading],
-          ['Listening avg', progress?.averages?.listening],
-          ['Writing avg', progress?.averages?.writing],
-        ].map(([label, value]) => (
-          <article
-            key={label}
-            className="rounded-xl border border-border bg-white p-5 shadow-sm"
-          >
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {label}
-            </p>
-            <p className="mt-3 text-3xl font-semibold">{formatBand(value)}</p>
-          </article>
-        ))}
       </section>
 
       <section className="grid gap-5 xl:grid-cols-2">

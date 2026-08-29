@@ -280,11 +280,10 @@ export default function StudentAttemptPage() {
         onEssayChange={locked ? null : handleEssayChange}
         onBeforeTaskChange={locked ? null : handleBeforeTaskChange}
         onSubmitAttempt={locked ? null : handleSubmit}
+        onRetake={handleRetake}
         saveStatus={saveStatus}
         result={result}
         readOnly={locked}
-        exitHref={attempt.mockTestId ? '/student/mocks' : '/student/writing'}
-        exitLabel={attempt.mockTestId ? '← My mocks' : '← Practice Writing'}
       />
     );
   }

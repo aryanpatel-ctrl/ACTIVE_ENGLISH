@@ -212,6 +212,7 @@ export class AttemptsService implements OnModuleInit {
         studentId,
         paperId: paper.id,
         status: AttemptStatus.in_progress,
+        mockTestId: dto.mockTestId ?? null,
       },
     });
     if (existing) {
@@ -220,7 +221,7 @@ export class AttemptsService implements OnModuleInit {
         where: { id: existing.id },
       });
       if (stillActive?.status === AttemptStatus.in_progress) {
-        return this.getForStudent(studentId, existing.id);
+        await this.abandonUnsubmittedAttempt(existing.id, studentId);
       }
     }
 
@@ -865,6 +866,27 @@ export class AttemptsService implements OnModuleInit {
     if (windowClosed) {
       await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
     }
+  }
+
+  private async abandonUnsubmittedAttempt(attemptId: string, studentId: string) {
+    await this.prisma.testAttempt.updateMany({
+      where: {
+        id: attemptId,
+        studentId,
+        status: AttemptStatus.in_progress,
+      },
+      data: { status: AttemptStatus.expired },
+    });
+    await this.redis.clearAttemptDeadline(attemptId);
+    await this.jobs.cancelAutoSubmit(attemptId);
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: studentId,
+        action: 'attempt.abandoned',
+        target: attemptId,
+        metadata: { reason: 'left_without_submit' },
+      },
+    });
   }
 
   private remainingSeconds(deadline: Date, status: AttemptStatus) {
