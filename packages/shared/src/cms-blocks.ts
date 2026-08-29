@@ -8,7 +8,7 @@
 import { parseQuestionPayload, type QuestionPayload } from './question-payload';
 import { QuestionPrimitive } from './question-primitives';
 
-export const CMS_BLOCK_TYPES = [
+const CMS_BLOCK_TYPES = [
   'TrueFalseNotGiven',
   'YesNoNotGiven',
   'MultipleChoice',
@@ -66,7 +66,7 @@ function str(value: unknown, fallback = ''): string {
 }
 
 /** Accept SO `{ type, config }` blocks and flattened `{ type, questions, ... }` rows. */
-export function normalizeCmsBlock(block: unknown): CmsBlock {
+function normalizeCmsBlock(block: unknown): CmsBlock {
   const raw = asRecord(block);
   const id = str(raw.id) || `block-${Math.random().toString(36).slice(2)}`;
   const type = str(raw.type);
@@ -153,7 +153,7 @@ export function countCmsQuestions(blocks: CmsBlock[]): number {
   return count;
 }
 
-export type CmsConvertOptions = {
+type CmsConvertOptions = {
   /** Re-assign sequential numbers. Default true for publish. Live preview should pass false. */
   renumber?: boolean;
   /** First question number when `renumber` is true. Default 1. */

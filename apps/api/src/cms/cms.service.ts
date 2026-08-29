@@ -3,54 +3,35 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PaperSkill, PaperStatus, Prisma, QuestionSkill, SectionType } from '@prisma/client';
+import { PaperSkill, PaperStatus, Prisma, QuestionSkill, SectionType, WritingTaskType } from '@prisma/client';
 import { cmsBlocksToQuestions, countCmsQuestions, type CmsBlock } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { CmsListeningPartDto, CmsPassageDto, CmsPublishListeningPaperDto, CmsPublishPaperDto } from './dto/cms.dto';
+import {
+  CmsPassageDto,
+  CmsPublishPaperDto,
+  CmsListeningPartDto,
+  CmsPublishListeningPaperDto,
+  CmsPublishWritingPaperDto,
+  CmsWritingTaskDto,
+} from './dto/cms.dto';
+
+function promptHasText(html: string): boolean {
+  return String(html ?? '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim().length > 0;
+}
+
+function blankToNull(value?: string | null) {
+  const trimmed = String(value ?? '').trim();
+  return trimmed ? trimmed : null;
+}
 
 @Injectable()
 export class CmsService {
   constructor(private readonly prisma: PrismaService) {}
-
-  listListeningParts() {
-    return this.prisma.cmsListeningPart.findMany({
-      orderBy: { createdAt: 'desc' },
-    });
-  }
-
-  async getListeningPart(id: string) {
-    const part = await this.prisma.cmsListeningPart.findUnique({ where: { id } });
-    if (!part) throw new NotFoundException('Listening part not found');
-    return part;
-  }
-
-  createListeningPart(dto: CmsListeningPartDto, actorId: string) {
-    return this.prisma.cmsListeningPart.create({
-      data: {
-        title: dto.title.trim(),
-        audioUrl: dto.audioUrl ?? '',
-        blocks: (dto.blocks ?? []) as Prisma.InputJsonValue,
-        createdBy: actorId,
-      },
-    });
-  }
-
-  async updateListeningPart(id: string, dto: CmsListeningPartDto) {
-    await this.getListeningPart(id);
-    return this.prisma.cmsListeningPart.update({
-      where: { id },
-      data: {
-        title: dto.title.trim(),
-        audioUrl: dto.audioUrl ?? '',
-        blocks: (dto.blocks ?? []) as Prisma.InputJsonValue,
-      },
-    });
-  }
-
-  async deleteListeningPart(id: string) {
-    await this.getListeningPart(id);
-    return this.prisma.cmsListeningPart.delete({ where: { id } });
-  }
 
   listPassages() {
     return this.prisma.cmsPassage.findMany({
@@ -213,7 +194,192 @@ export class CmsService {
       questionCount: totalQuestions,
     };
   }
-  async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
+
+  listWritingTasks(taskType?: string) {
+    const type =
+      taskType === 'task1' || taskType === 'task2' ? taskType : undefined;
+    return this.prisma.cmsWritingTask.findMany({
+      where: type ? { taskType: type } : undefined,
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async getWritingTask(id: string) {
+    const task = await this.prisma.cmsWritingTask.findUnique({ where: { id } });
+    if (!task) {
+      throw new NotFoundException('Writing task not found');
+    }
+    return task;
+  }
+
+  private normalizedWritingTask(dto: CmsWritingTaskDto) {
+    const taskType =
+      dto.taskType === 'task2' ? WritingTaskType.task2 : WritingTaskType.task1;
+    if (!promptHasText(dto.promptHtml)) {
+      throw new BadRequestException('Enter the task prompt');
+    }
+    const chartImageUrl = blankToNull(dto.chartImageUrl);
+    if (taskType === WritingTaskType.task1 && !chartImageUrl) {
+      throw new BadRequestException('Task 1 needs a chart or diagram image URL');
+    }
+    if (taskType === WritingTaskType.task1 && !dto.visualType) {
+      throw new BadRequestException('Choose a Task 1 visual type');
+    }
+    if (taskType === WritingTaskType.task2 && !dto.essayType) {
+      throw new BadRequestException('Choose a Task 2 essay type');
+    }
+    return {
+      title: dto.title.trim(),
+      taskType,
+      visualType: taskType === WritingTaskType.task1 ? dto.visualType ?? null : null,
+      essayType: taskType === WritingTaskType.task2 ? dto.essayType ?? null : null,
+      promptHtml: dto.promptHtml,
+      chartImageUrl: taskType === WritingTaskType.task1 ? chartImageUrl : null,
+      minWordCount: dto.minWordCount ?? (taskType === WritingTaskType.task2 ? 250 : 150),
+    };
+  }
+
+  createWritingTask(dto: CmsWritingTaskDto, actorId: string) {
+    const data = this.normalizedWritingTask(dto);
+    return this.prisma.cmsWritingTask.create({
+      data: { ...data, createdBy: actorId },
+    });
+  }
+
+  async updateWritingTask(id: string, dto: CmsWritingTaskDto) {
+    await this.getWritingTask(id);
+    return this.prisma.cmsWritingTask.update({
+      where: { id },
+      data: this.normalizedWritingTask(dto),
+    });
+  }
+
+  async deleteWritingTask(id: string) {
+    await this.getWritingTask(id);
+    await this.prisma.cmsWritingTask.delete({ where: { id } });
+    return { success: true };
+  }
+
+  async publishWritingPaper(dto: CmsListeningPartDto,
+  CmsPublishListeningPaperDto,
+  CmsPublishWritingPaperDto, actorId: string) {
+    if (dto.task1Id === dto.task2Id) {
+      throw new BadRequestException('Select two different tasks');
+    }
+
+    const [task1, task2] = await Promise.all([
+      this.getWritingTask(dto.task1Id),
+      this.getWritingTask(dto.task2Id),
+    ]);
+
+    if (task1.taskType !== WritingTaskType.task1) {
+      throw new BadRequestException('Part 1 must be a Task 1 visual prompt');
+    }
+    if (task2.taskType !== WritingTaskType.task2) {
+      throw new BadRequestException('Part 2 must be a Task 2 essay prompt');
+    }
+    if (!task1.chartImageUrl) {
+      throw new BadRequestException('Task 1 is missing a chart or diagram');
+    }
+    if (!promptHasText(task1.promptHtml) || !promptHasText(task2.promptHtml)) {
+      throw new BadRequestException('Both tasks need a prompt');
+    }
+
+    const sourceKey = `cms-writing-${Date.now()}`;
+
+    const paper = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.paper.create({
+        data: {
+          sourceKey,
+          skill: PaperSkill.writing,
+          title: dto.title.trim(),
+          status: PaperStatus.published,
+          version: 1,
+          createdBy: actorId,
+          writingPrompts: {
+            create: [
+              {
+                taskType: WritingTaskType.task1,
+                promptText: task1.promptHtml,
+                chartImageUrl: task1.chartImageUrl,
+                minWordCount: task1.minWordCount || 150,
+              },
+              {
+                taskType: WritingTaskType.task2,
+                promptText: task2.promptHtml,
+                chartImageUrl: null,
+                minWordCount: task2.minWordCount || 250,
+              },
+            ],
+          },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'cms.writing_paper_publish',
+          target: created.id,
+          metadata: {
+            title: created.title,
+            task1Id: task1.id,
+            task2Id: task2.id,
+          },
+        },
+      });
+
+      return created;
+    });
+
+    return {
+      success: true,
+      paperId: paper.id,
+      title: paper.title,
+    };
+  }
+
+
+listListeningParts() {
+    return this.prisma.cmsListeningPart.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async getListeningPart(id: string) {
+    const part = await this.prisma.cmsListeningPart.findUnique({ where: { id } });
+    if (!part) throw new NotFoundException('Listening part not found');
+    return part;
+  }
+
+  createListeningPart(dto: CmsListeningPartDto, actorId: string) {
+    return this.prisma.cmsListeningPart.create({
+      data: {
+        title: dto.title.trim(),
+        audioUrl: dto.audioUrl ?? '',
+        blocks: (dto.blocks ?? []) as Prisma.InputJsonValue,
+        createdBy: actorId,
+      },
+    });
+  }
+
+  async updateListeningPart(id: string, dto: CmsListeningPartDto) {
+    await this.getListeningPart(id);
+    return this.prisma.cmsListeningPart.update({
+      where: { id },
+      data: {
+        title: dto.title.trim(),
+        audioUrl: dto.audioUrl ?? '',
+        blocks: (dto.blocks ?? []) as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  async deleteListeningPart(id: string) {
+    await this.getListeningPart(id);
+    return this.prisma.cmsListeningPart.delete({ where: { id } });
+  }
+
+async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
     const uniqueIds = Array.from(new Set(dto.partIds));
     if (uniqueIds.length !== dto.partIds.length) {
       throw new BadRequestException('Each part can only be selected once');

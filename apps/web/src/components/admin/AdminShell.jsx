@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { UserRole } from '@ielts/shared';
-import { adminNavigation } from '@/config/admin-navigation';
+import { adminNavGroups, adminNavigation } from '@/config/admin-navigation';
 import { fetchMe, getStoredAuth, logoutRequest } from '@/lib/auth-client';
 import { cn } from '@/lib/cn';
 import SiteLogo from '@/components/ui/SiteLogo';
@@ -110,31 +110,37 @@ export default function AdminShell({ children }) {
         </Button>
       </div>
 
-      <nav className="flex-1 space-y-1 p-3" aria-label="Admin navigation">
-        <p className="px-3 pb-2 pt-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
-          Workspace
-        </p>
-        {adminNavigation.map((item) => {
-          const Icon = item.icon;
-          const active = navIsActive(item, pathname);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
-                active
-                  ? 'bg-accent text-accent-foreground'
-                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
-              )}
-            >
-              <Icon className="size-4" strokeWidth={1.8} />
-              {item.label}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 space-y-5 overflow-y-auto p-3" aria-label="Admin navigation">
+        {adminNavGroups.map((group) => (
+          <div key={group.title}>
+            <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              {group.title}
+            </p>
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = navIsActive(item, pathname);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
+                      active
+                        ? 'bg-accent text-accent-foreground'
+                        : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+                    )}
+                  >
+                    <Icon className="size-4" strokeWidth={1.8} />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
       <div className="border-t border-border p-3">
@@ -204,7 +210,7 @@ export default function AdminShell({ children }) {
             <div className="flex min-w-0 items-center gap-2 text-sm">
               <span className="hidden text-muted-foreground sm:inline">Admin</span>
               <ChevronRight className="hidden size-3 text-muted-foreground sm:block" />
-              <span className="truncate font-semibold">{current?.label ?? 'Workspace'}</span>
+              <span className="truncate font-semibold">{current?.crumb ?? current?.label ?? 'Workspace'}</span>
             </div>
           </div>
           <div className="flex items-center gap-2">

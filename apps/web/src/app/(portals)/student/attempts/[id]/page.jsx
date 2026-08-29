@@ -292,7 +292,6 @@ export default function StudentAttemptPage() {
   return (
     <CbtExamView
       skill={paper.skill}
-      paperTitle={paper.title}
       sections={paper.sections}
       questions={paper.paperQuestions.map((row) => ({
         questionId: row.questionId,
@@ -311,14 +310,6 @@ export default function StudentAttemptPage() {
       result={result}
       readOnly={locked}
       showTranscript={locked && paper.skill === 'listening'}
-      exitHref={
-        attempt.mockTestId
-          ? '/student/mocks'
-          : paper.skill === 'listening'
-            ? '/student/listening'
-            : '/student/practice'
-      }
-      exitLabel={attempt.mockTestId ? '← My mocks' : '← Practice'}
     />
   );
 }

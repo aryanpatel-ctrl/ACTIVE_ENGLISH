@@ -7,8 +7,7 @@ Monorepo for the Active English IELTS CBT practice platform.
 ```text
 apps/web          Next.js (marketing + portals)
 apps/api          NestJS API (Auth, Users, Papers, Mock Tests, Admin Overview)
-packages/shared   Shared types + Reading mapper / Cambridge lock
-content/reading   PTP + Cambridge golden papers
+packages/shared   Shared types + CMS conversion + grading
 ```
 
 ## Prerequisites
@@ -31,7 +30,7 @@ cp .env.example apps/api/.env   # or create apps/api/.env with:
 #   DATABASE_URL="postgresql://ielts:ielts@localhost:5435/ielts_cbt"
 #   DIRECT_URL="postgresql://ielts:ielts@localhost:5435/ielts_cbt"
 
-# 4) Schema + seed users + import papers (skip if you restored a dump)
+# 4) Schema + seed users (skip if you restored a dump)
 npm run db:setup
 
 # 5) Run API + Web (two terminals)
@@ -71,10 +70,10 @@ The authenticated `/admin` workspace includes:
 
 - live institute overview and content-readiness metrics
 - separate paginated Students and Faculty operations
-- Cambridge-locked paper library with CBT preview
+- paper library with CBT preview
 - four-skill mock-test drafts, audience assignment, scheduling, and server-authoritative readiness blockers
 
-The web UI uses Tailwind CSS and shadcn-style primitives with lucide-react, React Hook Form + Zod, TanStack Table, Recharts, and dnd-kit. Mock launch requires published Reading + Listening papers (Writing slots optional until Phase 4).
+The web UI uses Tailwind CSS and shadcn-style primitives with lucide-react, React Hook Form + Zod, Recharts, and dnd-kit. Mock launch requires published Reading + Listening papers (Writing slots optional until Phase 4).
 
 ## Product rules
 

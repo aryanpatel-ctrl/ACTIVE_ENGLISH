@@ -53,11 +53,6 @@ export class StudentController {
     return this.studentService.listPracticePapers(user.id, skill);
   }
 
-  @Get('practice/papers/:id')
-  getPracticePaper(@Param('id', ParseUUIDPipe) id: string) {
-    return this.studentService.getPracticePaper(id);
-  }
-
   @Get('notifications')
   listNotifications(@CurrentUser() user: RequestUser) {
     return this.studentService.listNotifications(user.id);

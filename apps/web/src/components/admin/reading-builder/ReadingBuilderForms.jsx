@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/button';
 import 'react-quill-new/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
-
-const QUILL_MODULES = { toolbar: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }]] };
+const QUILL_MODULES = {
+  toolbar: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }]],
+};
 
 function FieldLabel({ children }) {
   return (

@@ -22,40 +22,6 @@
   grid-template-columns: none;
 }
 
-.ielts-cbt-exit-link {
-  margin-left: 10px;
-  font-size: 14px;
-  color: #464646;
-  text-decoration: none;
-  border: 1px solid lightgray;
-  padding: 5px 8px;
-  border-radius: 3px;
-  background: #fff;
-}
-
-.ielts-cbt-exit-link:hover {
-  background: #f5f5f5;
-}
-
-.ielts-cbt-header-meta {
-  font-size: 14px;
-  color: #555;
-}
-
-.ielts-cbt-focus .ielts-cbt-exit-link {
-  display: none;
-}
-
-#ielts-reading-focus-mode-button {
-  background: #fff;
-  border: 1px solid lightgray;
-  padding: 5px 10px;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  color: #212121;
-}
-
 .ielts-reading-band-score {
   font-size: 15px !important;
   font-weight: 700;
@@ -135,29 +101,6 @@
   cursor: not-allowed;
 }
 
-.ielts-cbt-review-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 15px;
-}
-
-.ielts-cbt-review-table th,
-.ielts-cbt-review-table td {
-  border: 1px solid #ddd;
-  padding: 6px 8px;
-  text-align: left;
-}
-
-.ielts-cbt-review-q {
-  background: #fff;
-  border: 1px solid #000;
-  border-radius: 3px;
-  width: 32px;
-  height: 28px;
-  cursor: pointer;
-  font-weight: 700;
-}
-
 @media (max-width: 900px) {
   .ielts-cbt-app .ielts-reading-bottom-panel {
     flex-wrap: wrap;
@@ -201,8 +144,7 @@
   vertical-align: middle;
 }
 
-/* Cambridge / engnovate radio + checkbox — prefer base ielts-cbt.css rules.
-   Only thin overrides here so spacing matches reference/engnovate. */
+/* Cambridge radio + checkbox — prefer base ielts-cbt.css rules. */
 .prim-radio.ielts-reading-question-item {
   margin-bottom: 1.5rem;
 }

@@ -6,28 +6,6 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
-function stripAnswerKeys(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) => stripAnswerKeys(item));
-  }
-  if (value && typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-      if (
-        key === 'correct_answer' ||
-        key === 'correct_answers' ||
-        key === 'acceptable_variants' ||
-        key === 'correct_category_id'
-      ) {
-        continue;
-      }
-      out[key] = stripAnswerKeys(nested);
-    }
-    return out;
-  }
-  return value;
-}
-
 function toNumber(value: Prisma.Decimal | number | null | undefined) {
   if (value == null) return null;
   return typeof value === 'number' ? value : Number(value);
@@ -381,63 +359,6 @@ export class StudentService {
         };
       }),
       total: items.length,
-    };
-  }
-
-  async getPracticePaper(paperId: string) {
-    const paper = await this.prisma.paper.findUnique({
-      where: { id: paperId },
-      include: {
-        writingPrompts: { orderBy: { taskType: 'asc' } },
-        sections: { orderBy: { orderIndex: 'asc' } },
-        paperQuestions: {
-          orderBy: { orderIndex: 'asc' },
-          include: { question: true },
-        },
-      },
-    });
-
-    const allowed =
-      paper &&
-      paper.status === 'published' &&
-      (paper.skill === 'reading' ||
-        paper.skill === 'listening' ||
-        paper.skill === 'writing' ||
-        paper.skill === 'writing_task1' ||
-        paper.skill === 'writing_task2');
-
-    if (!allowed || !paper) {
-      throw new NotFoundException('Practice paper not found');
-    }
-
-    const writingPrompts = paper.writingPrompts.map((prompt) => ({
-      taskType: prompt.taskType,
-      promptText: prompt.promptText,
-      chartImageUrl: prompt.chartImageUrl,
-      minWordCount: prompt.minWordCount,
-    }));
-
-    return {
-      id: paper.id,
-      title: paper.title,
-      skill: paper.skill,
-      status: paper.status,
-      writingPrompts,
-      writingPrompt: writingPrompts[0] ?? null,
-      sections: paper.sections.map((section) => ({
-        ...section,
-        transcriptText: paper.skill === 'listening' ? null : section.transcriptText,
-      })),
-      paperQuestions: paper.paperQuestions.map((row) => ({
-        questionId: row.questionId,
-        orderIndex: row.orderIndex,
-        sectionId: row.sectionId,
-        question: {
-          id: row.question.id,
-          skill: row.question.skill,
-          payload: stripAnswerKeys(row.question.payload),
-        },
-      })),
     };
   }
 

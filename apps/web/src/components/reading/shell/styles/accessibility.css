@@ -215,8 +215,6 @@
 .ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-option,
 .ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-option-letter,
 .ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-option-letter,
-.ielts-cbt-app[data-theme='white-on-black'] .ielts-cbt-review-q,
-.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-cbt-review-q,
 .ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-palette-item,
 .ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-palette-item {
   color: var(--cbt-fg);
