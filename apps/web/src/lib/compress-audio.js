@@ -1,6 +1,20 @@
-import lamejs from 'lamejs';
-
 export async function compressAudioToMp3(file, targetKbps = 64) {
+  // Load lamejs from CDN if not present to bypass Webpack strict-mode bugs
+  if (typeof window !== 'undefined' && !window.lamejs) {
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  const lamejs = window.lamejs;
+
+  if (!lamejs) {
+    throw new Error('Failed to load audio compressor');
+  }
+
   // 1. Read file into ArrayBuffer
   const arrayBuffer = await file.arrayBuffer();
 
