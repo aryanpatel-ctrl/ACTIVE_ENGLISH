@@ -7,8 +7,13 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { UserRole } from '@ielts/shared';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/decorators/current-user.decorator';
@@ -16,13 +21,22 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CmsService } from './cms.service';
-import { CmsPassageDto, CmsPublishPaperDto } from './dto/cms.dto';
+import { CloudinaryService } from './cloudinary.service';
+import {
+  CmsPassageDto,
+  CmsPublishPaperDto,
+  CmsPublishWritingPaperDto,
+  CmsWritingTaskDto,
+} from './dto/cms.dto';
 
 @Controller('cms')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class CmsController {
-  constructor(private readonly cmsService: CmsService) {}
+  constructor(
+    private readonly cmsService: CmsService,
+    private readonly cloudinary: CloudinaryService,
+  ) {}
 
   @Get('passages')
   listPassages() {
@@ -50,5 +64,50 @@ export class CmsController {
   @Post('papers')
   publishPaper(@Body() dto: CmsPublishPaperDto, @CurrentUser() user: RequestUser) {
     return this.cmsService.publishPaper(dto, user.id);
+  }
+
+  @Get('writing-tasks')
+  listWritingTasks(@Query('taskType') taskType?: 'task1' | 'task2') {
+    return this.cmsService.listWritingTasks(taskType);
+  }
+
+  @Post('writing-tasks')
+  createWritingTask(
+    @Body() dto: CmsWritingTaskDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.cmsService.createWritingTask(dto, user.id);
+  }
+
+  @Put('writing-tasks/:id')
+  updateWritingTask(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CmsWritingTaskDto,
+  ) {
+    return this.cmsService.updateWritingTask(id, dto);
+  }
+
+  @Delete('writing-tasks/:id')
+  deleteWritingTask(@Param('id', ParseUUIDPipe) id: string) {
+    return this.cmsService.deleteWritingTask(id);
+  }
+
+  @Post('writing-papers')
+  publishWritingPaper(
+    @Body() dto: CmsPublishWritingPaperDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.cmsService.publishWritingPaper(dto, user.id);
+  }
+
+  @Post('uploads/image')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 8 * 1024 * 1024 },
+    }),
+  )
+  uploadImage(@UploadedFile() file: Express.Multer.File) {
+    return this.cloudinary.uploadImage(file);
   }
 }

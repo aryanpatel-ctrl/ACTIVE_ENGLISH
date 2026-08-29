@@ -39,7 +39,6 @@ import CmsBlockPreview from './CmsBlockPreview';
 import 'react-quill-new/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
-
 const QUILL_MODULES = { toolbar: [['bold', 'italic']] };
 
 const SLASH_OPTIONS = [
@@ -191,8 +190,8 @@ export default function ReadingBuilder() {
       <div className="space-y-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Exams</p>
-            <h1 className="text-3xl font-semibold tracking-[-0.04em]">Reading builder</h1>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Reading</p>
+            <h1 className="text-3xl font-semibold tracking-[-0.04em]">Builder</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
               Author one IELTS reading passage at a time (max 15 questions). Assemble three passages
               into a 40-question paper when they are ready.

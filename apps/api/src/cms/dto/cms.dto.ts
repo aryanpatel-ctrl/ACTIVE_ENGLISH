@@ -1,4 +1,16 @@
-import { Allow, ArrayMaxSize, ArrayMinSize, IsArray, IsString, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  Allow,
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 export class CmsPassageDto {
   @IsString()
@@ -23,4 +35,64 @@ export class CmsPublishPaperDto {
   @ArrayMaxSize(3)
   @IsString({ each: true })
   passageIds!: string[];
+}
+
+const WRITING_TASK_TYPES = ['task1', 'task2'] as const;
+const WRITING_VISUAL_TYPES = [
+  'bar',
+  'line',
+  'pie',
+  'table',
+  'process',
+  'map',
+  'mixed',
+] as const;
+const WRITING_ESSAY_TYPES = [
+  'opinion',
+  'discussion',
+  'problem_solution',
+  'advantages_disadvantages',
+  'two_part',
+] as const;
+
+export class CmsWritingTaskDto {
+  @IsString()
+  @MinLength(1)
+  title!: string;
+
+  @IsIn(WRITING_TASK_TYPES)
+  taskType!: (typeof WRITING_TASK_TYPES)[number];
+
+  @IsOptional()
+  @IsIn(WRITING_VISUAL_TYPES)
+  visualType?: string;
+
+  @IsOptional()
+  @IsIn(WRITING_ESSAY_TYPES)
+  essayType?: string;
+
+  @IsString()
+  promptHtml!: string;
+
+  @IsOptional()
+  @IsString()
+  chartImageUrl?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  minWordCount?: number;
+}
+
+export class CmsPublishWritingPaperDto {
+  @IsString()
+  @MinLength(2)
+  title!: string;
+
+  @IsString()
+  task1Id!: string;
+
+  @IsString()
+  task2Id!: string;
 }

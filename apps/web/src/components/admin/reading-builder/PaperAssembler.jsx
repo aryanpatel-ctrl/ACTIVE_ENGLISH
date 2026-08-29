@@ -12,6 +12,7 @@ export default function PaperAssembler() {
   const [passages, setPassages] = useState([]);
   const [selected, setSelected] = useState([]);
   const [paperTitle, setPaperTitle] = useState('New 40-Question Practice Test');
+  const [searchQuery, setSearchQuery] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -19,6 +20,12 @@ export default function PaperAssembler() {
       .then((data) => setPassages(Array.isArray(data) ? data : []))
       .catch((err) => toast.error(err instanceof Error ? err.message : 'Could not load passages'));
   }, []);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return passages;
+    return passages.filter((p) => String(p.title || '').toLowerCase().includes(q));
+  }, [passages, searchQuery]);
 
   const selectedCount = useMemo(
     () =>
@@ -70,75 +77,104 @@ export default function PaperAssembler() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Exams</p>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">Paper assembler</h1>
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Reading</p>
+          <h1 className="text-3xl font-semibold tracking-[-0.04em]">Assembler</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Select up to three builder passages in Part 1–3 order. Publish creates a live reading
-            paper students can sit immediately.
+            Select up to three passages in Part 1–3 order. A published paper must have 39 or 40
+            questions.
           </p>
         </div>
         <Button type="button" onClick={publish} disabled={saving || !selected.length}>
-          {saving ? 'Publishing…' : 'Publish full paper'}
+          {saving ? 'Publishing…' : 'Publish paper'}
         </Button>
       </div>
 
-      <Card className="p-6">
-        <label className="mb-1.5 block text-sm font-medium">Test paper title</label>
-        <Input className="mb-8 text-lg" value={paperTitle} onChange={(e) => setPaperTitle(e.target.value)} />
-
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">Available passages (select 3)</h2>
-          <span className="rounded-full bg-accent px-3 py-1 text-sm font-bold text-accent-foreground">
-            Selected questions: {selectedCount} / 40
+      <Card className="overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-end">
+          <div className="flex-1">
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Paper title
+            </label>
+            <Input
+              value={paperTitle}
+              onChange={(e) => setPaperTitle(e.target.value)}
+              placeholder="New 40-Question Practice Test"
+            />
+          </div>
+          <div className="lg:w-72">
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Search
+            </label>
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search passages…"
+            />
+          </div>
+          <span className="rounded-full bg-accent px-3 py-2 text-sm font-bold text-accent-foreground lg:mb-0.5">
+            {selectedCount} / 40 questions
           </span>
         </div>
 
-        {passages.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
-            No passages built yet. Go to Reading builder to create some.
-          </div>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {passages.map((p) => {
-              const isSelected = selected.includes(p.id);
-              const index = selected.indexOf(p.id);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => toggle(p.id)}
-                  className={`rounded-xl border p-4 text-left transition-colors ${
-                    isSelected
-                      ? 'border-primary bg-accent ring-2 ring-primary/20'
-                      : 'border-border hover:border-primary/40 hover:bg-secondary/40'
-                  }`}
-                >
-                  <div className="mb-2 flex items-start justify-between gap-2">
-                    <h3 className="truncate font-bold" title={p.title}>
-                      {p.title}
-                    </h3>
-                    {isSelected ? (
-                      <span className="grid size-6 place-items-center rounded-full bg-primary text-xs font-bold text-white">
-                        {index + 1}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {countCmsQuestions(p.blocks || [])} questions
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="border-b border-border bg-secondary/70 text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr>
+                <th className="w-16 px-4 py-3">Part</th>
+                <th className="px-4 py-3">Title</th>
+                <th className="px-4 py-3">Questions</th>
+                <th className="px-4 py-3">Blocks</th>
+                <th className="px-4 py-3">Created</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filtered.length ? (
+                filtered.map((p) => {
+                  const index = selected.indexOf(p.id);
+                  const isSelected = index !== -1;
+                  return (
+                    <tr
+                      key={p.id}
+                      className={`cursor-pointer ${isSelected ? 'bg-accent/70' : 'hover:bg-secondary/35'}`}
+                      onClick={() => toggle(p.id)}
+                    >
+                      <td className="px-4 py-3">
+                        {isSelected ? (
+                          <span className="grid size-7 place-items-center rounded-full bg-primary text-xs font-bold text-white">
+                            {index + 1}
+                          </span>
+                        ) : (
+                          <span className="grid size-7 place-items-center rounded-full border border-border text-xs text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-semibold">{p.title}</td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {countCmsQuestions(p.blocks || [])}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{p.blocks?.length || 0}</td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : '—'}
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan="5" className="px-6 py-16 text-center text-muted-foreground">
+                    {searchQuery
+                      ? 'No passages match your search.'
+                      : 'No passages yet. Create some in Reading builder first.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
 
-        <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-6">
-          <h3 className="mb-2 font-bold text-amber-900">How this works</h3>
-          <p className="text-sm leading-6 text-amber-800">
-            Publish joins passages in the order you selected (1, 2, 3), re-numbers questions across
-            the paper, and writes a published reading paper. It then appears in Paper library and in
-            student Reading practice.
-          </p>
+        <div className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
+          Click a row to assign Part 1, then 2, then 3. Click again to remove it.
         </div>
       </Card>
     </div>

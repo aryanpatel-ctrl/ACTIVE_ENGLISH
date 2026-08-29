@@ -23,6 +23,7 @@ const skills = [
   ['', 'All skills'],
   ['reading', 'Reading'],
   ['listening', 'Listening'],
+  ['writing', 'Writing'],
   ['writing_task1', 'Writing Task 1'],
   ['writing_task2', 'Writing Task 2'],
 ];
@@ -68,16 +69,22 @@ export default function PapersAdmin() {
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Content</p>
           <h1 className="text-3xl font-semibold tracking-[-0.04em]">Paper library</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Imported Cambridge papers stay locked. New reading papers are authored in Reading builder,
-            then published from Paper assembler.
+            New reading papers are authored in Reading builder. Writing papers are authored as Task
+            1 / Task 2 in Writing builder, then published from Writing assembler.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="secondary">
             <Link href="/admin/builder">Reading builder</Link>
           </Button>
+          <Button asChild variant="secondary">
+            <Link href="/admin/writing-builder">Writing builder</Link>
+          </Button>
           <Button asChild>
-            <Link href="/admin/assembler">Assemble paper</Link>
+            <Link href="/admin/assembler">Reading assembler</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/admin/writing-assembler">Writing assembler</Link>
           </Button>
         </div>
       </div>
@@ -166,7 +173,7 @@ export default function PapersAdmin() {
                   );
                 })
               ) : (
-                <tr><td colSpan="6" className="px-6 py-16 text-center"><FileJson2 className="mx-auto mb-3 size-7 text-muted-foreground" /><p className="font-semibold">No papers match these filters</p><p className="mt-1 text-sm text-muted-foreground">Imported papers will appear here after validation.</p></td></tr>
+                <tr><td colSpan="6" className="px-6 py-16 text-center"><FileJson2 className="mx-auto mb-3 size-7 text-muted-foreground" /><p className="font-semibold">No papers match these filters</p><p className="mt-1 text-sm text-muted-foreground">Publish from Reading assembler or Writing assembler to see it here.</p></td></tr>
               )}
             </tbody>
           </table>
@@ -185,10 +192,10 @@ export default function PapersAdmin() {
       <div className="flex items-start gap-3 rounded-lg border border-border bg-white p-4">
         <FileJson2 className="mt-0.5 size-5 text-muted-foreground" />
         <div>
-          <p className="text-sm font-semibold">Two reading content paths</p>
+          <p className="text-sm font-semibold">Authoring papers</p>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Cambridge imports stay locked. Institute-authored reading papers are built as passages,
-            assembled into a 39–40 question paper, then sit in the same CBT as imported papers.
+            Reading: build passages, assemble 39–40 questions. Writing: build Task 1 and Task 2,
+            assemble both into a 60-minute paper. Students sit the same CBT as mocks.
           </p>
         </div>
       </div>

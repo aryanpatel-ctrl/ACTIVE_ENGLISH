@@ -6,29 +6,34 @@
     width: 100%;
 }
 
-h1 {
+.archive-exam h1,
+.ielts-cbt-app h1 {
     font-size: 22px !important;
 }
 
-h2 {
+.archive-exam h2,
+.ielts-cbt-app h2 {
     font-size: 22px !important;
     margin-top: 10px !important;
     margin-bottom: 10px !important;
 }
 
-h3 {
+.archive-exam h3,
+.ielts-cbt-app h3 {
     font-size: 20px !important;
     margin-top: 10px !important;
     margin-bottom: 10px !important;
 }
 
-h4 {
+.archive-exam h4,
+.ielts-cbt-app h4 {
     font-size: 18px !important;
     margin-top: 10px !important;
     margin-bottom: 10px !important;
 }
 
-p {
+.archive-exam p,
+.ielts-cbt-app p {
     margin-bottom: 15px !important;
 }
 
@@ -38,9 +43,10 @@ p {
     font-weight: bold;
 }
 
-html, body {
+.archive-exam,
+.ielts-cbt-app {
     height: 100%;
-    font-size: 18px !important;
+    font-size: 18px;
 }
 
 #page {
@@ -1736,10 +1742,14 @@ html, body {
     }
 
     html, body {
-        font-size: 11pt !important;
         background: white !important;
         height: auto !important;
         min-height: 0 !important;
+    }
+
+    .archive-exam,
+    .ielts-cbt-app {
+        font-size: 11pt !important;
     }
 
     #page, .site-content, #primary, #main, .ast-container {

@@ -71,7 +71,6 @@ export default function AdminPaperPreviewPage() {
   return (
     <CbtExamView
       skill={paper.skill}
-      paperTitle={paper.title}
       sections={paper.sections}
       questions={paper.paperQuestions.map((row) => ({
         questionId: row.questionId,
@@ -80,8 +79,6 @@ export default function AdminPaperPreviewPage() {
         question: row.question,
       }))}
       showTranscript={paper.skill === 'listening'}
-      exitHref="/admin/papers"
-      exitLabel="← Papers"
     />
   );
 }

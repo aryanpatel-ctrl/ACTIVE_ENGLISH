@@ -22,18 +22,27 @@ function countWords(text) {
   return trimmed.split(/\s+/).filter(Boolean).length;
 }
 
+function isHtmlPrompt(text) {
+  return /<[a-z][\s\S]*>/i.test(String(text ?? ''));
+}
+
+const EMPTY_PROMPTS = [];
+const EMPTY_ESSAYS = { task1: '', task2: '' };
+
 export default function WritingCbtLayout({
   attemptId,
   paperTitle,
-  writingPrompts = [],
-  initialEssays = { task1: '', task2: '' },
+  writingPrompts = EMPTY_PROMPTS,
+  initialEssays = EMPTY_ESSAYS,
   serverDeadline,
+  durationMinutes = 60,
   onEssayChange,
   onBeforeTaskChange,
   onSubmitAttempt,
   saveStatus,
   result,
   readOnly = false,
+  embedded = false,
   exitHref = '/student/writing',
   exitLabel = '← Practice Writing',
 }) {
@@ -46,7 +55,7 @@ export default function WritingCbtLayout({
   );
   const [activeIndex, setActiveIndex] = useState(0);
   const [essays, setEssays] = useState(initialEssays);
-  const [remaining, setRemaining] = useState(0);
+  const [remaining, setRemaining] = useState(() => durationMinutes * 60);
   const [submitting, setSubmitting] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -58,15 +67,21 @@ export default function WritingCbtLayout({
   const essay = essays[taskKey] ?? '';
   const words = useMemo(() => countWords(essay), [essay]);
 
-  useEffect(() => {
-    setEssays({
-      task1: initialEssays.task1 ?? '',
-      task2: initialEssays.task2 ?? '',
-    });
-  }, [initialEssays]);
+  const incomingTask1 = initialEssays?.task1 ?? '';
+  const incomingTask2 = initialEssays?.task2 ?? '';
 
   useEffect(() => {
-    if (!serverDeadline) return undefined;
+    setEssays((prev) => {
+      if (prev.task1 === incomingTask1 && prev.task2 === incomingTask2) return prev;
+      return { task1: incomingTask1, task2: incomingTask2 };
+    });
+  }, [incomingTask1, incomingTask2]);
+
+  useEffect(() => {
+    if (!serverDeadline) {
+      setRemaining(durationMinutes * 60);
+      return undefined;
+    }
     const tick = () => {
       const left = Math.max(
         0,
@@ -77,7 +92,7 @@ export default function WritingCbtLayout({
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [serverDeadline]);
+  }, [serverDeadline, durationMinutes]);
 
   const goToIndex = async (index) => {
     if (index === activeIndex || index < 0 || index >= tasks.length) return;
@@ -120,19 +135,25 @@ export default function WritingCbtLayout({
   const canGoNext = activeIndex < tasks.length - 1;
 
   return (
-    <div className={`ielts-writing-shell${focusMode ? ' is-focus' : ''}`}>
+    <div className={`ielts-writing-shell${focusMode ? ' is-focus' : ''}${embedded ? ' is-embedded' : ''}`}>
       <header className="ielts-writing-topbar">
         <div className="ielts-writing-topbar-left">
-          <Link href={exitHref} className="ielts-writing-exit">
-            {exitLabel}
-          </Link>
-          <button
-            type="button"
-            className="ielts-writing-focus"
-            onClick={() => setFocusMode((value) => !value)}
-          >
-            {focusMode ? 'Exit focus' : 'Focus'}
-          </button>
+          {embedded ? (
+            <span className="ielts-writing-exit">Preview</span>
+          ) : (
+            <Link href={exitHref} className="ielts-writing-exit">
+              {exitLabel}
+            </Link>
+          )}
+          {embedded ? null : (
+            <button
+              type="button"
+              className="ielts-writing-focus"
+              onClick={() => setFocusMode((value) => !value)}
+            >
+              {focusMode ? 'Exit focus' : 'Focus'}
+            </button>
+          )}
         </div>
         <div className="ielts-writing-topbar-title">{paperTitle}</div>
         <div className="ielts-writing-topbar-right">
@@ -149,9 +170,13 @@ export default function WritingCbtLayout({
             Write at least {minWords} words.
           </p>
           <div className="ielts-writing-prompt">
-            {promptParagraphs.map((paragraph) => (
-              <p key={paragraph.slice(0, 48)}>{paragraph}</p>
-            ))}
+            {isHtmlPrompt(currentTask?.promptText) ? (
+              <div dangerouslySetInnerHTML={{ __html: currentTask.promptText }} />
+            ) : (
+              promptParagraphs.map((paragraph) => (
+                <p key={paragraph.slice(0, 48)}>{paragraph}</p>
+              ))
+            )}
           </div>
           {currentTask?.chartImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

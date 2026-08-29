@@ -135,13 +135,10 @@ function blockHeading(block) {
 }
 
 export default function ReadingCbtLayout({
-  paperTitle,
   sections = [],
   questions = [],
   readOnly = false,
   durationMinutes = 60,
-  exitHref = '/admin/papers',
-  exitLabel = 'Exit preview',
   initialAnswers = null,
   serverDeadline = null,
   onAnswerChange = null,
@@ -209,7 +206,6 @@ export default function ReadingCbtLayout({
 
   const [activePartIndex, setActivePartIndex] = useState(0);
   const [answers, setAnswers] = useState(() => initialAnswers || {});
-  const [focusMode, setFocusMode] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(() => {
     if (serverDeadline) {
       return Math.max(
@@ -250,7 +246,6 @@ export default function ReadingCbtLayout({
   }, [result]);
 
   const activePart = parts[activePartIndex] || null;
-  const canGoPrevPart = activePartIndex > 0;
   const canGoNextPart = activePartIndex < parts.length - 1;
 
   const answeredCount = paletteSlots.filter((slot) =>
@@ -383,9 +378,7 @@ export default function ReadingCbtLayout({
 
   return (
     <div
-      className={`ielts-reading-test-container ielts-cbt-app${
-        focusMode ? ' ielts-cbt-focus' : ''
-      }`}
+      className="ielts-reading-test-container ielts-cbt-app archive-exam"
       data-theme={theme !== "default" ? theme : undefined}
       data-text-size={textSize !== "regular" ? textSize : undefined}
     >
@@ -693,7 +686,6 @@ export default function ReadingCbtLayout({
                                 payload={item.question.payload}
                                 value={answers[item.questionId]}
                                 disabled={readOnly || submitted}
-                                hideInstructions={false}
                                 onChange={(value) => setAnswer(item.questionId, value)}
                               />
                             </div>

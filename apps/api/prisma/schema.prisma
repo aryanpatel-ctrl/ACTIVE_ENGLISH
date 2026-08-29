@@ -114,6 +114,7 @@ model User {
   writingScoresReviewed   WritingScore[]        @relation("WritingScoreReviewer")
   notifications           Notification[]
   cmsPassagesCreated      CmsPassage[]          @relation("CmsPassageCreator")
+  cmsWritingTasksCreated  CmsWritingTask[]      @relation("CmsWritingTaskCreator")
 
   @@map("users")
 }
@@ -131,6 +132,26 @@ model CmsPassage {
 
   @@index([createdAt])
   @@map("cms_passages")
+}
+
+model CmsWritingTask {
+  id            String          @id @default(uuid()) @db.Uuid
+  title         String
+  taskType      WritingTaskType @map("task_type")
+  visualType    String?         @map("visual_type")
+  essayType     String?         @map("essay_type")
+  promptHtml    String          @map("prompt_html") @db.Text
+  chartImageUrl String?         @map("chart_image_url")
+  minWordCount  Int             @map("min_word_count")
+  createdBy     String?         @map("created_by") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  creator User? @relation("CmsWritingTaskCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@index([taskType])
+  @@index([createdAt])
+  @@map("cms_writing_tasks")
 }
 
 model RefreshToken {

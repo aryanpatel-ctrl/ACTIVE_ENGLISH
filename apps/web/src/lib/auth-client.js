@@ -238,6 +238,73 @@ export function publishCmsPaper(payload) {
   });
 }
 
+export function listCmsWritingTasks(taskType) {
+  return apiFetch(`/api/cms/writing-tasks${queryString({ taskType })}`);
+}
+
+export function createCmsWritingTask(payload) {
+  return apiFetch('/api/cms/writing-tasks', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCmsWritingTask(taskId, payload) {
+  return apiFetch(`/api/cms/writing-tasks/${taskId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCmsWritingTask(taskId) {
+  return apiFetch(`/api/cms/writing-tasks/${taskId}`, { method: 'DELETE' });
+}
+
+export function publishCmsWritingPaper(payload) {
+  return apiFetch('/api/cms/writing-papers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function uploadCmsImage(file) {
+  const { accessToken } = getStoredAuth();
+  if (!accessToken) {
+    throw new Error('Not authenticated');
+  }
+
+  const post = async (token) => {
+    const body = new FormData();
+    body.append('file', file);
+    const response = await fetch(`${getApiBaseUrl()}/api/cms/uploads/image`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body,
+    });
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+  };
+
+  let { response, data } = await post(accessToken);
+  if (response.status === 401) {
+    const nextAccessToken = await refreshAccessToken();
+    if (!nextAccessToken) {
+      clearAuth();
+      throw new Error('Session expired');
+    }
+    ({ response, data } = await post(nextAccessToken));
+  }
+
+  if (!response.ok) {
+    const message = Array.isArray(data.message)
+      ? data.message.join(', ')
+      : data.message || 'Image upload failed';
+    throw new Error(message);
+  }
+
+  return data;
+}
+
 export function listMockTests(filters = {}) {
   return apiFetch(`/api/mock-tests${queryString(filters)}`);
 }
@@ -294,10 +361,6 @@ export function getStudentAssignment(assignmentId) {
 
 export function listStudentPracticePapers(skill) {
   return apiFetch(`/api/student/practice/papers${queryString({ skill })}`);
-}
-
-export function getStudentPracticePaper(paperId) {
-  return apiFetch(`/api/student/practice/papers/${paperId}`);
 }
 
 export function startAttempt(payload) {

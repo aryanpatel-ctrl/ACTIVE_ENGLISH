@@ -86,16 +86,6 @@ Open http://localhost:3000
 | Faculty | `faculty@activeenglish.in` | `Faculty123!` |
 | Student | `student@activeenglish.in` | `Student123!` |
 
-### Listening audio (optional)
-
-MP3s are not in git. If you have Cambridge source files under `/audio`, run:
-
-```bash
-python3 scripts/generate-listening-demos.py
-```
-
-Otherwise Listening papers load but audio players may show “No audio”.
-
 ---
 
 ## Alternative (no dump): Prisma migrate + seed
@@ -105,9 +95,6 @@ docker compose up -d
 # set apps/api/.env as above
 npm run prisma:deploy -w @ielts/api
 npm run db:seed
-npm run db:import-ptp
-npm run db:import-listening
-npm run db:import-writing
 ```
 
 The dump is faster and matches this machine’s demo state.
