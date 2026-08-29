@@ -139,7 +139,7 @@ export default function StudentPractice({ skill = 'reading' }) {
                     </Button>
                   ) : (
                     <Button asChild size="sm" variant="secondary">
-                      <Link href={`/student/practice/${paper.id}`}>Preview only</Link>
+                      <Link href={`/student/practice/${paper.id}`}>Open with autosave</Link>
                     </Button>
                   )}
                 </div>

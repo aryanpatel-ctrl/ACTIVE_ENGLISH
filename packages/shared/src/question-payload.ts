@@ -59,6 +59,10 @@ const dragDropBankPayloadSchema = z.object({
     .min(1),
   title: z.string().optional(),
   instructions: z.string().optional(),
+  /** CMS summary completion — native SO DnD, keeps HTML templates with {{qN}}. */
+  layout: z.enum(['cms_summary']).optional(),
+  templates: z.array(z.string()).optional(),
+  sub_instruction: z.string().optional(),
 });
 
 const classificationGridPayloadSchema = z.object({

@@ -16,7 +16,8 @@ function stripAnswerKeys(value: unknown): unknown {
       if (
         key === 'correct_answer' ||
         key === 'correct_answers' ||
-        key === 'acceptable_variants'
+        key === 'acceptable_variants' ||
+        key === 'correct_category_id'
       ) {
         continue;
       }

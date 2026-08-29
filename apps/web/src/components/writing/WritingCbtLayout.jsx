@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { logAttemptIntegrityEvent } from '@/lib/auth-client';
 import { toast } from 'sonner';
+import SubmitConfirmDialog from '@/components/reading/shell/SubmitConfirmDialog';
 import './WritingCbtLayout.css';
 
 function formatClock(totalSeconds) {
@@ -48,6 +49,7 @@ export default function WritingCbtLayout({
   const [remaining, setRemaining] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const currentTask = tasks[activeIndex] ?? tasks[0];
   const taskKey = currentTask?.taskType === 'task2' ? 'task2' : 'task1';
@@ -91,8 +93,14 @@ export default function WritingCbtLayout({
     onEssayChange?.(taskKey, next, countWords(next), nextEssays);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (!onSubmitAttempt || readOnly) return;
+    setConfirmOpen(true);
+  };
+
+  const confirmSubmit = async () => {
+    if (!onSubmitAttempt || readOnly) return;
+    setConfirmOpen(false);
     setSubmitting(true);
     try {
       await onSubmitAttempt();
@@ -266,6 +274,12 @@ export default function WritingCbtLayout({
           {submitting ? 'Submitting…' : 'Submit'}
         </button>
       </footer>
+      <SubmitConfirmDialog
+        open={confirmOpen}
+        title="Submit writing test?"
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void confirmSubmit()}
+      />
     </div>
   );
 }

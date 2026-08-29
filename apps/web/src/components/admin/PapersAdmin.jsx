@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Eye,
   FileJson2,
-  LockKeyhole,
   Search,
 } from 'lucide-react';
 import { listPapers } from '@/lib/auth-client';
@@ -69,12 +68,17 @@ export default function PapersAdmin() {
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Content</p>
           <h1 className="text-3xl font-semibold tracking-[-0.04em]">Paper library</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Imported content is immutable here. Every Reading paper passes the strict Cambridge format lock before entering the database.
+            Imported Cambridge papers stay locked. New reading papers are authored in Reading builder,
+            then published from Paper assembler.
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-          <LockKeyhole className="size-4" />
-          Cambridge lock enforced
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="secondary">
+            <Link href="/admin/builder">Reading builder</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/admin/assembler">Assemble paper</Link>
+          </Button>
         </div>
       </div>
 
@@ -181,9 +185,10 @@ export default function PapersAdmin() {
       <div className="flex items-start gap-3 rounded-lg border border-border bg-white p-4">
         <FileJson2 className="mt-0.5 size-5 text-muted-foreground" />
         <div>
-          <p className="text-sm font-semibold">Import-only content workflow</p>
+          <p className="text-sm font-semibold">Two reading content paths</p>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Content teams prepare structured JSON, run the strict finalizer, then import. The admin UI intentionally cannot bypass validation or edit answer keys.
+            Cambridge imports stay locked. Institute-authored reading papers are built as passages,
+            assembled into a 39–40 question paper, then sit in the same CBT as imported papers.
           </p>
         </div>
       </div>

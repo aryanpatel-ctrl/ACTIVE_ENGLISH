@@ -5,6 +5,7 @@ import RadioSelect from '../primitives/RadioSelect';
 import CheckboxMulti from '../primitives/CheckboxMulti';
 import TextBlank from '../primitives/TextBlank';
 import DragDropBank from '../primitives/DragDropBank';
+import CmsDragDropSummary from '../primitives/CmsDragDropSummary';
 import ClassificationGrid from '../primitives/ClassificationGrid';
 import DiagramLabel from '../primitives/DiagramLabel';
 
@@ -23,8 +24,20 @@ const PRIMITIVE_COMPONENTS = {
   diagram_label: DiagramLabel,
 };
 
+function isCmsSummary(payload) {
+  const prim = String(payload?.primitive || '');
+  if (prim !== QuestionPrimitive.DRAG_DROP_BANK && prim !== 'drag_drop_bank') {
+    return false;
+  }
+  return (
+    payload?.layout === 'cms_summary' ||
+    (Array.isArray(payload?.templates) && payload.templates.length > 0)
+  );
+}
+
 /**
  * Routes a Zod-validated payload to one of the six CBT primitives.
+ * CMS Drag & Drop Summary uses SO's native HTML5 DnD; Cambridge list-completion stays on DragDropBank.
  */
 export default function QuestionRenderer({
   payload,
@@ -36,6 +49,18 @@ export default function QuestionRenderer({
 }) {
   if (!payload?.primitive) {
     return <p className="prim-error">Invalid question payload.</p>;
+  }
+
+  if (isCmsSummary(payload)) {
+    return (
+      <CmsDragDropSummary
+        payload={payload}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        hideInstructions={hideInstructions}
+      />
+    );
   }
 
   const Component = PRIMITIVE_COMPONENTS[String(payload.primitive)];

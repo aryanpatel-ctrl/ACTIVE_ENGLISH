@@ -19,6 +19,15 @@ export {
   safeParseQuestionPayload,
 } from './question-payload';
 export type { QuestionPayload, StudentAnswer } from './question-payload';
+export {
+  CMS_BLOCK_TYPES,
+  countCmsQuestions,
+  renumberCmsBlocks,
+  cmsBlocksToQuestions,
+  defaultCmsBlockConfig,
+  normalizeCmsBlock,
+} from './cms-blocks';
+export type { CmsBlock, CmsBlockType, CmsMappedQuestion, CmsConvertOptions } from './cms-blocks';
 export { mapPtpQuestion, mapPtpPaper, dedupePtpQuestions, getAnswerSheetSlots } from './ptp-mapper';
 export type { PtpPaper, PtpQuestion, PtpPart, MappedPtpQuestion } from './ptp-mapper';
 export { finalizePtpPaper } from './ptp-finalize';

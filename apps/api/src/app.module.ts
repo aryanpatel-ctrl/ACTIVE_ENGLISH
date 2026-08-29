@@ -13,6 +13,7 @@ import { StudentModule } from './student/student.module';
 import { RedisModule } from './redis/redis.module';
 import { AttemptsModule } from './attempts/attempts.module';
 import { FacultyModule } from './faculty/faculty.module';
+import { CmsModule } from './cms/cms.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { FacultyModule } from './faculty/faculty.module';
     StudentModule,
     AttemptsModule,
     FacultyModule,
+    CmsModule,
   ],
   controllers: [HealthController],
   providers: [

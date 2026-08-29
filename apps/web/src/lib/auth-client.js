@@ -209,6 +209,35 @@ export function getPaper(paperId) {
   return apiFetch(`/api/papers/${paperId}`);
 }
 
+export function listCmsPassages() {
+  return apiFetch('/api/cms/passages');
+}
+
+export function createCmsPassage(payload) {
+  return apiFetch('/api/cms/passages', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCmsPassage(passageId, payload) {
+  return apiFetch(`/api/cms/passages/${passageId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCmsPassage(passageId) {
+  return apiFetch(`/api/cms/passages/${passageId}`, { method: 'DELETE' });
+}
+
+export function publishCmsPaper(payload) {
+  return apiFetch('/api/cms/papers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function listMockTests(filters = {}) {
   return apiFetch(`/api/mock-tests${queryString(filters)}`);
 }

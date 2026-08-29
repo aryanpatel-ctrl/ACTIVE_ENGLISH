@@ -204,8 +204,10 @@ export default function DragDropBank({
       return;
     }
     const next = { ...blanks };
-    const targetAnswer = next[targetBlankId] || null;
-    if (fromBlankId) next[fromBlankId] = targetAnswer;
+    if (fromBlankId) next[fromBlankId] = null;
+    for (const [id, current] of Object.entries(next)) {
+      if (id !== targetBlankId && current === bankId) next[id] = null;
+    }
     next[targetBlankId] = bankId;
     commit(next);
     clearSelection();

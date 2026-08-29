@@ -53,5 +53,8 @@ apps/api/prisma/*.db-journal
 *.dump
 /audio/
 
+# reference student/admin app — keep local, do not publish
+IELTS_SO/
+
 apps/web/public/audio/
 *.mp3

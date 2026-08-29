@@ -655,7 +655,8 @@ html, body {
 }
 
 .ielts-reading-question-palette .ielts-reading-palette-item a.completed {
-    background-color: gray;
+    background-color: #15803d;
+    border-color: #166534;
     color: white;
 }
 
@@ -1219,14 +1220,14 @@ html, body {
 }
 
 .ielts-reading-submit-button, .ielts-reading-submit-button:focus {
-    font-size: 14px;
-    background-color: green;
+    font-size: 16px;
+    background-color: #d60000;
     font-weight: bold;
-    padding: 10px;
+    padding: 8px 24px;
 }
 
 .ielts-reading-submit-button:hover {
-    background-color: #33b249;
+    background-color: #b00000;
 }
 
 .ielts-reading-review-button, .ielts-reading-review-button:focus {

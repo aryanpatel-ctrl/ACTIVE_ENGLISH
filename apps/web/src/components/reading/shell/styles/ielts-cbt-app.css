@@ -15,6 +15,13 @@
   background: #fff;
 }
 
+.ielts-cbt-app .ielts-reading-site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  grid-template-columns: none;
+}
+
 .ielts-cbt-exit-link {
   margin-left: 10px;
   font-size: 14px;
@@ -82,8 +89,12 @@
   padding: 2px 4px;
 }
 
-/* Keep palette numbers clickable on the active part */
+/* SO ExamFooter: flex bar, palette + red Submit. Numbers stay clickable. */
 .ielts-cbt-app .ielts-reading-question-palette .ielts-reading-palette-section.current {
+  pointer-events: none;
+}
+
+.ielts-cbt-app .ielts-reading-question-palette .ielts-reading-palette-section.current .ielts-reading-palette-item {
   pointer-events: auto;
 }
 
@@ -91,24 +102,37 @@
   text-decoration: none;
 }
 
-.ielts-cbt-app .ielts-reading-bottom-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 12px;
-  border-top: 1px solid #e5e5e5;
-  z-index: 20;
-  background: #fff;
+.ielts-cbt-app .ielts-reading-question-palette .ielts-reading-palette-item a.completed {
+  background-color: #15803d;
+  border-color: #166534;
+  color: #fff;
 }
 
-.ielts-cbt-app .ielts-reading-question-control-buttons,
-.ielts-cbt-app .ielts-reading-test-control-buttons {
-  position: static;
-  top: auto;
-  left: auto;
-  right: auto;
-  z-index: auto;
+.ielts-cbt-app .ielts-reading-bottom-panel {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 10px 20px;
+  border-top: 1px solid #e0e0e0;
+  z-index: 20;
+  background: #f9f9f9;
+}
+
+.ielts-cbt-app .ielts-reading-submit-button,
+.ielts-cbt-app .ielts-reading-submit-button:focus {
+  background-color: #d60000;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+}
+
+.ielts-cbt-app .ielts-reading-submit-button:hover {
+  background-color: #b00000;
+}
+
+.ielts-cbt-app .ielts-reading-submit-button:disabled {
+  background-color: darkgray;
+  cursor: not-allowed;
 }
 
 .ielts-cbt-review-table {
@@ -134,23 +158,9 @@
   font-weight: 700;
 }
 
-.ielts-cbt-app .ielts-reading-submit-button,
-.ielts-cbt-app .ielts-reading-review-button,
-.ielts-cbt-app #ielts-reading-next-question-button,
-.ielts-cbt-app #ielts-reading-previous-question-button {
-  color: #fff;
-  border: none;
-  cursor: pointer;
-}
-
-.ielts-cbt-app .ielts-reading-submit-button:disabled {
-  background-color: darkgray;
-  cursor: not-allowed;
-}
-
 @media (max-width: 900px) {
   .ielts-cbt-app .ielts-reading-bottom-panel {
-    grid-template-columns: 1fr;
+    flex-wrap: wrap;
   }
 }
 
@@ -262,8 +272,13 @@
   color: #333;
 }
 
-.ielts-cbt-app .ielts-reading-questions {
-  margin-bottom: 4rem;
+.ielts-cbt-app .dnd-summary-rich-text {
+  line-height: 2;
+}
+
+.ielts-cbt-app .dnd-summary-rich-text p {
+  margin: 0 0 16px;
+  line-height: 2;
 }
 
 .ielts-cbt-app .ielts-reading-question-section-heading {

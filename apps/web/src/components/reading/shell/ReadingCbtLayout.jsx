@@ -2,16 +2,28 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAnswerSheetSlots } from '@ielts/shared';
-import { Menu } from 'lucide-react';
+import { ArrowLeftRight, Menu } from 'lucide-react';
+import { getStoredAuth } from '@/lib/auth-client';
 import QuestionRenderer from './QuestionRenderer';
 import Instructions from '../shared/Instructions';
 import PartAudioPlayer from '../../listening/player/PartAudioPlayer';
 import OptionsOverlay from './OptionsOverlay';
 import SelectionPopover from './SelectionPopover';
 import ExamResultsOverlay from './ExamResultsOverlay';
+import ExamFooter from './ExamFooter';
+import SubmitConfirmDialog from './SubmitConfirmDialog';
 import './styles/ielts-cbt.css';
 import './styles/ielts-cbt-app.css';
 import './styles/accessibility.css';
+
+function passageToHtml(text) {
+  const raw = String(text ?? '').trim();
+  if (!raw) return '';
+  if (/<[a-z][\s\S]*>/i.test(raw)) {
+    return raw.replace(/<br\s*\/?>/gi, ' ').replace(/&nbsp;/g, ' ');
+  }
+  return lightMarkdownToHtml(raw);
+}
 
 function lightMarkdownToHtml(markdown) {
   if (!markdown) return '';
@@ -51,6 +63,7 @@ function formatTimer(totalSeconds) {
   const s = Math.max(0, totalSeconds);
   const mm = Math.floor(s / 60);
   const ss = s % 60;
+  if (s > 300) return `${mm} minutes`;
   return `${mm} minutes ${ss} seconds`;
 }
 
@@ -210,9 +223,18 @@ export default function ReadingCbtLayout({
   const [showReview, setShowReview] = useState(false);
   const [submitted, setSubmitted] = useState(Boolean(result));
   const [submitting, setSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [candidateName, setCandidateName] = useState('Candidate');
   const contentRef = useRef(null);
   const transcriptsRef = useRef(null);
   const questionsPaneRef = useRef(null);
+
+  useEffect(() => {
+    const user = getStoredAuth()?.user;
+    if (user?.fullName || user?.email) {
+      setCandidateName(user.fullName || user.email);
+    }
+  }, []);
 
   useEffect(() => {
     if (initialAnswers && typeof initialAnswers === 'object') {
@@ -276,14 +298,14 @@ export default function ReadingCbtLayout({
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (readOnly || submitted || submitting) return;
-    const unanswered = paletteSlots.length - answeredCount;
-    const msg =
-      unanswered > 0
-        ? `You have ${unanswered} unanswered question(s). Submit anyway?`
-        : 'Are you sure you want to submit your answers?';
-    if (!window.confirm(msg)) return;
+    setConfirmOpen(true);
+  };
+
+  const confirmSubmit = async () => {
+    if (readOnly || submitted || submitting) return;
+    setConfirmOpen(false);
 
     if (typeof onSubmitAttempt === 'function') {
       setSubmitting(true);
@@ -300,7 +322,6 @@ export default function ReadingCbtLayout({
     }
 
     setSubmitted(true);
-    setShowReview(true);
   };
 
   useEffect(() => {
@@ -370,32 +391,60 @@ export default function ReadingCbtLayout({
     >
       <div 
         className="ielts-reading-site-header"
-        style={{ padding: '7px', backgroundColor: 'white', borderBottom: '2px solid rgb(228, 228, 228)', transition: 'background-color 0.3s' }}
+        id="ielts-exam-header"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          width: '100%',
+          padding: '5px',
+          backgroundColor: secondsLeft <= 60 && secondsLeft > 0 && !submitted ? '#ffcccc' : 'white',
+          borderBottom: '2px solid #e4e4e4',
+          transition: 'background-color 0.3s ease',
+          zIndex: 100,
+        }}
       >
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <img 
-            src="/logo-black.png" 
-            alt="Logo" 
-            style={{ height: '32px', marginLeft: '7px' }} 
-          />
+          <div
+            style={{
+              fontSize: '32px',
+              fontWeight: 900,
+              color: '#d60000',
+              fontFamily: 'Arial, sans-serif',
+              letterSpacing: '-1px',
+              marginLeft: '7px',
+            }}
+          >
+            IELTS
+          </div>
           <div style={{ marginLeft: '24px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontWeight: 'bold', fontSize: '12px' }}>Candidate</div>
+            <div style={{ fontWeight: 'bold', fontSize: '12px' }}>{candidateName}</div>
             <div className="archive-exam-timer" style={{ fontSize: '12px', fontWeight: 'normal' }}>
-              <strong style={{ fontWeight: 'normal' }}>{formatTimer(secondsLeft)}</strong>
+              <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
+                {formatTimer(secondsLeft)}
+              </strong>
+              {saveStatus ? (
+                <span style={{ marginLeft: 8, color: '#555' }}>{saveStatus}</span>
+              ) : null}
             </div>
           </div>
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '16px' }}>
-          {paperTitle}
-        </div>
-
-        <div className="ielts-reading-header-button-wrapper" style={{ display: 'flex', justifyContent: 'flex-end', marginRight: '10px' }}>
-          <button 
+        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>
+          <button
+            type="button"
             onClick={() => setShowOptions(true)}
-            style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              color: '#333',
+              padding: '4px',
+              display: 'flex',
+              alignItems: 'center',
+            }}
+            aria-label="Options"
           >
-            <Menu size={28} color="#464646" />
+            <Menu size={24} />
           </button>
         </div>
       </div>
@@ -403,7 +452,7 @@ export default function ReadingCbtLayout({
       <div
         className="ielts-reading-page-content"
         ref={contentRef}
-        style={{ gridTemplateColumns: `${passageWidthPct}% 10px auto` }}
+        style={{ gridTemplateColumns: `${passageWidthPct}% 18px auto` }}
       >
         <div className="ielts-reading-part-announcement-container">
           {parts.map((part, idx) => {
@@ -461,7 +510,7 @@ export default function ReadingCbtLayout({
               </div>
             ) : (
               parts.map((part, idx) => {
-                const html = lightMarkdownToHtml(part.section.passageText);
+                const html = passageToHtml(part.section.passageText);
                 const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
                 return (
                   <div
@@ -505,7 +554,9 @@ export default function ReadingCbtLayout({
             if (contentRef.current) contentRef.current.dataset.resizing = '1';
           }}
         >
-          <div>↔</div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <ArrowLeftRight size={14} color="#333" strokeWidth={2.5} />
+          </div>
         </div>
 
         <div
@@ -657,121 +708,31 @@ export default function ReadingCbtLayout({
         </div>
       </div>
 
-      <div className="ielts-reading-bottom-panel">
-        <div className="ielts-reading-question-palette">
-          {parts.map((part, idx) => {
-            const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
-            return (
-              <div
-                key={part.section.id || part.partNumber}
-                className={`ielts-reading-palette-section${
-                  idx === activePartIndex ? ' current' : ''
-                }`}
-                data-part-number={part.partNumber}
-                onClick={() => {
-                  if (idx !== activePartIndex) goToPart(idx);
-                }}
-                onKeyDown={(e) => {
-                  if ((e.key === 'Enter' || e.key === ' ') && idx !== activePartIndex) {
-                    e.preventDefault();
-                    goToPart(idx);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-              >
-                <strong className="ielts-reading-palette-section-part">
-                  Part {part.partNumber}:
-                </strong>
-                {partSlots.map((slot) => {
-                  const done = slotAnswered(
-                    answers[slot.questionId],
-                    slot.id,
-                    slot.payload,
-                  );
-                  return (
-                    <div
-                      key={`${slot.questionId}-${slot.id}`}
-                      className="ielts-reading-palette-item"
-                      data-question-number={slot.number}
-                    >
-                      <a
-                        href={`#q-${slot.id}`}
-                        className={done ? 'completed' : undefined}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          goToSlot(slot);
-                        }}
-                      >
-                        {slot.number}
-                      </a>
-                    </div>
-                  );
-                })}
-                <em className="ielts-reading-palette-section-question-count">
-                  {partSlots.length} questions
-                </em>
-              </div>
-            );
-          })}
-        </div>
+      <ExamFooter
+        parts={parts}
+        paletteSlots={paletteSlots}
+        activePartIndex={activePartIndex}
+        answers={answers}
+        slotAnswered={slotAnswered}
+        onPartChange={goToPart}
+        onGoToSlot={goToSlot}
+        onSubmit={handleSubmit}
+        submitted={submitted}
+        submitting={submitting}
+        readOnly={readOnly}
+        onRetake={onRetake ? handleRetake : null}
+        retaking={retaking}
+      />
 
-        <div className="ielts-reading-question-control-buttons">
-          <button
-            type="button"
-            id="ielts-reading-previous-question-button"
-            aria-label="Previous part"
-            disabled={!canGoPrevPart}
-            onClick={() => goToPart(activePartIndex - 1)}
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            id="ielts-reading-next-question-button"
-            aria-label="Next part"
-            disabled={!canGoNextPart}
-            onClick={() => goToPart(activePartIndex + 1)}
-          >
-            →
-          </button>
-        </div>
-
-        <div className="ielts-reading-test-control-buttons">
-          <button
-            type="button"
-            id="ielts-reading-test-review-button"
-            className="ielts-reading-review-button"
-            title="Review"
-            onClick={() => setShowReview(true)}
-          >
-            Review
-          </button>
-          <button
-            type="button"
-            id="ielts-reading-test-submit-button"
-            className="ielts-reading-submit-button"
-            disabled={
-              submitted
-                ? !onRetake || retaking
-                : readOnly || submitting
-            }
-            onClick={submitted ? handleRetake : handleSubmit}
-          >
-            {submitted
-              ? retaking
-                ? 'Starting…'
-                : onRetake
-                  ? 'Retake'
-                  : 'Submitted'
-              : submitting
-                ? 'Submitting…'
-                : 'Submit'}
-          </button>
-        </div>
-      </div>
-
+      <SubmitConfirmDialog
+        open={confirmOpen}
+        title={`Submit ${skill === 'listening' ? 'listening' : 'reading'} test?`}
+        answered={answeredCount}
+        total={paletteSlots.length}
+        unanswered={Math.max(0, paletteSlots.length - answeredCount)}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void confirmSubmit()}
+      />
       {result && showReview ? (
         <ExamResultsOverlay
           skill={skill}
@@ -782,72 +743,7 @@ export default function ReadingCbtLayout({
           submittedAt={submittedAt}
           onClose={() => setShowReview(false)}
         />
-      ) : (
-        <div
-          className={`ielts-reading-preview-overlay${showReview ? ' completed' : ''}`}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Answer review"
-        >
-          <div className="ielts-reading-preview-overlay-content">
-            <button
-              type="button"
-              id="ielts-reading-preview-close-button"
-              aria-label="Close review"
-              onClick={() => setShowReview(false)}
-            >
-              ×
-            </button>
-
-            <h3 style={{ marginTop: 0 }}>
-              {submitted ? 'Submitted' : 'Review answers'}
-            </h3>
-            <p>
-              Answered {answeredCount} / {paletteSlots.length}
-              {saveStatus ? ` · ${saveStatus}` : ''}
-            </p>
-
-            <div className="ielts-reading-preview-table-wrapper">
-              <table className="ielts-cbt-review-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Part</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paletteSlots.map((slot) => {
-                    const done = slotAnswered(
-                      answers[slot.questionId],
-                      slot.id,
-                      slot.payload,
-                    );
-                    return (
-                      <tr key={`${slot.questionId}-${slot.id}`}>
-                        <td>
-                          <button
-                            type="button"
-                            className="ielts-cbt-review-q"
-                            onClick={() => {
-                              setShowReview(false);
-                              goToSlot(slot);
-                            }}
-                          >
-                            {slot.number}
-                          </button>
-                        </td>
-                        <td>{slot.partNumber}</td>
-                        <td>{done ? 'Answered' : 'Not answered'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
+      ) : null}
       {showOptions && (
         <OptionsOverlay 
           onClose={() => setShowOptions(false)}

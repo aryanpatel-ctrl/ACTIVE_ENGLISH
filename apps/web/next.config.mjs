@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  transpilePackages: ['@ielts/shared'],
+  transpilePackages: ['@ielts/shared', 'react-quill-new'],
   images: {
     remotePatterns: [
       {
