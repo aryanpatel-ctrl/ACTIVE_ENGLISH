@@ -24,3 +24,28 @@ export class CmsPublishPaperDto {
   @IsString({ each: true })
   passageIds!: string[];
 }
+
+export class CmsListeningPartDto {
+  @IsString()
+  @MinLength(1)
+  title!: string;
+
+  @IsString()
+  audioUrl!: string;
+
+  @IsArray()
+  @Allow()
+  blocks!: unknown[];
+}
+
+export class CmsPublishListeningPaperDto {
+  @IsString()
+  @MinLength(2)
+  title!: string;
+
+  @IsArray()
+  @ArrayMinSize(4)
+  @ArrayMaxSize(4)
+  @IsString({ each: true })
+  partIds!: string[];
+}

@@ -16,7 +16,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CmsService } from './cms.service';
-import { CmsPassageDto, CmsPublishPaperDto } from './dto/cms.dto';
+import { CmsListeningPartDto, CmsPassageDto, CmsPublishListeningPaperDto, CmsPublishPaperDto } from './dto/cms.dto';
 
 @Controller('cms')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -50,5 +50,33 @@ export class CmsController {
   @Post('papers')
   publishPaper(@Body() dto: CmsPublishPaperDto, @CurrentUser() user: RequestUser) {
     return this.cmsService.publishPaper(dto, user.id);
+  }
+
+  @Get('listening-parts')
+  listListeningParts() {
+    return this.cmsService.listListeningParts();
+  }
+
+  @Post('listening-parts')
+  createListeningPart(@Body() dto: CmsListeningPartDto, @CurrentUser() user: RequestUser) {
+    return this.cmsService.createListeningPart(dto, user.id);
+  }
+
+  @Put('listening-parts/:id')
+  updateListeningPart(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CmsListeningPartDto,
+  ) {
+    return this.cmsService.updateListeningPart(id, dto);
+  }
+
+  @Delete('listening-parts/:id')
+  deleteListeningPart(@Param('id', ParseUUIDPipe) id: string) {
+    return this.cmsService.deleteListeningPart(id);
+  }
+
+  @Post('listening-papers')
+  publishListeningPaper(@Body() dto: CmsPublishListeningPaperDto, @CurrentUser() user: RequestUser) {
+    return this.cmsService.publishListeningPaper(dto, user.id);
   }
 }

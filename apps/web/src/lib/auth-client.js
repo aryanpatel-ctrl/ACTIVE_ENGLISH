@@ -382,3 +382,32 @@ export function markAllStudentNotificationsRead() {
     method: 'POST',
   });
 }
+
+export function listCmsListeningParts() {
+  return apiFetch('/api/cms/listening-parts');
+}
+
+export function createCmsListeningPart(payload) {
+  return apiFetch('/api/cms/listening-parts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCmsListeningPart(partId, payload) {
+  return apiFetch(`/api/cms/listening-parts/${partId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCmsListeningPart(partId) {
+  return apiFetch(`/api/cms/listening-parts/${partId}`, { method: 'DELETE' });
+}
+
+export function publishCmsListeningPaper(payload) {
+  return apiFetch('/api/cms/listening-papers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
