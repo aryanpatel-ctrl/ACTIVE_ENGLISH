@@ -112,6 +112,17 @@ export class CmsController {
   uploadImage(@UploadedFile() file: Express.Multer.File) {
     return this.cloudinary.uploadImage(file);
   }
+  @Post('uploads/audio')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 40 * 1024 * 1024 },
+    }),
+  )
+  uploadAudio(@UploadedFile() file: Express.Multer.File) {
+    return this.cloudinary.uploadAudio(file);
+  }
+
 
 
 
