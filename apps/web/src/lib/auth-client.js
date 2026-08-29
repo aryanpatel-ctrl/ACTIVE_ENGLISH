@@ -474,3 +474,41 @@ export function publishCmsListeningPaper(payload) {
     body: JSON.stringify(payload),
   });
 }
+
+export async function uploadCmsAudio(file) {
+  const { accessToken } = getStoredAuth();
+  if (!accessToken) {
+    throw new Error('Not authenticated');
+  }
+
+  const post = async (token) => {
+    const body = new FormData();
+    body.append('file', file);
+    const response = await fetch(`${getApiBaseUrl()}/api/cms/uploads/audio`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body,
+    });
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+  };
+
+  let { response, data } = await post(accessToken);
+  if (response.status === 401) {
+    const nextAccessToken = await refreshAccessToken();
+    if (!nextAccessToken) {
+      clearAuth();
+      throw new Error('Session expired');
+    }
+    ({ response, data } = await post(nextAccessToken));
+  }
+
+  if (!response.ok) {
+    const message = Array.isArray(data.message)
+      ? data.message.join(', ')
+      : data.message || 'Audio upload failed';
+    throw new Error(message);
+  }
+
+  return data;
+}

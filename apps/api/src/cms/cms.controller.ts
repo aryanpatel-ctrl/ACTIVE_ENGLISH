@@ -96,9 +96,7 @@ export class CmsController {
 
   @Post('writing-papers')
   publishWritingPaper(
-    @Body() dto: CmsListeningPartDto,
-  CmsPublishListeningPaperDto,
-  CmsPublishWritingPaperDto,
+    @Body() dto: CmsPublishWritingPaperDto,
     @CurrentUser() user: RequestUser,
   ) {
     return this.cmsService.publishWritingPaper(dto, user.id);

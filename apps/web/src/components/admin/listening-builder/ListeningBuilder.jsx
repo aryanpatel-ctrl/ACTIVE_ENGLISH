@@ -17,12 +17,14 @@ import {
   PlusCircle,
   Search,
   Trash2,
+  UploadCloud,
 } from 'lucide-react';
 import {
   countCmsQuestions,
   defaultCmsBlockConfig,
   renumberCmsBlocks,
 } from '@ielts/shared';
+import { uploadCmsAudio } from '@/lib/auth-client';
 import {
   createCmsListeningPart,
   deleteCmsListeningPart,
@@ -69,6 +71,23 @@ export default function ListeningBuilder() {
   const [slashMenuOpen, setSlashMenuOpen] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+
+  const handleAudioUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAudio(true);
+    try {
+      const result = await uploadCmsAudio(file);
+      setAudioUrl(result.url);
+      toast.success('Audio uploaded successfully');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Audio upload failed');
+    } finally {
+      setUploadingAudio(false);
+      e.target.value = '';
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -356,14 +375,29 @@ export default function ListeningBuilder() {
           placeholder="e.g. Part 1: The History of Tea"
         />
         <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Audio Track URL (MP3)
+          Audio Track (MP3, WAV, OGG)
         </label>
-        <Input
-          className="mb-4"
-          value={audioUrl}
-          onChange={(e) => setAudioUrl(e.target.value)}
-          placeholder="https://example.com/audio.mp3"
-        />
+        <div className="mb-4 flex items-center gap-3">
+          <Input
+            className="flex-1"
+            value={audioUrl}
+            onChange={(e) => setAudioUrl(e.target.value)}
+            placeholder="https://example.com/audio.mp3"
+          />
+          <div className="relative shrink-0">
+            <Button type="button" variant="outline" disabled={uploadingAudio}>
+              <UploadCloud className="mr-2 h-4 w-4" />
+              {uploadingAudio ? 'Uploading...' : 'Upload'}
+            </Button>
+            <input
+              type="file"
+              accept="audio/*,video/mp4"
+              className="absolute inset-0 cursor-pointer opacity-0"
+              onChange={handleAudioUpload}
+              disabled={uploadingAudio}
+            />
+          </div>
+        </div>
         {audioUrl ? (
           <div className="rounded-md border border-border bg-secondary/50 p-4">
             <audio controls className="w-full" src={audioUrl} />

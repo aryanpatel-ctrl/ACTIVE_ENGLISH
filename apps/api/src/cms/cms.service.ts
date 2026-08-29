@@ -260,9 +260,7 @@ export class CmsService {
     return { success: true };
   }
 
-  async publishWritingPaper(dto: CmsListeningPartDto,
-  CmsPublishListeningPaperDto,
-  CmsPublishWritingPaperDto, actorId: string) {
+  async publishWritingPaper(dto: CmsPublishWritingPaperDto, actorId: string) {
     if (dto.task1Id === dto.task2Id) {
       throw new BadRequestException('Select two different tasks');
     }
