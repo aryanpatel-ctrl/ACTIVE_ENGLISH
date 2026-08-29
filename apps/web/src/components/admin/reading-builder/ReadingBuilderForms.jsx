@@ -7,6 +7,8 @@ import 'react-quill-new/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 
+const QUILL_MODULES = { toolbar: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }]] };
+
 function FieldLabel({ children }) {
   return (
     <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -760,16 +762,7 @@ export default function ReadingBuilderForms({ block, onChange }) {
     const correctAnswers = config.correctAnswers || {};
     const blanks =
       templates.join('\n').match(/\{\{([^}]+)\}\}/g)?.map((m) => m.slice(2, -2).trim()) || [];
-    let htmlValue = templates.join('\n').replace(/&nbsp;/g, ' ').replace(/<br\s*\/?>/gi, ' ');
-    if (
-      htmlValue &&
-      !htmlValue.includes('<p>') &&
-      !htmlValue.includes('<p ') &&
-      !htmlValue.includes('<div>') &&
-      !htmlValue.includes('<ul>')
-    ) {
-      htmlValue = templates.map((t) => `<p>${t}</p>`).join('');
-    }
+    const htmlValue = templates.join('\n');
     return (
       <div className="mt-4 flex flex-col gap-4">
         <div>
@@ -781,8 +774,10 @@ export default function ReadingBuilderForms({ block, onChange }) {
             <ReactQuill
               theme="snow"
               value={htmlValue}
-              onChange={(val) => setConfig({ templates: [val] })}
-              modules={{ toolbar: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }]] }}
+              onChange={(val) => {
+                if (val !== htmlValue) setConfig({ templates: [val] });
+              }}
+              modules={QUILL_MODULES}
             />
           </div>
         </div>

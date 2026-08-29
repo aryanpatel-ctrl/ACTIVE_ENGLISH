@@ -40,6 +40,8 @@ import 'react-quill-new/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 
+const QUILL_MODULES = { toolbar: [['bold', 'italic']] };
+
 const SLASH_OPTIONS = [
   { label: 'True / False / Not Given', type: 'TrueFalseNotGiven' },
   { label: 'Yes / No / Not Given', type: 'YesNoNotGiven' },
@@ -360,8 +362,10 @@ export default function ReadingBuilder() {
           <ReactQuill
             theme="snow"
             value={passageHtml}
-            onChange={setPassageHtml}
-            modules={{ toolbar: [['bold', 'italic']] }}
+            onChange={(val) => {
+              if (val !== passageHtml) setPassageHtml(val);
+            }}
+            modules={QUILL_MODULES}
             style={{ height: 370 }}
           />
         </div>
@@ -466,7 +470,7 @@ export default function ReadingBuilder() {
 
       {showPreview ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="flex h-[90vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-xl bg-white">
+          <div className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white">
             <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-6 py-4">
               <div>
                 <h2 className="text-xl font-bold">Test runner preview</h2>

@@ -155,6 +155,7 @@ export default function AdminShell({ children }) {
             type="button"
             variant="ghost"
             size="icon"
+            className="shrink-0"
             onClick={handleLogout}
             title="Log out"
           >
@@ -218,7 +219,7 @@ export default function AdminShell({ children }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1520px] p-4 md:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl p-4 md:p-8">{children}</main>
       </div>
     </div>
   );

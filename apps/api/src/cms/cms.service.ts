@@ -164,7 +164,7 @@ export class CmsService {
       });
 
       return created;
-    });
+    }, { timeout: 30000 });
 
     return {
       success: true,
