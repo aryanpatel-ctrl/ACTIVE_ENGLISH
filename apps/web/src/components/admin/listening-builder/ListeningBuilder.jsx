@@ -24,6 +24,7 @@ import {
   defaultCmsBlockConfig,
   renumberCmsBlocks,
 } from '@ielts/shared';
+import { compressAudioToMp3 } from '@/lib/compress-audio';
 import { uploadCmsAudio } from '@/lib/auth-client';
 import {
   createCmsListeningPart,
@@ -78,11 +79,14 @@ export default function ListeningBuilder() {
     if (!file) return;
     setUploadingAudio(true);
     try {
-      const result = await uploadCmsAudio(file);
+      toast.loading('Compressing audio...', { id: 'audio-upload' });
+      const compressedFile = await compressAudioToMp3(file, 64);
+      toast.loading('Uploading compressed audio...', { id: 'audio-upload' });
+      const result = await uploadCmsAudio(compressedFile);
+      toast.success('Audio compressed & uploaded successfully', { id: 'audio-upload' });
       setAudioUrl(result.url);
-      toast.success('Audio uploaded successfully');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Audio upload failed');
+      } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Audio upload failed', { id: 'audio-upload' });
     } finally {
       setUploadingAudio(false);
       e.target.value = '';
