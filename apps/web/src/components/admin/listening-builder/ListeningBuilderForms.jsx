@@ -724,16 +724,22 @@ export default function ListeningBuilderForms({ block, onChange }) {
     const correctAnswers = config.correctAnswers || {};
     const blanks =
       templates.join('\n').match(/\{\{([^}]+)\}\}/g)?.map((m) => m.slice(2, -2).trim()) || [];
+    const htmlValue = templates.join('\n');
     return (
       <div className="mt-4 flex flex-col gap-4">
         <p className="text-xs text-muted-foreground">
           Type notes. Create a blank with <code>{'{{q1}}'}</code>, <code>{'{{q2}}'}</code>.
         </p>
-        <textarea
-          className="min-h-36 w-full rounded-md border border-input bg-white p-2 font-mono text-sm"
-          value={templates.join('\n')}
-          onChange={(e) => setConfig({ templates: e.target.value.split('\n') })}
-        />
+        <div className="overflow-hidden rounded-md border border-input bg-white">
+          <ReactQuill
+            theme="snow"
+            value={htmlValue}
+            onChange={(val) => {
+              if (val !== htmlValue) setConfig({ templates: [val] });
+            }}
+            modules={QUILL_MODULES}
+          />
+        </div>
         {blanks.length ? (
           <div className="rounded-md border border-border bg-accent/30 p-3">
             <strong className="text-sm">Correct answers</strong>
