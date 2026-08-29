@@ -128,4 +128,45 @@ export class CmsController {
 
 
 
+
+
+  @Get('listening-parts')
+  listListeningParts() {
+    return this.cmsService.listListeningParts();
+  }
+
+  @Get('listening-parts/:id')
+  getListeningPart(@Param('id', ParseUUIDPipe) id: string) {
+    return this.cmsService.getListeningPart(id);
+  }
+
+  @Post('listening-parts')
+  createListeningPart(
+    @Body() dto: CmsListeningPartDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.cmsService.createListeningPart(dto, user.id);
+  }
+
+  @Put('listening-parts/:id')
+  updateListeningPart(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CmsListeningPartDto,
+  ) {
+    return this.cmsService.updateListeningPart(id, dto);
+  }
+
+  @Delete('listening-parts/:id')
+  deleteListeningPart(@Param('id', ParseUUIDPipe) id: string) {
+    return this.cmsService.deleteListeningPart(id);
+  }
+
+  @Post('listening-papers')
+  publishListeningPaper(
+    @Body() dto: CmsPublishListeningPaperDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.cmsService.publishListeningPaper(dto, user.id);
+  }
+
 }
