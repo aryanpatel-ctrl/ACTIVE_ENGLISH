@@ -1,0 +1,133 @@
+name: Deploy to Azure VM
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  ACR_NAME: ${{ vars.AZURE_ACR_NAME }}
+  NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build all workspaces
+        run: npm run build
+
+  build-images:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Log in to Azure with OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Validate deployment settings
+        run: |
+          test -n "$ACR_NAME"
+          test -n "$NEXT_PUBLIC_API_URL"
+
+      - name: Log in to Azure Container Registry
+        run: az acr login --name "$ACR_NAME"
+
+      - name: Resolve registry hostname
+        run: echo "ACR_LOGIN_SERVER=$(az acr show --name "$ACR_NAME" --query loginServer --output tsv)" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.api
+          push: true
+          tags: ${{ env.ACR_LOGIN_SERVER }}/ielts-api:${{ env.IMAGE_TAG }}
+          cache-from: type=gha,scope=ielts-api
+          cache-to: type=gha,mode=max,scope=ielts-api
+
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.web
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ env.NEXT_PUBLIC_API_URL }}
+          tags: ${{ env.ACR_LOGIN_SERVER }}/ielts-web:${{ env.IMAGE_TAG }}
+          cache-from: type=gha,scope=ielts-web
+          cache-to: type=gha,mode=max,scope=ielts-web
+
+  deploy:
+    needs: build-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out deployment files
+        uses: actions/checkout@v4
+
+      - name: Install SSH key
+        uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.AZURE_VM_SSH_KEY }}
+
+      - name: Configure SSH host verification
+        run: |
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "${{ secrets.AZURE_VM_KNOWN_HOSTS }}" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Copy deployment files
+        env:
+          VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          VM_USER: ${{ secrets.AZURE_VM_USER }}
+        run: |
+          ssh "$VM_USER@$VM_HOST" 'mkdir -p /opt/ielts'
+          scp \
+            deploy/docker-compose.production.yml \
+            deploy/Caddyfile \
+            deploy/deploy-vm.sh \
+            "$VM_USER@$VM_HOST:/opt/ielts/"
+
+      - name: Deploy release
+        env:
+          VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          VM_USER: ${{ secrets.AZURE_VM_USER }}
+        run: |
+          ssh "$VM_USER@$VM_HOST" \
+            "chmod +x /opt/ielts/deploy-vm.sh && IMAGE_TAG='$IMAGE_TAG' ACR_NAME='$ACR_NAME' /opt/ielts/deploy-vm.sh"

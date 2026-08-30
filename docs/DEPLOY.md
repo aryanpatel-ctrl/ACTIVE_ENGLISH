@@ -2,6 +2,11 @@
 
 Use this before the first real institute cohort. Local Docker Postgres + Redis is not production.
 
+For the prepared Azure Container Apps + PostgreSQL GitHub Actions deployment,
+follow [`docs/AZURE_CONTAINER_APPS.md`](./AZURE_CONTAINER_APPS.md).
+The VM + Docker Compose deployment remains available as a manual fallback in
+[`docs/AZURE_DEPLOY.md`](./AZURE_DEPLOY.md).
+
 ## Hosting shape
 
 - **Web:** Next.js (`apps/web`) on a HTTPS origin, e.g. `https://cbt.example.com`

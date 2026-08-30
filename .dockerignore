@@ -1,0 +1,17 @@
+.git
+.github
+.cursor
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+**/node_modules
+**/.next
+**/dist
+coverage
+IELTS_SO
+audio
+*.dump
+*.log
+.DS_Store

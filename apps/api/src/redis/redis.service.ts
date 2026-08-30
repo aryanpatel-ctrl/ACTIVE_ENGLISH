@@ -11,7 +11,14 @@ export class RedisService implements OnModuleDestroy {
   readonly enabled: boolean;
 
   constructor(private readonly config: ConfigService) {
-    const url = this.config.get<string>('REDIS_URL') || 'redis://localhost:6379';
+    const url = this.config.get<string>('REDIS_URL');
+    if (!url) {
+      this.client = null;
+      this.enabled = false;
+      this.logger.warn('Redis disabled — REDIS_URL is not configured');
+      return;
+    }
+
     let client: Redis | null = null;
     try {
       client = new Redis(url, {
