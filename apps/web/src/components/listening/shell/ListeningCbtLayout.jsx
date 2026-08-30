@@ -227,6 +227,10 @@ export default function ListeningCbtLayout({
   }, [parts]);
 
   const [activePartIndex, setActivePartIndex] = useState(0);
+  const [playingAudioIndex, setPlayingAudioIndex] = useState(0);
+  const audioRef = useRef(null);
+  
+
 
   useEffect(() => {
     setPassageWidthPct(50);
@@ -245,6 +249,8 @@ export default function ListeningCbtLayout({
   const [passageWidthPct, setPassageWidthPct] = useState(50);
   const [showReview, setShowReview] = useState(false);
   const [submitted, setSubmitted] = useState(Boolean(result));
+  // Is the student actively taking the test (not reviewing)
+  const isTesting = !readOnly && !submitted;
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [candidateName, setCandidateName] = useState('Candidate');
@@ -363,6 +369,7 @@ export default function ListeningCbtLayout({
   }, [serverDeadline]);
 
   useEffect(() => {
+    if (skill === 'listening' && isTesting) return undefined; // Let the audio handle auto-submission
     if (!serverDeadline || readOnly || submitted) return undefined;
     if (secondsLeft > 0) return undefined;
     if (typeof onSubmitAttempt !== 'function') return undefined;
@@ -444,7 +451,15 @@ export default function ListeningCbtLayout({
             <div style={{ fontWeight: 'bold', fontSize: '12px' }}>{candidateName}</div>
             <div className="archive-exam-timer" style={{ fontSize: '12px', fontWeight: 'normal' }}>
               <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
-                {formatTimer(secondsLeft)}
+                {(() => {
+                  if (isTesting) {
+                    const totalAudioTime = parts.reduce((sum, _, idx) => sum + (audioDurations[idx] || 0), 0);
+                    const previousAudioTime = parts.slice(0, playingAudioIndex).reduce((sum, _, idx) => sum + (audioDurations[idx] || 0), 0);
+                    const remaining = Math.max(0, Math.floor(totalAudioTime - (previousAudioTime + currentAudioTime)));
+                    return formatTimer(remaining);
+                  }
+                  return formatTimer(secondsLeft);
+                })()}
               </strong>
             </div>
           </div>
@@ -467,6 +482,49 @@ export default function ListeningCbtLayout({
         ref={contentRef}
         style={{ gridTemplateColumns: hasLeftColumn ? `${passageWidthPct}% 18px auto` : '100%' }}
       >
+        {/* Hidden continuous audio player and metadata pre-loaders for active test mode */}
+      {isTesting && (
+        <div style={{ display: 'none' }}>
+          {parts.map((part, idx) => (
+            <audio
+              key={part.section.id || idx}
+              preload="metadata"
+              src={part.section?.cmsListeningPart?.audioUrl || part.section?.audioUrl}
+              onLoadedMetadata={(e) => {
+                setAudioDurations(prev => ({ ...prev, [idx]: e.target.duration }));
+              }}
+            />
+          ))}
+          
+          {parts[playingAudioIndex] && (
+            <audio
+              key={parts[playingAudioIndex].section?.cmsListeningPart?.audioUrl || parts[playingAudioIndex].section?.audioUrl}
+              ref={audioRef}
+              src={parts[playingAudioIndex].section?.cmsListeningPart?.audioUrl || parts[playingAudioIndex].section?.audioUrl}
+              autoPlay
+              onTimeUpdate={(e) => setCurrentAudioTime(e.target.currentTime)}
+              onEnded={() => {
+                if (playingAudioIndex < parts.length - 1) {
+                  setPlayingAudioIndex(playingAudioIndex + 1);
+                  setActivePartIndex(playingAudioIndex + 1); // Auto-advance the screen to the next part
+                } else {
+                  // Last part finished! Submit the test.
+                  if (typeof onSubmitAttempt === 'function') {
+                    setSubmitting(true);
+                    onSubmitAttempt({ answers }).finally(() => {
+                      setSubmitting(false);
+                      setSubmitted(true);
+                    });
+                  } else {
+                    setSubmitted(true);
+                  }
+                }
+              }}
+            />
+          )}
+        </div>
+      )}
+
         <div className="ielts-reading-part-announcement-container" style={{ margin: '20px 20px 5px' }}>
           {parts.map((part, idx) => {
             const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
@@ -491,7 +549,7 @@ export default function ListeningCbtLayout({
               >
                 <strong>Part {part.partNumber}</strong>
                 <div className="ielts-reading-part-question-count">{range}</div>
-                {idx === activePartIndex && !hasLeftColumn && (
+                {idx === activePartIndex && !hasLeftColumn && !isTesting && (
                   <div style={{ marginTop: '16px' }}>
                     <PartAudioPlayer
                       src={part?.section?.cmsListeningPart?.audioUrl || part?.section?.audioUrl}
@@ -513,7 +571,8 @@ export default function ListeningCbtLayout({
           <div className="test-content">
             {skill === 'listening' ? (
               <div className="ielts-reading-transcript current">
-                <PartAudioPlayer
+                {!isTesting && (
+                  <PartAudioPlayer
                   src={activePart?.section?.cmsListeningPart?.audioUrl || activePart?.section?.audioUrl}
                   title={activePart?.section?.title}
                   partNumber={activePart?.partNumber || 1}
@@ -521,6 +580,7 @@ export default function ListeningCbtLayout({
                   hasNextPart={canGoNextPart}
                   onRequestNextPart={() => goToPart(activePartIndex + 1)}
                 />
+                )}
                 {showTranscript && activePart?.section?.transcriptText ? (
                   <div className="ielts-listening-transcript">
                     <p className="ielts-reading-passage-subhead">
