@@ -4,7 +4,7 @@ import ReadingCbtLayout from '@/components/reading';
 import ListeningCbtLayout from '@/components/listening/shell/ListeningCbtLayout';
 
 export default function CbtExamView({ skill = 'reading', durationMinutes, ...props }) {
-  const listening = skill === 'listening';
+  const listening = skill?.toLowerCase() === 'listening';
   
   if (listening) {
     return (
