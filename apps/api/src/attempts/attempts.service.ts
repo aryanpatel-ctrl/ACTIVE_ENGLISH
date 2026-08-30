@@ -951,8 +951,14 @@ export class AttemptsService implements OnModuleInit {
         answers: true,
         paper: {
           include: {
-            writingPrompts: { orderBy: { taskType: 'asc' } },
-            sections: { orderBy: { orderIndex: 'asc' } },
+            writingPrompts: { 
+              orderBy: { taskType: 'asc' },
+              include: { cmsWritingTask: true }
+            },
+            sections: { 
+              orderBy: { orderIndex: 'asc' },
+              include: { cmsPassage: true, cmsListeningPart: true }
+            },
             paperQuestions: {
               orderBy: { orderIndex: 'asc' },
               include: { question: true },
