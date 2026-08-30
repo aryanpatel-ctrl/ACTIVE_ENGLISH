@@ -234,30 +234,7 @@ export default function ListeningCbtLayout({
   const [gracePeriodStart, setGracePeriodStart] = useState(null);
   const [graceTicker, setGraceTicker] = useState(0);
   
-  useEffect(() => {
-    if (gracePeriodStart && !submitted) {
-      const id = setInterval(() => setGraceTicker(t => t + 1), 1000);
-      return () => clearInterval(id);
-    }
-  }, [gracePeriodStart, submitted]);
-  
-  useEffect(() => {
-    if (isTesting && gracePeriodStart) {
-      const elapsedGrace = Math.floor((Date.now() - gracePeriodStart) / 1000);
-      const remainingGrace = Math.max(0, 60 - elapsedGrace);
-      if (remainingGrace <= 0 && !submitted && !submitting) {
-        if (typeof onSubmitAttempt === 'function') {
-          setSubmitting(true);
-          onSubmitAttempt({ answers }).finally(() => {
-            setSubmitting(false);
-            setSubmitted(true);
-          });
-        } else {
-          setSubmitted(true);
-        }
-      }
-    }
-  }, [isTesting, gracePeriodStart, graceTicker, submitted, submitting, onSubmitAttempt, answers]);
+
 
   
 
@@ -282,6 +259,31 @@ export default function ListeningCbtLayout({
   // Is the student actively taking the test (not reviewing)
   const isTesting = !readOnly && !submitted;
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (gracePeriodStart && !submitted) {
+      const id = setInterval(() => setGraceTicker(t => t + 1), 1000);
+      return () => clearInterval(id);
+    }
+  }, [gracePeriodStart, submitted]);
+  
+  useEffect(() => {
+    if (isTesting && gracePeriodStart) {
+      const elapsedGrace = Math.floor((Date.now() - gracePeriodStart) / 1000);
+      const remainingGrace = Math.max(0, 60 - elapsedGrace);
+      if (remainingGrace <= 0 && !submitted && !submitting) {
+        if (typeof onSubmitAttempt === 'function') {
+          setSubmitting(true);
+          onSubmitAttempt({ answers }).finally(() => {
+            setSubmitting(false);
+            setSubmitted(true);
+          });
+        } else {
+          setSubmitted(true);
+        }
+      }
+    }
+  }, [isTesting, gracePeriodStart, graceTicker, submitted, submitting, onSubmitAttempt, answers]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [candidateName, setCandidateName] = useState('Candidate');
   const contentRef = useRef(null);
