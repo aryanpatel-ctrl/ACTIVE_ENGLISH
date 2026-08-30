@@ -98,7 +98,8 @@ export default function StudentMockDetail() {
 
   const windowState = getMockWindow(data.mockTest, now);
   const badge = mockBadge(data, now);
-  const canStartAttempts = windowState.canStart;
+  const assignmentDone = data.status === 'completed';
+  const canStartAttempts = windowState.canStart && !assignmentDone;
 
   const papers = [
     { key: 'reading', label: 'Reading', paper: data.papers?.reading, band: data.readingBandScore },
@@ -156,7 +157,9 @@ export default function StudentMockDetail() {
 
       {!canStartAttempts ? (
         <section className="rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm text-foreground">
-          {windowState.reason}
+          {assignmentDone
+            ? 'This sitting is complete. Each skill is one attempt — there is no retake on a mock.'
+            : windowState.reason}
         </section>
       ) : null}
 
@@ -199,45 +202,23 @@ export default function StudentMockDetail() {
                 </div>
                 <p className="text-sm font-semibold">{formatBand(item.band)}</p>
               </div>
-              {item.key === 'reading' && item.paper?.id ? (
+              {item.paper?.id && item.band != null ? (
+                <p className="mt-4 text-xs font-medium text-muted-foreground">Submitted</p>
+              ) : item.paper?.id && canStartAttempts ? (
                 <Button
                   className="mt-4"
                   size="sm"
-                  disabled={Boolean(starting) || !canStartAttempts}
-                  onClick={() => handleStartSkill('reading')}
+                  disabled={Boolean(starting)}
+                  onClick={() => handleStartSkill(item.key)}
                 >
-                  {starting === 'reading'
+                  {starting === item.key
                     ? 'Starting…'
-                    : data.readingBandScore != null
-                      ? 'Retake Reading'
-                      : 'Start Reading attempt'}
+                    : `Start ${item.label.split(' ')[0]} attempt`}
                 </Button>
-              ) : item.key === 'listening' && item.paper?.id ? (
-                <Button
-                  className="mt-4"
-                  size="sm"
-                  disabled={Boolean(starting) || !canStartAttempts}
-                  onClick={() => handleStartSkill('listening')}
-                >
-                  {starting === 'listening'
-                    ? 'Starting…'
-                    : data.listeningBandScore != null
-                      ? 'Retake Listening'
-                      : 'Start Listening attempt'}
-                </Button>
-              ) : item.key === 'writing' && item.paper?.id ? (
-                <Button
-                  className="mt-4"
-                  size="sm"
-                  disabled={Boolean(starting) || !canStartAttempts}
-                  onClick={() => handleStartSkill('writing')}
-                >
-                  {starting === 'writing'
-                    ? 'Starting…'
-                    : data.writingBandScore != null
-                      ? 'Retake Writing'
-                      : 'Start Writing attempt'}
-                </Button>
+              ) : item.paper?.id ? (
+                <p className="mt-4 text-xs text-muted-foreground">
+                  {assignmentDone ? 'Sitting closed' : windowState.reason}
+                </p>
               ) : (
                 <p className="mt-4 text-xs text-muted-foreground">
                   {item.key === 'writing'

@@ -1,9 +1,20 @@
-const ACCESS_KEY = 'ielts_access_token';
-const REFRESH_KEY = 'ielts_refresh_token';
 const USER_KEY = 'ielts_auth_user';
+const CSRF_KEY = 'ielts_csrf';
+const LEGACY_ACCESS_KEY = 'ielts_access_token';
+const LEGACY_REFRESH_KEY = 'ielts_refresh_token';
 
 export function getApiBaseUrl() {
   return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+}
+
+function readCsrf() {
+  if (typeof window === 'undefined') return '';
+  return sessionStorage.getItem(CSRF_KEY) || '';
+}
+
+function storeCsrf(token) {
+  if (typeof window === 'undefined' || !token) return;
+  sessionStorage.setItem(CSRF_KEY, token);
 }
 
 export function getStoredAuth() {
@@ -11,35 +22,62 @@ export function getStoredAuth() {
     return { accessToken: null, refreshToken: null, user: null };
   }
 
-  const accessToken = localStorage.getItem(ACCESS_KEY);
-  const refreshToken = localStorage.getItem(REFRESH_KEY);
   const rawUser = localStorage.getItem(USER_KEY);
   let user = null;
-
   try {
     user = rawUser ? JSON.parse(rawUser) : null;
   } catch {
     user = null;
   }
 
-  return { accessToken, refreshToken, user };
+  return {
+    accessToken: null,
+    refreshToken: null,
+    user,
+    csrfToken: readCsrf(),
+  };
 }
 
-export function storeAuth({ user, tokens }) {
-  localStorage.setItem(ACCESS_KEY, tokens.accessToken);
-  localStorage.setItem(REFRESH_KEY, tokens.refreshToken);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
+export function storeAuth({ user, csrfToken }) {
+  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+  if (csrfToken) storeCsrf(csrfToken);
+  localStorage.removeItem(LEGACY_ACCESS_KEY);
+  localStorage.removeItem(LEGACY_REFRESH_KEY);
 }
 
 export function clearAuth() {
-  localStorage.removeItem(ACCESS_KEY);
-  localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(USER_KEY);
+  localStorage.removeItem(LEGACY_ACCESS_KEY);
+  localStorage.removeItem(LEGACY_REFRESH_KEY);
+  sessionStorage.removeItem(CSRF_KEY);
+}
+
+function jsonError(data, fallback) {
+  return Array.isArray(data?.message)
+    ? data.message.join(', ')
+    : data?.message || fallback;
+}
+
+async function ensureCsrfToken() {
+  if (readCsrf()) return readCsrf();
+  const response = await fetch(`${getApiBaseUrl()}/api/auth/csrf`, {
+    credentials: 'include',
+  });
+  const data = await response.json().catch(() => ({}));
+  if (data.csrfToken) storeCsrf(data.csrfToken);
+  return data.csrfToken || '';
+}
+
+function withCsrfHeaders(headers = {}, csrfToken) {
+  const next = { ...headers };
+  if (csrfToken) next['x-csrf-token'] = csrfToken;
+  return next;
 }
 
 export async function loginRequest(email, password) {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/login`, {
     method: 'POST',
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
@@ -47,106 +85,97 @@ export async function loginRequest(email, password) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    const message = Array.isArray(data.message)
-      ? data.message.join(', ')
-      : data.message || 'Login failed';
-    throw new Error(message);
+    throw new Error(jsonError(data, 'Login failed'));
   }
 
+  storeAuth(data);
   return data;
 }
 
-export async function fetchMe(accessToken) {
+export async function fetchMe() {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/me`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
+    credentials: 'include',
   });
 
   if (response.status === 401) {
-    const nextAccessToken = await refreshAccessToken();
-    if (!nextAccessToken) {
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) {
       throw new Error('Session expired');
     }
     const retry = await fetch(`${getApiBaseUrl()}/api/auth/me`, {
-      headers: {
-        Authorization: `Bearer ${nextAccessToken}`,
-      },
+      credentials: 'include',
     });
     if (!retry.ok) {
       throw new Error('Session expired');
     }
-    return retry.json();
+  const data = await retry.json();
+    const { csrfToken, ...user } = data;
+    storeAuth({ user, csrfToken });
+    return data;
   }
 
   if (!response.ok) {
     throw new Error('Session expired');
   }
 
-  return response.json();
+  const data = await response.json();
+  const { csrfToken, ...user } = data;
+  storeAuth({ user, csrfToken });
+  return data;
 }
 
 export async function refreshAccessToken() {
-  const { refreshToken, user } = getStoredAuth();
-  if (!refreshToken) return null;
-
+  const csrfToken = await ensureCsrfToken();
   const response = await fetch(`${getApiBaseUrl()}/api/auth/refresh`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
+    credentials: 'include',
+    headers: withCsrfHeaders({ 'Content-Type': 'application/json' }, csrfToken),
+    body: JSON.stringify({}),
   });
   if (!response.ok) return null;
 
-  const data = await response.json();
-  const tokens = data.tokens ?? data;
-  if (!tokens.accessToken || !tokens.refreshToken) return null;
-  storeAuth({ user: data.user ?? user, tokens });
-  return tokens.accessToken;
+  const data = await response.json().catch(() => ({}));
+  storeAuth(data);
+  return true;
 }
 
 export async function logoutRequest() {
-  const { refreshToken } = getStoredAuth();
-  if (refreshToken) {
-    try {
-      await fetch(`${getApiBaseUrl()}/api/auth/logout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
-      });
-    } catch {
-      // ignore network errors on logout
-    }
+  try {
+    await fetch(`${getApiBaseUrl()}/api/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+  } catch {
+    // ignore network errors on logout
   }
   clearAuth();
 }
 
 async function apiFetch(path, options = {}, allowRefresh = true) {
-  const { accessToken } = getStoredAuth();
-  if (!accessToken) {
-    throw new Error('Not authenticated');
-  }
+  const csrfToken = await ensureCsrfToken();
+  const headers = {
+    ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+    ...withCsrfHeaders(options.headers || {}, csrfToken),
+  };
 
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-      ...(options.headers || {}),
-    },
+    credentials: 'include',
+    headers,
   });
 
   if (response.status === 401 && allowRefresh) {
-    const nextAccessToken = await refreshAccessToken();
-    if (nextAccessToken) return apiFetch(path, options, false);
+    const refreshed = await refreshAccessToken();
+    if (refreshed) return apiFetch(path, options, false);
     clearAuth();
+    throw new Error('Session expired');
   }
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = Array.isArray(data.message)
-      ? data.message.join(', ')
-      : data.message || 'Request failed';
-    throw new Error(message);
+    throw new Error(jsonError(data, 'Request failed'));
   }
 
   return data;
@@ -268,40 +297,31 @@ export function publishCmsWritingPaper(payload) {
 }
 
 export async function uploadCmsImage(file) {
-  const { accessToken } = getStoredAuth();
-  if (!accessToken) {
-    throw new Error('Not authenticated');
-  }
-
-  const post = async (token) => {
+  const csrfToken = await ensureCsrfToken();
+  const post = () => {
     const body = new FormData();
     body.append('file', file);
-    const response = await fetch(`${getApiBaseUrl()}/api/cms/uploads/image`, {
+    return fetch(`${getApiBaseUrl()}/api/cms/uploads/image`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
+      headers: withCsrfHeaders({}, csrfToken),
       body,
     });
-    const data = await response.json().catch(() => ({}));
-    return { response, data };
   };
 
-  let { response, data } = await post(accessToken);
+  let response = await post();
   if (response.status === 401) {
-    const nextAccessToken = await refreshAccessToken();
-    if (!nextAccessToken) {
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) {
       clearAuth();
       throw new Error('Session expired');
     }
-    ({ response, data } = await post(nextAccessToken));
+    response = await post();
   }
-
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = Array.isArray(data.message)
-      ? data.message.join(', ')
-      : data.message || 'Image upload failed';
-    throw new Error(message);
+    throw new Error(jsonError(data, 'Image upload failed'));
   }
-
   return data;
 }
 
@@ -476,39 +496,108 @@ export function publishCmsListeningPaper(payload) {
 }
 
 export async function uploadCmsAudio(file) {
-  const { accessToken } = getStoredAuth();
-  if (!accessToken) {
-    throw new Error('Not authenticated');
-  }
-
-  const post = async (token) => {
+  const csrfToken = await ensureCsrfToken();
+  const post = () => {
     const body = new FormData();
     body.append('file', file);
-    const response = await fetch(`${getApiBaseUrl()}/api/cms/uploads/audio`, {
+    return fetch(`${getApiBaseUrl()}/api/cms/uploads/audio`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
+      headers: withCsrfHeaders({}, csrfToken),
       body,
     });
-    const data = await response.json().catch(() => ({}));
-    return { response, data };
   };
 
-  let { response, data } = await post(accessToken);
+  let response = await post();
   if (response.status === 401) {
-    const nextAccessToken = await refreshAccessToken();
-    if (!nextAccessToken) {
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) {
       clearAuth();
       throw new Error('Session expired');
     }
-    ({ response, data } = await post(nextAccessToken));
+    response = await post();
   }
-
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = Array.isArray(data.message)
-      ? data.message.join(', ')
-      : data.message || 'Audio upload failed';
-    throw new Error(message);
+    throw new Error(jsonError(data, 'Audio upload failed'));
   }
-
   return data;
+}
+
+export function forgotPasswordRequest(email) {
+  return fetch(`${getApiBaseUrl()}/api/auth/forgot-password`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  }).then(async (response) => {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(jsonError(data, 'Could not send reset email'));
+    return data;
+  });
+}
+
+export function resetPasswordRequest(token, password) {
+  return fetch(`${getApiBaseUrl()}/api/auth/reset-password`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, password }),
+  }).then(async (response) => {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(jsonError(data, 'Could not reset password'));
+    return data;
+  });
+}
+
+export function updateProfile(payload) {
+  return apiFetch('/api/auth/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function changePassword(payload) {
+  return apiFetch('/api/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updatePaper(paperId, payload) {
+  return apiFetch(`/api/papers/${paperId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function heartbeatAttempt(attemptId) {
+  return apiFetch(`/api/attempts/${attemptId}/heartbeat`, { method: 'POST' });
+}
+
+export function leaveAttempt(attemptId) {
+  return apiFetch(`/api/attempts/${attemptId}/leave`, { method: 'POST' });
+}
+
+export function beaconLeaveAttempt(attemptId) {
+  if (typeof navigator === 'undefined' || !attemptId) return;
+  const csrf = readCsrf();
+  const url = `${getApiBaseUrl()}/api/attempts/${attemptId}/leave?csrf=${encodeURIComponent(csrf)}`;
+  try {
+    navigator.sendBeacon(url, new Blob(['{}'], { type: 'application/json' }));
+  } catch {
+    void leaveAttempt(attemptId);
+  }
+}
+
+export function getAdminStudent(studentId) {
+  return apiFetch(`/api/admin/students/${studentId}`);
+}
+
+export function getAdminAttempt(attemptId) {
+  return apiFetch(`/api/admin/attempts/${attemptId}`);
+}
+
+export function getFacultySkillResults() {
+  return apiFetch('/api/faculty/results');
 }

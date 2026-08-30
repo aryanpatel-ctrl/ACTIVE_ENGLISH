@@ -380,6 +380,8 @@ export default function MockResults({ mockId }) {
                 <th className="px-4 py-3 font-semibold">Attempt</th>
                 <th className="px-4 py-3 font-semibold">Writing review</th>
                 <th className="px-4 py-3 font-semibold">Submitted</th>
+                <th className="px-4 py-3 font-semibold">Integrity</th>
+                <th className="px-4 py-3 font-semibold">Sittings</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -429,11 +431,32 @@ export default function MockResults({ mockId }) {
                     <td className="px-4 py-3 text-muted-foreground">
                       {formatSubmitted(student.submittedAt)}
                     </td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {student.integrity?.leaveCount ?? 0} leaves
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {['reading', 'listening', 'writing'].map((skill) => {
+                          const sitting = student.attempts?.[skill];
+                          if (!sitting) return null;
+                          return (
+                            <Button key={skill} asChild size="sm" variant="ghost">
+                              <Link href={`/admin/attempts/${sitting.id}`}>
+                                {skill[0].toUpperCase()}
+                              </Link>
+                            </Button>
+                          );
+                        })}
+                        <Button asChild size="sm" variant="secondary">
+                          <Link href={`/admin/users/${student.studentId}`}>Student</Link>
+                        </Button>
+                      </div>
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={8} className="px-6 py-16 text-center">
+                  <td colSpan={11} className="px-6 py-16 text-center">
                     <UsersRound className="mx-auto mb-3 size-7 text-muted-foreground" />
                     <p className="font-semibold">No students match these filters</p>
                   </td>

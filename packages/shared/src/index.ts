@@ -35,4 +35,5 @@ export {
   readingBandFromRaw,
   listeningBandFromRaw,
   bandFromSkill,
+  averageIeltsBands,
 } from './band-scores';

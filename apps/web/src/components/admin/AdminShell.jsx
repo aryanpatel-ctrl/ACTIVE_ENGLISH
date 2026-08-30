@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { UserRole } from '@ielts/shared';
 import { adminNavGroups, adminNavigation } from '@/config/admin-navigation';
-import { fetchMe, getStoredAuth, logoutRequest } from '@/lib/auth-client';
+import { fetchMe, logoutRequest } from '@/lib/auth-client';
 import { cn } from '@/lib/cn';
 import SiteLogo from '@/components/ui/SiteLogo';
 import { Button } from '@/components/ui/button';
@@ -37,14 +37,8 @@ export default function AdminShell({ children }) {
     let cancelled = false;
 
     async function boot() {
-      const stored = getStoredAuth();
-      if (!stored.accessToken) {
-        router.replace('/login');
-        return;
-      }
-
       try {
-        const me = await fetchMe(stored.accessToken);
+        const me = await fetchMe();
         if (cancelled) return;
         if (me.role !== UserRole.ADMIN) {
           router.replace('/login');

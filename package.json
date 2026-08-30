@@ -20,7 +20,8 @@
     "db:deploy": "npm run prisma:deploy -w @ielts/api",
     "db:seed": "npm run prisma:seed -w @ielts/api",
     "db:setup": "npm run build -w @ielts/shared && npm run db:deploy && npm run db:seed",
-    "qa:grading": "npm run build -w @ielts/shared && node scripts/qa-grading-aggressive.mjs"
+    "qa:grading": "npm run build -w @ielts/shared && node scripts/qa-grading-aggressive.mjs",
+    "test": "npm run test -w @ielts/shared"
   },
   "engines": {
     "node": ">=20"

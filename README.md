@@ -73,10 +73,11 @@ The authenticated `/admin` workspace includes:
 - paper library with CBT preview
 - four-skill mock-test drafts, audience assignment, scheduling, and server-authoritative readiness blockers
 
-The web UI uses Tailwind CSS and shadcn-style primitives with lucide-react, React Hook Form + Zod, Recharts, and dnd-kit. Mock launch requires published Reading + Listening papers (Writing slots optional until Phase 4).
+The web UI uses Tailwind CSS and shadcn-style primitives with lucide-react, React Hook Form + Zod, Recharts, and dnd-kit. Mock launch requires published Reading, Listening, and combined Writing papers.
 
 ## Product rules
 
 - Online-only (no offline exam mode)
-- Server-authoritative timers (Phase 3)
-- See `docs/PROGRESS.md` for the full phased plan
+- Server-authoritative timers
+- Sessions: httpOnly cookies + CSRF (not localStorage JWTs)
+- See `docs/PROGRESS.md` for current status and `docs/DEPLOY.md` for production env

@@ -8,10 +8,11 @@ import WritingCbtLayout from '@/components/writing/WritingCbtLayout';
 import {
   autosaveAttemptAnswers,
   autosaveAttemptEssay,
+  beaconLeaveAttempt,
   fetchMe,
   getAttempt,
   getAttemptRemaining,
-  getStoredAuth,
+  heartbeatAttempt,
   logoutRequest,
   startAttempt,
   submitAttempt,
@@ -36,6 +37,8 @@ export default function StudentAttemptPage() {
   const essayPendingRef = useRef(null);
   const flushTimerRef = useRef(null);
   const onlineRef = useRef(true);
+  const submittedRef = useRef(false);
+  const leaveTimerRef = useRef(null);
 
   const integrityEnabled =
     Boolean(attemptId) && attempt?.status === 'in_progress' && !result;
@@ -117,14 +120,8 @@ export default function StudentAttemptPage() {
     let cancelled = false;
 
     async function boot() {
-      const stored = getStoredAuth();
-      if (!stored.accessToken) {
-        router.replace('/login');
-        return;
-      }
-
       try {
-        const me = await fetchMe(stored.accessToken);
+        const me = await fetchMe();
         if (cancelled) return;
         if (me.role !== UserRole.STUDENT) {
           router.replace('/login');
@@ -194,6 +191,39 @@ export default function StudentAttemptPage() {
     return () => clearInterval(id);
   }, [attemptId, attempt?.status, result]);
 
+  useEffect(() => {
+    if (!attemptId || result || attempt?.status !== 'in_progress') return undefined;
+    void heartbeatAttempt(attemptId).catch(() => {});
+    const id = setInterval(() => {
+      void heartbeatAttempt(attemptId).catch(() => {});
+    }, 20_000);
+
+    function onPageHide() {
+      if (submittedRef.current) return;
+      beaconLeaveAttempt(attemptId);
+    }
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('beforeunload', onPageHide);
+
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('beforeunload', onPageHide);
+      if (submittedRef.current) return;
+      if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = setTimeout(() => {
+        beaconLeaveAttempt(attemptId);
+      }, 750);
+    };
+  }, [attemptId, attempt?.status, result]);
+
+  useEffect(() => {
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+  }, [attemptId]);
+
   useEffect(
     () => () => {
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
@@ -236,6 +266,7 @@ export default function StudentAttemptPage() {
       await flushAnswers();
     }
     const data = await submitAttempt(attemptId);
+    submittedRef.current = true;
     setAttempt(data);
     setResult({
       rawScore: data.rawScore,
@@ -261,6 +292,25 @@ export default function StudentAttemptPage() {
       <div style={{ padding: 24, fontFamily: 'Georgia, Times New Roman, serif' }}>
         {loading ? <p>Loading attempt…</p> : null}
         {error ? <p style={{ color: 'darkred' }}>{error}</p> : null}
+      </div>
+    );
+  }
+
+  if (attempt.status === 'expired') {
+    return (
+      <div style={{ padding: 48, fontFamily: 'Georgia, Times New Roman, serif', textAlign: 'center' }}>
+        <h1 style={{ fontSize: 22, marginBottom: 12 }}>This sitting has ended</h1>
+        <p style={{ color: '#555', marginBottom: 24 }}>
+          Leaving the exam or opening an old attempt link closes that sitting. Start again from
+          practice or your mock.
+        </p>
+        <button
+          type="button"
+          onClick={() => void handleRetake()}
+          style={{ padding: '10px 18px', cursor: 'pointer' }}
+        >
+          Start a new sitting
+        </button>
       </div>
     );
   }

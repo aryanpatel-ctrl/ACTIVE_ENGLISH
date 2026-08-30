@@ -41,6 +41,22 @@ export class AttemptsController {
     return this.attemptsService.remaining(user.id, id);
   }
 
+  @Post(':id/heartbeat')
+  heartbeat(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.attemptsService.heartbeat(user.id, id);
+  }
+
+  @Post(':id/leave')
+  leave(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.attemptsService.leave(user.id, id);
+  }
+
   @Get(':id')
   getById(
     @CurrentUser() user: RequestUser,

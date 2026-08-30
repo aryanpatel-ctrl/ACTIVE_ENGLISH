@@ -38,14 +38,6 @@ export class UpdateMockTestDto {
   writingPaperId?: string | null;
 
   @IsOptional()
-  @IsUUID()
-  writing1PaperId?: string | null;
-
-  @IsOptional()
-  @IsUUID()
-  writing2PaperId?: string | null;
-
-  @IsOptional()
   @IsDateString()
   scheduledLaunchAt?: string | null;
 

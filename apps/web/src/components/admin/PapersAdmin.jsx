@@ -10,7 +10,7 @@ import {
   FileJson2,
   Search,
 } from 'lucide-react';
-import { listPapers } from '@/lib/auth-client';
+import { listPapers, updatePaper } from '@/lib/auth-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -40,6 +40,7 @@ export default function PapersAdmin() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,6 +57,21 @@ export default function PapersAdmin() {
       setLoading(false);
     }
   }, [page, search, skill, status]);
+
+  const changePaperStatus = async (paper, nextStatus) => {
+    setBusyId(paper.id);
+    try {
+      await updatePaper(paper.id, { status: nextStatus });
+      toast.success(
+        nextStatus === 'archived' ? 'Paper archived' : 'Paper published',
+      );
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not update paper');
+    } finally {
+      setBusyId('');
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(load, search ? 250 : 0);
@@ -165,9 +181,32 @@ export default function PapersAdmin() {
                         <Badge variant={paper.status === 'published' ? 'success' : paper.status === 'archived' ? 'outline' : 'warning'}>{paper.status}</Badge>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button asChild variant="secondary" size="sm">
-                          <Link href={`/admin/papers/${paper.id}/preview`}><Eye /> Preview CBT</Link>
-                        </Button>
+                        <div className="flex justify-end gap-2">
+                          {paper.status === 'published' ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={busyId === paper.id}
+                              onClick={() => changePaperStatus(paper, 'archived')}
+                            >
+                              Archive
+                            </Button>
+                          ) : paper.status === 'archived' ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={busyId === paper.id}
+                              onClick={() => changePaperStatus(paper, 'published')}
+                            >
+                              Publish
+                            </Button>
+                          ) : null}
+                          <Button asChild variant="secondary" size="sm">
+                            <Link href={`/admin/papers/${paper.id}/preview`}><Eye /> Preview CBT</Link>
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );

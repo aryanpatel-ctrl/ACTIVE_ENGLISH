@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { UserRole } from '@ielts/shared';
-import { fetchMe, getStoredAuth, logoutRequest, startAttempt } from '@/lib/auth-client';
+import { fetchMe, logoutRequest, startAttempt } from '@/lib/auth-client';
 
 /**
  * Opening a practice paper starts a fresh timed attempt.
@@ -19,14 +19,8 @@ export default function StudentPracticePaperPage() {
     let cancelled = false;
 
     async function boot() {
-      const stored = getStoredAuth();
-      if (!stored.accessToken) {
-        router.replace('/login');
-        return;
-      }
-
       try {
-        const me = await fetchMe(stored.accessToken);
+        const me = await fetchMe();
         if (cancelled) return;
         if (me.role !== UserRole.STUDENT) {
           router.replace('/login');

@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
 import { UserRole } from '@ielts/shared';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -27,5 +27,15 @@ export class AdminOverviewController {
       pageSize: pageSize ? Number(pageSize) : 30,
       action,
     });
+  }
+
+  @Get('students/:id')
+  getStudent(@Param('id', ParseUUIDPipe) id: string) {
+    return this.overviewService.getStudent(id);
+  }
+
+  @Get('attempts/:id')
+  getAttempt(@Param('id', ParseUUIDPipe) id: string) {
+    return this.overviewService.getAttempt(id);
   }
 }

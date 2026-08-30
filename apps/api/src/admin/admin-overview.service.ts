@@ -1,10 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { MockTestStatus, PaperSkill } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AttemptsService } from '../attempts/attempts.service';
 
 @Injectable()
 export class AdminOverviewService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly attempts: AttemptsService,
+  ) {}
 
   async getOverview() {
     const [
@@ -236,5 +240,74 @@ export class AdminOverviewService {
         pageCount: Math.max(1, Math.ceil(total / pageSize)),
       },
     };
+  }
+
+  async getStudent(studentId: string) {
+    const student = await this.prisma.user.findUnique({
+      where: { id: studentId },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        role: true,
+        status: true,
+        createdAt: true,
+      },
+    });
+    if (!student || student.role !== 'student') {
+      throw new NotFoundException('Student not found');
+    }
+
+    const [attempts, assignments] = await Promise.all([
+      this.prisma.testAttempt.findMany({
+        where: { studentId },
+        orderBy: { startedAt: 'desc' },
+        include: {
+          paper: { select: { id: true, title: true, skill: true } },
+          mockTest: { select: { id: true, title: true } },
+          _count: { select: { integrityEvents: true } },
+        },
+      }),
+      this.prisma.mockTestAssignment.findMany({
+        where: { studentId },
+        orderBy: { updatedAt: 'desc' },
+        include: {
+          mockTest: { select: { id: true, title: true, status: true } },
+        },
+      }),
+    ]);
+
+    return {
+      student,
+      attempts: attempts.map((row) => ({
+        id: row.id,
+        status: row.status,
+        startedAt: row.startedAt,
+        submittedAt: row.submittedAt,
+        rawScore: row.rawScore == null ? null : Number(row.rawScore),
+        maxScore: row.maxScore == null ? null : Number(row.maxScore),
+        bandScore: row.bandScore == null ? null : Number(row.bandScore),
+        paper: row.paper,
+        mockTest: row.mockTest,
+        integrityEventCount: row._count.integrityEvents,
+      })),
+      assignments: assignments.map((row) => ({
+        id: row.id,
+        status: row.status,
+        readingBandScore:
+          row.readingBandScore == null ? null : Number(row.readingBandScore),
+        listeningBandScore:
+          row.listeningBandScore == null ? null : Number(row.listeningBandScore),
+        writingBandScore:
+          row.writingBandScore == null ? null : Number(row.writingBandScore),
+        overallBandScore:
+          row.overallBandScore == null ? null : Number(row.overallBandScore),
+        mockTest: row.mockTest,
+      })),
+    };
+  }
+
+  getAttempt(attemptId: string) {
+    return this.attempts.getForStaff(attemptId);
   }
 }

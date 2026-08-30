@@ -6,10 +6,11 @@ import {
 import {
   MockAssignmentStatus,
   MockTestStatus,
-  PaperSkill,
+  NotificationType,
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
 import {
   AudienceMode,
   CreateMockTestDto,
@@ -29,8 +30,6 @@ const slotDefinitions = [
   { field: 'readingPaperId', relation: 'readingPaper', skill: 'reading' },
   { field: 'listeningPaperId', relation: 'listeningPaper', skill: 'listening' },
   { field: 'writingPaperId', relation: 'writingPaper', skill: 'writing' },
-  { field: 'writing1PaperId', relation: 'writing1Paper', skill: 'writing_task1' },
-  { field: 'writing2PaperId', relation: 'writing2Paper', skill: 'writing_task2' },
 ] as const;
 
 type SlotField = (typeof slotDefinitions)[number]['field'];
@@ -44,7 +43,10 @@ export type ReadinessBlocker = {
 
 @Injectable()
 export class MockTestsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mail: MailService,
+  ) {}
 
   async list(query: ListMockTestsQueryDto) {
     const search = query.search?.trim();
@@ -105,8 +107,6 @@ export class MockTestsService {
           readingPaper: { select: paperSummarySelect },
           listeningPaper: { select: paperSummarySelect },
           writingPaper: { select: paperSummarySelect },
-          writing1Paper: { select: paperSummarySelect },
-          writing2Paper: { select: paperSummarySelect },
           createdBy: {
             select: { id: true, fullName: true, email: true },
           },
@@ -147,8 +147,6 @@ export class MockTestsService {
         readingPaper: { select: paperSummarySelect },
         listeningPaper: { select: paperSummarySelect },
         writingPaper: { select: paperSummarySelect },
-        writing1Paper: { select: paperSummarySelect },
-        writing2Paper: { select: paperSummarySelect },
       },
     });
     if (!mockTest) {
@@ -170,23 +168,69 @@ export class MockTestsService {
       },
     });
 
+    const attempts = await this.prisma.testAttempt.findMany({
+      where: { mockTestId: id },
+      select: {
+        id: true,
+        studentId: true,
+        status: true,
+        paper: { select: { skill: true } },
+        _count: {
+          select: {
+            integrityEvents: true,
+          },
+        },
+        integrityEvents: {
+          where: { eventType: { in: ['visibility_hidden', 'window_blur'] } },
+          select: { id: true },
+        },
+      },
+      orderBy: { startedAt: 'desc' },
+    });
+
     const toNumber = (value: Prisma.Decimal | number | null | undefined) =>
       value == null ? null : Number(value);
 
-    const students = assignments.map((assignment) => ({
-      assignmentId: assignment.id,
-      studentId: assignment.student.id,
-      fullName: assignment.student.fullName,
-      email: assignment.student.email,
-      accountStatus: assignment.student.status,
-      status: assignment.status,
-      readingBandScore: toNumber(assignment.readingBandScore),
-      listeningBandScore: toNumber(assignment.listeningBandScore),
-      writingBandScore: toNumber(assignment.writingBandScore),
-      overallBandScore: toNumber(assignment.overallBandScore),
-      writingReviewStatus: assignment.writingReviewStatus,
-      submittedAt: assignment.submittedAt,
-    }));
+    const students = assignments.map((assignment) => {
+      const studentAttempts = attempts.filter(
+        (row) => row.studentId === assignment.student.id,
+      );
+      const bySkill = (skill: string) =>
+        studentAttempts.find((row) => row.paper.skill === skill) ?? null;
+      const summarize = (row: (typeof studentAttempts)[number] | null) =>
+        row
+          ? {
+              id: row.id,
+              status: row.status,
+              leaveCount: row.integrityEvents.length,
+            }
+          : null;
+      return {
+        assignmentId: assignment.id,
+        studentId: assignment.student.id,
+        fullName: assignment.student.fullName,
+        email: assignment.student.email,
+        accountStatus: assignment.student.status,
+        status: assignment.status,
+        readingBandScore: toNumber(assignment.readingBandScore),
+        listeningBandScore: toNumber(assignment.listeningBandScore),
+        writingBandScore: toNumber(assignment.writingBandScore),
+        overallBandScore: toNumber(assignment.overallBandScore),
+        writingReviewStatus: assignment.writingReviewStatus,
+        submittedAt: assignment.submittedAt,
+        attempts: {
+          reading: summarize(bySkill('reading')),
+          listening: summarize(bySkill('listening')),
+          writing: summarize(bySkill('writing')),
+        },
+        integrity: {
+          leaveCount: studentAttempts.reduce(
+            (sum, row) => sum + row.integrityEvents.length,
+            0,
+          ),
+        },
+      };
+    });
 
     const assigned = students.length;
     const attempted = students.filter(
@@ -284,8 +328,6 @@ export class MockTestsService {
           readingPaperId: dto.readingPaperId,
           listeningPaperId: dto.listeningPaperId,
           writingPaperId: dto.writingPaperId,
-          writing1PaperId: dto.writing1PaperId,
-          writing2PaperId: dto.writing2PaperId,
           scheduledLaunchAt: dto.scheduledLaunchAt
             ? new Date(dto.scheduledLaunchAt)
             : undefined,
@@ -349,8 +391,6 @@ export class MockTestsService {
           readingPaperId: dto.readingPaperId,
           listeningPaperId: dto.listeningPaperId,
           writingPaperId: dto.writingPaperId,
-          writing1PaperId: dto.writing1PaperId,
-          writing2PaperId: dto.writing2PaperId,
           scheduledLaunchAt:
             dto.scheduledLaunchAt === undefined
               ? undefined
@@ -406,8 +446,6 @@ export class MockTestsService {
         readingPaper: { select: paperSummarySelect },
         listeningPaper: { select: paperSummarySelect },
         writingPaper: { select: paperSummarySelect },
-        writing1Paper: { select: paperSummarySelect },
-        writing2Paper: { select: paperSummarySelect },
         _count: { select: { assignments: true } },
       },
     });
@@ -416,10 +454,10 @@ export class MockTestsService {
     }
 
     const blockers: ReadinessBlocker[] = [];
-    // Writing is optional until Phase 4. Reading/Listening are required for launch.
     const requiredForLaunch = new Set<SlotField>([
       'readingPaperId',
       'listeningPaperId',
+      'writingPaperId',
     ]);
 
     const slots = slotDefinitions.map((definition) => {
@@ -523,7 +561,43 @@ export class MockTestsService {
       },
     });
 
+    await this.notifyAssignedStudents(id, mockTest.title);
+
     return mockTest;
+  }
+
+  private async notifyAssignedStudents(mockTestId: string, title: string) {
+    const assignments = await this.prisma.mockTestAssignment.findMany({
+      where: { mockTestId },
+      include: {
+        student: { select: { id: true, email: true, fullName: true } },
+      },
+    });
+    if (!assignments.length) return;
+
+    const appUrl =
+      process.env.WEB_APP_URL ?? 'http://localhost:3000';
+
+    await this.prisma.notification.createMany({
+      data: assignments.map((row) => ({
+        userId: row.student.id,
+        type: NotificationType.mock_test_assigned,
+        title: 'Mock test assigned',
+        message: `${title} is ready. Reading, Listening, and Writing are required.`,
+        linkUrl: `/student/mocks/${row.id}`,
+        metadata: { mockTestId, assignmentId: row.id },
+      })),
+    });
+
+    await Promise.all(
+      assignments.map((row) =>
+        this.mail.send({
+          to: row.student.email,
+          subject: `Mock assigned: ${title}`,
+          text: `Hi ${row.student.fullName},\n\n${title} has been assigned to you. Open it here:\n${appUrl}/student/mocks/${row.id}\n`,
+        }),
+      ),
+    );
   }
 
   async cancel(id: string, actorId: string) {

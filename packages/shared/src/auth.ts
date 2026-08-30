@@ -20,7 +20,8 @@ export type AuthTokens = {
 
 export type LoginResponse = {
   user: AuthUser;
-  tokens: AuthTokens;
+  csrfToken: string;
+  tokens?: AuthTokens;
 };
 
 export type ApiErrorBody = {

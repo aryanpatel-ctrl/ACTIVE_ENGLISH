@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   PenLine,
   Trophy,
+  UserRound,
 } from 'lucide-react';
 
 export const studentNavigation = [
@@ -14,4 +15,5 @@ export const studentNavigation = [
   { href: '/student/listening', label: 'Practice Listening', icon: Headphones },
   { href: '/student/writing', label: 'Practice Writing', icon: PenLine },
   { href: '/student/results', label: 'Results', icon: Trophy },
+  { href: '/student/profile', label: 'Profile', icon: UserRound },
 ];

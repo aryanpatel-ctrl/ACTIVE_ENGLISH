@@ -16,6 +16,7 @@ import {
 import {
   bandFromSkill,
   gradeQuestion,
+  averageIeltsBands,
   safeParseQuestionPayload,
   studentAnswerSchema,
 } from '@ielts/shared';
@@ -33,6 +34,9 @@ const LISTENING_DURATION_SECONDS = 30 * 60;
 const WRITING_DURATION_SECONDS = 60 * 60;
 const WRITING_TASK1_DURATION_SECONDS = 20 * 60;
 const WRITING_TASK2_DURATION_SECONDS = 40 * 60;
+
+const HEARTBEAT_STALE_MS = 90_000;
+const START_GRACE_MS = 15_000;
 
 type WritingEssays = { task1: string; task2: string };
 type WritingWordCounts = { task1: number; task2: number };
@@ -238,6 +242,7 @@ export class AttemptsService implements OnModuleInit {
         durationSeconds,
         serverDeadline,
         status: AttemptStatus.in_progress,
+        lastHeartbeatAt: startedAt,
       },
     });
 
@@ -273,6 +278,7 @@ export class AttemptsService implements OnModuleInit {
 
   async getForStudent(studentId: string, attemptId: string) {
     await this.expireIfPastDeadline(attemptId);
+    await this.expireStaleInProgress(attemptId, studentId);
     const attempt = await this.loadAttempt(attemptId);
     if (attempt.studentId !== studentId) {
       throw new ForbiddenException('This attempt does not belong to you');
@@ -292,6 +298,21 @@ export class AttemptsService implements OnModuleInit {
         eventType: { in: ['visibility_hidden', 'window_blur'] },
       },
     });
+
+    const integrityEvents = includeKeys
+      ? await this.prisma.attemptIntegrityEvent.findMany({
+          where: { attemptId },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            eventType: true,
+            metadata: true,
+            createdAt: true,
+          },
+        })
+      : [];
+    const copyCount = integrityEvents.filter((row) => row.eventType === 'copy_attempt').length;
+    const pasteCount = integrityEvents.filter((row) => row.eventType === 'paste_attempt').length;
 
     return {
       id: attempt.id,
@@ -316,6 +337,9 @@ export class AttemptsService implements OnModuleInit {
       ),
       integrity: {
         leaveCount,
+        copyCount,
+        pasteCount,
+        events: integrityEvents,
       },
       answers: answersMap,
       paper: {
@@ -355,8 +379,43 @@ export class AttemptsService implements OnModuleInit {
     };
   }
 
+  async heartbeat(studentId: string, attemptId: string) {
+    const attempt = await this.requireActiveAttempt(studentId, attemptId);
+    await this.prisma.testAttempt.update({
+      where: { id: attemptId },
+      data: { lastHeartbeatAt: new Date() },
+    });
+    return {
+      ok: true,
+      attemptId,
+      status: attempt.status,
+      serverDeadline: attempt.serverDeadline,
+      remainingSeconds: this.remainingSeconds(
+        attempt.serverDeadline,
+        AttemptStatus.in_progress,
+      ),
+      serverNow: new Date().toISOString(),
+    };
+  }
+
+  async leave(studentId: string, attemptId: string) {
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      select: { id: true, studentId: true, status: true },
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+    if (attempt.studentId !== studentId) {
+      throw new ForbiddenException('This attempt does not belong to you');
+    }
+    if (attempt.status === AttemptStatus.in_progress) {
+      await this.abandonUnsubmittedAttempt(attemptId, studentId);
+    }
+    return { ok: true, status: 'expired' };
+  }
+
   async remaining(studentId: string, attemptId: string) {
     await this.expireIfPastDeadline(attemptId);
+    await this.expireStaleInProgress(attemptId, studentId);
     const attempt = await this.prisma.testAttempt.findUnique({
       where: { id: attemptId },
       select: {
@@ -440,6 +499,11 @@ export class AttemptsService implements OnModuleInit {
       );
     }
 
+    await this.prisma.testAttempt.update({
+      where: { id: attemptId },
+      data: { lastHeartbeatAt: new Date() },
+    });
+
     return {
       ok: true,
       savedAt: new Date().toISOString(),
@@ -474,6 +538,7 @@ export class AttemptsService implements OnModuleInit {
       data: {
         essayText: serialized.essayText,
         wordCount: serialized.wordCount,
+        lastHeartbeatAt: new Date(),
       },
     });
 
@@ -752,8 +817,7 @@ export class AttemptsService implements OnModuleInit {
           select: {
             readingPaperId: true,
             listeningPaperId: true,
-            writing1PaperId: true,
-            writing2PaperId: true,
+            writingPaperId: true,
           },
         },
       },
@@ -775,22 +839,15 @@ export class AttemptsService implements OnModuleInit {
     const mock = assignment.mockTest;
     const readingDone = !mock.readingPaperId || nextReading != null;
     const listeningDone = !mock.listeningPaperId || nextListening != null;
-    // Writing completion waits for Phase 4 faculty review — do not block R+L mocks.
+    const writingConfigured = Boolean(mock.writingPaperId);
+    const writingDone = !writingConfigured || nextWriting != null;
     const attemptableConfigured = Boolean(
-      mock.readingPaperId || mock.listeningPaperId,
+      mock.readingPaperId || mock.listeningPaperId || mock.writingPaperId,
     );
 
-    if (attemptableConfigured && readingDone && listeningDone) {
-      const bands = [nextReading, nextListening, nextWriting].filter(
-        (score): score is number => score != null,
-      );
-      if (bands.length) {
-        const overall =
-          Math.round(
-            (bands.reduce((sum, score) => sum + score, 0) / bands.length) * 2,
-          ) / 2;
-        data.overallBandScore = overall;
-      }
+    if (attemptableConfigured && readingDone && listeningDone && writingDone) {
+      const overall = averageIeltsBands([nextReading, nextListening, nextWriting]);
+      if (overall != null) data.overallBandScore = overall;
       data.status = 'completed';
       data.submittedAt = new Date();
     }
@@ -889,6 +946,29 @@ export class AttemptsService implements OnModuleInit {
     });
   }
 
+  private async expireStaleInProgress(attemptId: string, studentId: string) {
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      select: {
+        id: true,
+        studentId: true,
+        status: true,
+        startedAt: true,
+        lastHeartbeatAt: true,
+      },
+    });
+    if (!attempt || attempt.status !== AttemptStatus.in_progress) return;
+    if (attempt.studentId !== studentId) return;
+
+    const lastActive = attempt.lastHeartbeatAt ?? attempt.startedAt;
+    const ageMs = Date.now() - lastActive.getTime();
+    const startedMs = Date.now() - attempt.startedAt.getTime();
+    if (startedMs < START_GRACE_MS) return;
+    if (ageMs < HEARTBEAT_STALE_MS) return;
+
+    await this.abandonUnsubmittedAttempt(attemptId, studentId);
+  }
+
   private remainingSeconds(deadline: Date, status: AttemptStatus) {
     if (status !== AttemptStatus.in_progress) return 0;
     return Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / 1000));
@@ -912,12 +992,29 @@ export class AttemptsService implements OnModuleInit {
     if (!mock.assignments.length) {
       throw new ForbiddenException('You are not assigned to this mock test');
     }
+    if (mock.assignments[0].status === 'completed') {
+      throw new BadRequestException(
+        'This mock sitting is complete. There is no retake.',
+      );
+    }
+    const alreadySat = await this.prisma.testAttempt.findFirst({
+      where: {
+        studentId,
+        mockTestId,
+        paperId,
+        status: { in: [AttemptStatus.submitted, AttemptStatus.auto_submitted] },
+      },
+      select: { id: true },
+    });
+    if (alreadySat) {
+      throw new BadRequestException(
+        'You already submitted this paper on this mock. There is no retake.',
+      );
+    }
     if (
       mock.readingPaperId !== paperId &&
       mock.listeningPaperId !== paperId &&
-      mock.writingPaperId !== paperId &&
-      mock.writing1PaperId !== paperId &&
-      mock.writing2PaperId !== paperId
+      mock.writingPaperId !== paperId
     ) {
       throw new BadRequestException('Paper is not part of this mock test');
     }
@@ -963,5 +1060,88 @@ export class AttemptsService implements OnModuleInit {
     });
     if (!attempt) throw new NotFoundException('Attempt not found');
     return attempt;
+  }
+
+  async getForStaff(attemptId: string) {
+    await this.expireIfPastDeadline(attemptId);
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        student: {
+          select: { id: true, fullName: true, email: true, role: true, status: true },
+        },
+        answers: true,
+        integrityEvents: { orderBy: { createdAt: 'asc' } },
+        paper: {
+          include: {
+            writingPrompts: { orderBy: { taskType: 'asc' } },
+            sections: { orderBy: { orderIndex: 'asc' } },
+            paperQuestions: {
+              orderBy: { orderIndex: 'asc' },
+              include: { question: true },
+            },
+          },
+        },
+      },
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+
+    const answersMap: Record<string, unknown> = {};
+    for (const row of attempt.answers) {
+      answersMap[row.questionId] = row.studentAnswer;
+    }
+
+    const leaveCount = attempt.integrityEvents.filter((row) =>
+      row.eventType === 'visibility_hidden' || row.eventType === 'window_blur',
+    ).length;
+
+    return {
+      id: attempt.id,
+      status: attempt.status,
+      paperId: attempt.paperId,
+      mockTestId: attempt.mockTestId,
+      startedAt: attempt.startedAt,
+      durationSeconds: attempt.durationSeconds,
+      serverDeadline: attempt.serverDeadline,
+      remainingSeconds: this.remainingSeconds(attempt.serverDeadline, attempt.status),
+      submittedAt: attempt.submittedAt,
+      rawScore: toNumber(attempt.rawScore),
+      maxScore: toNumber(attempt.maxScore),
+      bandScore: toNumber(attempt.bandScore),
+      essayText: attempt.essayText ?? '',
+      wordCount: attempt.wordCount ?? 0,
+      essays: parseWritingEssays(attempt.essayText, attempt.paper.skill),
+      student: attempt.student,
+      integrity: {
+        leaveCount,
+        copyCount: attempt.integrityEvents.filter((row) => row.eventType === 'copy_attempt').length,
+        pasteCount: attempt.integrityEvents.filter((row) => row.eventType === 'paste_attempt').length,
+        events: attempt.integrityEvents.map((row) => ({
+          id: row.id,
+          eventType: row.eventType,
+          metadata: row.metadata,
+          createdAt: row.createdAt,
+        })),
+      },
+      answers: answersMap,
+      paper: {
+        id: attempt.paper.id,
+        title: attempt.paper.title,
+        skill: attempt.paper.skill,
+        status: attempt.paper.status,
+        writingPrompts: mapWritingPrompts(attempt.paper.writingPrompts ?? []),
+        sections: attempt.paper.sections,
+        paperQuestions: attempt.paper.paperQuestions.map((row) => ({
+          questionId: row.questionId,
+          orderIndex: row.orderIndex,
+          sectionId: row.sectionId,
+          question: {
+            id: row.question.id,
+            skill: row.question.skill,
+            payload: row.question.payload,
+          },
+        })),
+      },
+    };
   }
 }

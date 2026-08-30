@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { UserRole } from '@ielts/shared';
 import CbtExamView from '@/components/exam/CbtExamView';
-import { fetchMe, getPaper, getStoredAuth, logoutRequest } from '@/lib/auth-client';
+import { fetchMe, getPaper, logoutRequest } from '@/lib/auth-client';
 
 export default function AdminPaperPreviewPage() {
   const params = useParams();
@@ -18,14 +18,8 @@ export default function AdminPaperPreviewPage() {
     let cancelled = false;
 
     async function boot() {
-      const stored = getStoredAuth();
-      if (!stored.accessToken) {
-        router.replace('/login');
-        return;
-      }
-
       try {
-        const me = await fetchMe(stored.accessToken);
+        const me = await fetchMe();
         if (cancelled) return;
         if (me.role !== UserRole.ADMIN) {
           router.replace('/login');

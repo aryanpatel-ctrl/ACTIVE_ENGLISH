@@ -15,6 +15,7 @@ export const adminNavGroups = [
       { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
       { href: '/admin/users', label: 'Students & faculty', icon: UsersRound },
       { href: '/admin/papers', label: 'Paper library', icon: Library },
+      { href: '/admin/profile', label: 'Profile', icon: PenTool },
     ],
   },
   {
