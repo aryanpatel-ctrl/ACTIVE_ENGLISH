@@ -75,7 +75,16 @@ jobs:
           test -n "$NEXT_PUBLIC_API_URL"
 
       - name: Log in to Azure Container Registry
-        run: az acr login --name "$ACR_NAME"
+        run: |
+          for attempt in {1..5}; do
+            if az acr login --name "$ACR_NAME"; then
+              exit 0
+            fi
+            echo "ACR login attempt ${attempt} failed; retrying..."
+            sleep 15
+          done
+          echo "Unable to authenticate with ACR after 5 attempts." >&2
+          exit 1
 
       - name: Resolve registry hostname
         id: registry
