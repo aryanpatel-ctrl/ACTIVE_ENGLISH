@@ -307,8 +307,6 @@
 }
 
 .dnd-card-selected {
-  outline: 2px solid #666;
-  outline-offset: 1px;
 }
 
 .prim-inline-blank {
@@ -601,7 +599,6 @@ span.prim-inline-blank.ielts-reading-question-item {
 .dnd-card-selected {
     background-color: #e8f0fe;
     border-color: #4285f4;
-    outline: 2px solid #4285f4;
 }
 
 .dnd-zone {
