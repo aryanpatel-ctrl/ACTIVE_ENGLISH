@@ -382,9 +382,9 @@ export default function ReadingCbtLayout({
       data-theme={theme !== "default" ? theme : undefined}
       data-text-size={textSize !== "regular" ? textSize : undefined}
     >
-      <div 
+      <header 
         className="ielts-reading-site-header"
-        id="ielts-exam-header"
+        id="cms-exam-header"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -423,40 +423,27 @@ export default function ReadingCbtLayout({
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>
-          <button
-            type="button"
-            onClick={() => setShowOptions(true)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: '#333',
-              padding: '4px',
-              display: 'flex',
-              alignItems: 'center',
-            }}
-            aria-label="Options"
-          >
+          <div style={{ cursor: 'pointer', color: '#333', padding: '4px' }} onClick={() => setShowOptions(true)}>
             <Menu size={24} />
-          </button>
+          </div>
         </div>
-      </div>
+      </header>
 
       <div
         className="ielts-reading-page-content"
         ref={contentRef}
         style={{ gridTemplateColumns: `${passageWidthPct}% 18px auto` }}
       >
-        <div className="ielts-reading-part-announcement-container">
+        <div className="ielts-reading-part-announcement-container" style={{ margin: '20px 20px 5px' }}>
           {parts.map((part, idx) => {
             const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
             const range =
               partSlots.length > 0
                 ? skill === 'listening'
-                  ? `Listen and answer questions ${partSlots[0].number}–${
+                  ? `Listen and answer questions ${partSlots[0].number}-${
                       partSlots[partSlots.length - 1].number
                     }`
-                  : `Read the text and answer questions ${partSlots[0].number}–${
+                  : `Read the text and answer questions ${partSlots[0].number}-${
                       partSlots[partSlots.length - 1].number
                     }`
                 : skill === 'listening'
@@ -547,7 +534,7 @@ export default function ReadingCbtLayout({
             if (contentRef.current) contentRef.current.dataset.resizing = '1';
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div>
             <ArrowLeftRight size={14} color="#333" strokeWidth={2.5} />
           </div>
         </div>

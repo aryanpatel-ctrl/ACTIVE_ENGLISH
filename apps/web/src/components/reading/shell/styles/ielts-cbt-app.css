@@ -1,11 +1,13 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap");
 
 .ielts-cbt-app {
-  --ielts-cbt-font: "DM Sans", Arial, Helvetica, sans-serif;
+  --ielts-cbt-font: var(--font-dm-sans), "DM Sans", Arial, Helvetica, sans-serif;
   font-family: var(--ielts-cbt-font);
   background: #fff;
-  color: #1a1a1a;
+  color: #111;
   font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
 }
 
 .ielts-cbt-app.ielts-reading-test-container {
