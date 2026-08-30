@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getAnswerSheetSlots } from '@ielts/shared';
+import { getAnswerSheetSlots, cmsBlocksToQuestions } from '@ielts/shared';
 import { ArrowLeftRight, Menu } from 'lucide-react';
 import { getStoredAuth } from '@/lib/auth-client';
 import QuestionRenderer from './QuestionRenderer';
@@ -166,6 +166,8 @@ export default function ReadingCbtLayout({
   );
 
   const parts = useMemo(() => {
+    let globalStartNumber = 1;
+
     return orderedSections.map((section, idx) => {
       const partNumber = section.orderIndex || idx + 1;
       const partQuestions = orderedQuestions.filter((q) => q.sectionId === section.id);
@@ -177,7 +179,37 @@ export default function ReadingCbtLayout({
                 Math.ceil(orderedQuestions.length / orderedSections.length) || 1;
               return Math.floor(i / third) === idx;
             });
-      return { section, partNumber, questions: qs };
+
+      let liveQs = [...qs];
+      const liveBlocks = section.cmsPassage?.blocks || section.cmsListeningPart?.blocks;
+      
+      if (Array.isArray(liveBlocks) && liveBlocks.length > 0) {
+        try {
+          const dynamicQuestions = cmsBlocksToQuestions(liveBlocks, partNumber, { startNumber: globalStartNumber });
+          
+          liveQs = qs.map((q) => {
+            const dynamicMatch = dynamicQuestions.find((dq) => dq.number === q.orderIndex);
+            if (dynamicMatch) {
+              return {
+                ...q,
+                question: {
+                  ...q.question,
+                  payload: dynamicMatch.payload
+                }
+              };
+            }
+            return q;
+          });
+          
+          globalStartNumber += dynamicQuestions.reduce((sum, q) => sum + q.numbers.length, 0);
+        } catch (err) {
+          globalStartNumber += qs.length;
+        }
+      } else {
+        globalStartNumber += qs.length;
+      }
+
+      return { section, partNumber, questions: liveQs };
     });
   }, [orderedSections, orderedQuestions]);
 
