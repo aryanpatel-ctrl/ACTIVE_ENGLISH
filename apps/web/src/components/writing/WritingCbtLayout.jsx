@@ -386,9 +386,7 @@ export default function WritingCbtLayout({
                 </p>
               </div>
             ) : null}
-            <label className="ielts-writing-answer-label" htmlFor="writing-essay">
-              Write at least {minWords} words.
-            </label>
+
             <textarea
               id="writing-essay"
               className="ielts-writing-answer"
