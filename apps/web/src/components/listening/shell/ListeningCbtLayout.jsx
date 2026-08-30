@@ -4,17 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAnswerSheetSlots } from '@ielts/shared';
 import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
 import { getStoredAuth } from '@/lib/auth-client';
-import QuestionRenderer from './QuestionRenderer';
-import Instructions from '../shared/Instructions';
+import QuestionRenderer from '@/components/reading/shell/QuestionRenderer';
+import Instructions from '@/components/reading/shared/Instructions';
 import PartAudioPlayer from '../../listening/player/PartAudioPlayer';
-import OptionsOverlay from './OptionsOverlay';
-import SelectionPopover from './SelectionPopover';
-import ExamResultsOverlay from './ExamResultsOverlay';
-import ExamFooter from './ExamFooter';
-import SubmitConfirmDialog from './SubmitConfirmDialog';
-import './styles/ielts-cbt.css';
-import './styles/ielts-cbt-app.css';
-import './styles/accessibility.css';
+import OptionsOverlay from '@/components/reading/shell/OptionsOverlay';
+import SelectionPopover from '@/components/reading/shell/SelectionPopover';
+import ExamResultsOverlay from '@/components/reading/shell/ExamResultsOverlay';
+import ExamFooter from '@/components/reading/shell/ExamFooter';
+import SubmitConfirmDialog from '@/components/reading/shell/SubmitConfirmDialog';
+import '@/components/reading/shell/styles/ielts-cbt.css';
+import '@/components/reading/shell/styles/ielts-cbt-app.css';
+import '@/components/reading/shell/styles/accessibility.css';
 
 function passageToHtml(text) {
   const raw = String(text ?? '').trim();
@@ -134,7 +134,7 @@ function blockHeading(block) {
   return headingForPayload(items[0].question.payload, items[0].orderIndex);
 }
 
-export default function ReadingCbtLayout({
+export default function ListeningCbtLayout({
   paperTitle,
   sections = [],
   questions = [],

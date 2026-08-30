@@ -1,14 +1,27 @@
 'use client';
 
 import ReadingCbtLayout from '@/components/reading';
+import ListeningCbtLayout from '@/components/listening/shell/ListeningCbtLayout';
 
 export default function CbtExamView({ skill = 'reading', durationMinutes, ...props }) {
   const listening = skill === 'listening';
+  
+  if (listening) {
+    return (
+      <ListeningCbtLayout
+        {...props}
+        skill="listening"
+        durationMinutes={durationMinutes ?? 30}
+        showTranscript={Boolean(props.showTranscript)}
+      />
+    );
+  }
+  
   return (
     <ReadingCbtLayout
       {...props}
-      skill={listening ? 'listening' : 'reading'}
-      durationMinutes={durationMinutes ?? (listening ? 30 : 60)}
+      skill="reading"
+      durationMinutes={durationMinutes ?? 60}
       showTranscript={Boolean(props.showTranscript)}
     />
   );
