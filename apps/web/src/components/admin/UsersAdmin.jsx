@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Papa from 'papaparse';
@@ -432,6 +433,11 @@ export default function UsersAdmin() {
                           {user.status === 'active' ? <UserRoundX /> : <UserCheck />}
                           {user.status === 'active' ? 'Deactivate' : 'Activate'}
                         </Button>
+                        {tab === 'student' ? (
+                          <Button asChild variant="ghost" size="sm">
+                            <Link href={`/admin/users/${user.id}`}>Attempts</Link>
+                          </Button>
+                        ) : null}
                         <Button
                           type="button"
                           variant="ghost"

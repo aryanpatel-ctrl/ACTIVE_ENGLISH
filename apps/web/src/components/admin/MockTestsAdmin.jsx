@@ -80,7 +80,7 @@ export default function MockTestsAdmin() {
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Assessment operations</p>
           <h1 className="text-3xl font-semibold tracking-[-0.04em]">Mock tests</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Assemble Reading + Listening mocks from published papers, choose the audience, and launch when ready. Writing slots stay optional until Phase 4.
+            Assemble full mocks from published Reading, Listening, and combined Writing papers, choose the audience, and launch when all three slots are ready.
           </p>
         </div>
         <Button asChild>
@@ -117,8 +117,6 @@ export default function MockTestsAdmin() {
                 mock.readingPaperId,
                 mock.listeningPaperId,
                 mock.writingPaperId,
-                mock.writing1PaperId,
-                mock.writing2PaperId,
               ].filter(Boolean).length;
               const showResults = mock.status === 'live' || mock.status === 'completed' || (mock._count?.assignments ?? 0) > 0;
               const assigned = mock._count?.assignments ?? 0;
@@ -135,7 +133,7 @@ export default function MockTestsAdmin() {
                         <span className="inline-flex items-center gap-1.5"><CalendarClock className="size-3.5" /> {dateLabel(mock.scheduledLaunchAt)}</span>
                         <span className="inline-flex items-center gap-1.5"><UsersRound className="size-3.5" /> {assigned} assigned</span>
                         {mock.status === 'draft' || mock.status === 'scheduled' ? (
-                          <span className="inline-flex items-center gap-1.5"><CircleAlert className="size-3.5" /> {selected}/4 papers selected</span>
+                          <span className="inline-flex items-center gap-1.5"><CircleAlert className="size-3.5" /> {selected}/3 papers selected</span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5"><CircleAlert className="size-3.5" /> Open analytics for completion & bands</span>
                         )}

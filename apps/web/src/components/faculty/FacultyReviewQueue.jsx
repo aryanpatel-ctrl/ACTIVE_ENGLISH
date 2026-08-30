@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { listFacultySubmissions } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,7 +24,11 @@ function statusTone(status) {
 }
 
 export default function FacultyReviewQueue() {
-  const [tab, setTab] = useState('pending');
+  const searchParams = useSearchParams();
+  const initialTab = TABS.some((item) => item.id === searchParams.get('status'))
+    ? searchParams.get('status')
+    : 'pending';
+  const [tab, setTab] = useState(initialTab);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 

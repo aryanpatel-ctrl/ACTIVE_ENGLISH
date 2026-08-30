@@ -2,6 +2,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   PenLine,
+  UserRound,
 } from 'lucide-react';
 
 export const facultyNavigation = [
@@ -16,6 +17,17 @@ export const facultyNavigation = [
     label: 'Writing queue',
     icon: ClipboardList,
     exact: false,
+  },
+  {
+    href: '/faculty/results',
+    label: 'Student bands',
+    icon: PenLine,
+    exact: false,
+  },
+  {
+    href: '/faculty/profile',
+    label: 'Profile',
+    icon: UserRound,
   },
 ];
 

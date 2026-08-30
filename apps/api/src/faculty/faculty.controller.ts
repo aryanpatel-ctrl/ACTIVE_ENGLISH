@@ -29,6 +29,11 @@ export class FacultyController {
     return this.facultyService.overview(user.id);
   }
 
+  @Get('results')
+  skillResults() {
+    return this.facultyService.listSkillResults();
+  }
+
   @Get('submissions')
   list(
     @CurrentUser() user: RequestUser,

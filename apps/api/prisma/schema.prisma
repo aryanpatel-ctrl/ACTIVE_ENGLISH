@@ -103,21 +103,23 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  refreshTokens          RefreshToken[]
-  auditLogs              AuditLog[]           @relation("AuditActor")
-  papersCreated          Paper[]              @relation("PaperCreator")
-  mockTestsCreated       MockTest[]           @relation("MockTestCreator")
-  mockAssignments        MockTestAssignment[] @relation("MockAssignmentStudent")
-  testAttempts           TestAttempt[]        @relation("AttemptStudent")
-  writingSubmissions     WritingSubmission[]  @relation("WritingSubmissionStudent")
-  assignedWritingReviews WritingSubmission[]  @relation("WritingSubmissionFaculty")
-  writingScoresReviewed  WritingScore[]       @relation("WritingScoreReviewer")
-  notifications          Notification[]
-  cmsPassagesCreated     CmsPassage[]         @relation("CmsPassageCreator")
+  refreshTokens           RefreshToken[]
+  auditLogs               AuditLog[]            @relation("AuditActor")
+  papersCreated           Paper[]               @relation("PaperCreator")
+  mockTestsCreated        MockTest[]            @relation("MockTestCreator")
+  mockAssignments         MockTestAssignment[]  @relation("MockAssignmentStudent")
+  testAttempts            TestAttempt[]         @relation("AttemptStudent")
+  writingSubmissions      WritingSubmission[]   @relation("WritingSubmissionStudent")
+  assignedWritingReviews  WritingSubmission[]   @relation("WritingSubmissionFaculty")
+  writingScoresReviewed   WritingScore[]        @relation("WritingScoreReviewer")
+  notifications           Notification[]
+  passwordResetTokens     PasswordResetToken[]
+  cmsPassagesCreated      CmsPassage[]          @relation("CmsPassageCreator")
 
-  cmsListeningPartsCreated CmsListeningPart[] @relation("CmsListeningCreator")
+  cmsListeningPartsCreated CmsListeningPart[]   @relation("CmsListeningCreator")
 
-  cmsWritingTasksCreated CmsWritingTask[] @relation("CmsWritingTaskCreator")
+  cmsWritingTasksCreated  CmsWritingTask[]      @relation("CmsWritingTaskCreator")
+
 
   @@map("users")
 }
@@ -193,6 +195,21 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@map("password_reset_tokens")
+}
+
 model AuditLog {
   id        String   @id @default(uuid()) @db.Uuid
   actorId   String?  @map("actor_id") @db.Uuid
@@ -227,8 +244,6 @@ model Paper {
   readingMockTests   MockTest[]      @relation("MockTestReadingPaper")
   listeningMockTests MockTest[]      @relation("MockTestListeningPaper")
   writingMockTests   MockTest[]      @relation("MockTestWritingPaper")
-  writing1MockTests  MockTest[]      @relation("MockTestWriting1Paper")
-  writing2MockTests  MockTest[]      @relation("MockTestWriting2Paper")
   testAttempts       TestAttempt[]
 
   @@index([skill, status])
@@ -248,7 +263,8 @@ model Section {
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
-  paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  paper          Paper           @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  paperQuestions PaperQuestion[]
 
   cmsWritingTaskId   String?           @map("cms_writing_task_id") @db.Uuid
   cmsWritingTask     CmsWritingTask?   @relation(fields: [cmsWritingTaskId], references: [id], onDelete: SetNull)
@@ -288,10 +304,12 @@ model PaperQuestion {
 
   paper    Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
   question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  section  Section? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
 
   @@id([paperId, questionId])
   @@unique([paperId, orderIndex])
   @@index([questionId])
+  @@index([sectionId])
   @@map("paper_questions")
 }
 
@@ -325,8 +343,6 @@ model MockTest {
   readingPaperId    String?          @map("reading_paper_id") @db.Uuid
   listeningPaperId  String?          @map("listening_paper_id") @db.Uuid
   writingPaperId    String?          @map("writing_paper_id") @db.Uuid
-  writing1PaperId   String?          @map("writing1_paper_id") @db.Uuid
-  writing2PaperId   String?          @map("writing2_paper_id") @db.Uuid
   createdById       String           @map("created_by") @db.Uuid
   scheduledLaunchAt DateTime?        @map("scheduled_launch_at")
   availableUntil    DateTime?        @map("available_until")
@@ -338,8 +354,6 @@ model MockTest {
   readingPaper   Paper?               @relation("MockTestReadingPaper", fields: [readingPaperId], references: [id], onDelete: Restrict)
   listeningPaper Paper?               @relation("MockTestListeningPaper", fields: [listeningPaperId], references: [id], onDelete: Restrict)
   writingPaper   Paper?               @relation("MockTestWritingPaper", fields: [writingPaperId], references: [id], onDelete: Restrict)
-  writing1Paper  Paper?               @relation("MockTestWriting1Paper", fields: [writing1PaperId], references: [id], onDelete: Restrict)
-  writing2Paper  Paper?               @relation("MockTestWriting2Paper", fields: [writing2PaperId], references: [id], onDelete: Restrict)
   createdBy      User                 @relation("MockTestCreator", fields: [createdById], references: [id], onDelete: Restrict)
   assignments    MockTestAssignment[]
   testAttempts   TestAttempt[]
@@ -349,8 +363,6 @@ model MockTest {
   @@index([readingPaperId])
   @@index([listeningPaperId])
   @@index([writingPaperId])
-  @@index([writing1PaperId])
-  @@index([writing2PaperId])
   @@map("mock_tests")
 }
 
@@ -368,6 +380,7 @@ model TestAttempt {
   bandScore       Decimal?      @map("band_score") @db.Decimal(3, 1)
   essayText       String?       @map("essay_text") @db.Text
   wordCount       Int?          @map("word_count")
+  lastHeartbeatAt DateTime?     @map("last_heartbeat_at")
   submittedAt     DateTime?     @map("submitted_at")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")

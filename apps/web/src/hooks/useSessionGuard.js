@@ -4,7 +4,6 @@ import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   getApiBaseUrl,
-  getStoredAuth,
   logoutRequest,
   refreshAccessToken,
 } from '@/lib/auth-client';
@@ -67,31 +66,21 @@ export function useSessionGuard({ enabled = true } = {}) {
       abort = new AbortController();
 
       try {
-        let { accessToken } = getStoredAuth();
-        if (!accessToken) {
-          await kick();
-          return;
-        }
-
         let response = await fetch(`${getApiBaseUrl()}/api/auth/session-events`, {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            Accept: 'text/event-stream',
-          },
+          credentials: 'include',
+          headers: { Accept: 'text/event-stream' },
           signal: abort.signal,
         });
 
         if (response.status === 401) {
-          accessToken = await refreshAccessToken();
-          if (!accessToken) {
+          const refreshed = await refreshAccessToken();
+          if (!refreshed) {
             await kick();
             return;
           }
           response = await fetch(`${getApiBaseUrl()}/api/auth/session-events`, {
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-              Accept: 'text/event-stream',
-            },
+            credentials: 'include',
+            headers: { Accept: 'text/event-stream' },
             signal: abort.signal,
           });
         }

@@ -60,7 +60,6 @@ export class StudentService {
           },
         },
         orderBy: { submittedAt: 'desc' },
-        take: 100,
       }),
       this.prisma.paper.groupBy({
         by: ['skill'],
@@ -267,8 +266,6 @@ export class StudentService {
             readingPaperId: true,
             listeningPaperId: true,
             writingPaperId: true,
-            writing1PaperId: true,
-            writing2PaperId: true,
           },
         },
       },
@@ -290,8 +287,6 @@ export class StudentService {
             readingPaper: { select: { id: true, title: true, skill: true, status: true } },
             listeningPaper: { select: { id: true, title: true, skill: true, status: true } },
             writingPaper: { select: { id: true, title: true, skill: true, status: true } },
-            writing1Paper: { select: { id: true, title: true, skill: true, status: true } },
-            writing2Paper: { select: { id: true, title: true, skill: true, status: true } },
           },
         },
       },
@@ -310,8 +305,6 @@ export class StudentService {
         reading: row.mockTest.readingPaper,
         listening: row.mockTest.listeningPaper,
         writing: row.mockTest.writingPaper,
-        writing1: row.mockTest.writing1Paper,
-        writing2: row.mockTest.writing2Paper,
       },
       attemptEngineReady: true,
       attemptEngineNote:
@@ -370,6 +363,26 @@ export class StudentService {
         })
       : [];
 
+    const attemptIds = attempts.map((row) => row.id);
+    const submissions = attemptIds.length
+      ? await this.prisma.writingSubmission.findMany({
+          where: { attemptId: { in: attemptIds } },
+          select: {
+            attemptId: true,
+            taskType: true,
+            status: true,
+            wordCount: true,
+            score: { select: { bandScore: true } },
+          },
+        })
+      : [];
+    const submissionsByAttempt = new Map<string, typeof submissions>();
+    for (const row of submissions) {
+      const list = submissionsByAttempt.get(row.attemptId) ?? [];
+      list.push(row);
+      submissionsByAttempt.set(row.attemptId, list);
+    }
+
     return {
       items: items.map((paper) => {
         const paperAttempts = attempts.filter((row) => row.paperId === paper.id);
@@ -380,6 +393,18 @@ export class StudentService {
               row.status === 'submitted' || row.status === 'auto_submitted',
           ) ?? null;
         const display = lastCompleted ?? latest;
+        const writingParts = display
+          ? (submissionsByAttempt.get(display.id) ?? [])
+              .slice()
+              .sort((a, b) => Number(a.taskType === 'task2') - Number(b.taskType === 'task2'))
+              .map((row) => ({
+              taskType: row.taskType,
+              status: row.status,
+              wordCount: row.wordCount,
+              bandScore:
+                row.score?.bandScore != null ? Number(row.score.bandScore) : null,
+            }))
+          : [];
         return {
           ...paper,
           latestAttempt: display
@@ -396,6 +421,11 @@ export class StudentService {
                 startedAt: display.startedAt,
               }
             : null,
+          writingParts,
+          completedAttemptCount: paperAttempts.filter(
+            (row) =>
+              row.status === 'submitted' || row.status === 'auto_submitted',
+          ).length,
           canResume: false,
           canRetake: Boolean(lastCompleted),
         };
@@ -458,8 +488,6 @@ export class StudentService {
       readingPaperId?: string | null;
       listeningPaperId?: string | null;
       writingPaperId?: string | null;
-      writing1PaperId?: string | null;
-      writing2PaperId?: string | null;
     };
   }) {
     return {

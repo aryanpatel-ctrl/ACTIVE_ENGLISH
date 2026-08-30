@@ -70,3 +70,14 @@ export function bandFromSkill(
     ? listeningBandFromRaw(rawScore, maxScore)
     : readingBandFromRaw(rawScore, maxScore);
 }
+
+/** Mean of skill bands, rounded to the nearest 0.5 (IELTS overall). */
+export function averageIeltsBands(
+  bands: Array<number | null | undefined>,
+): number | null {
+  const values = bands.filter(
+    (band): band is number => typeof band === 'number' && Number.isFinite(band),
+  );
+  if (!values.length) return null;
+  return Math.round((values.reduce((sum, band) => sum + band, 0) / values.length) * 2) / 2;
+}

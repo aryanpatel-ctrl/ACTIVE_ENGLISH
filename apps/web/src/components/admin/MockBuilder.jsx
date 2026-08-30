@@ -186,7 +186,7 @@ export default function MockBuilder({ mockId }) {
       const saved = mockId
         ? await updateMockTest(mockId, payload)
         : await createMockTest(payload);
-      toast.success('Mock draft saved. Launch when Reading and Listening papers are ready.');
+      toast.success('Mock draft saved. Launch when Reading, Listening, and Writing papers are ready.');
       const id = saved.id ?? mockId;
       if (!mockId && id) {
         router.replace(`/admin/mocks/${id}`);
@@ -215,7 +215,7 @@ export default function MockBuilder({ mockId }) {
       toast.success(
         launched.status === 'scheduled'
           ? 'Mock scheduled. Students can start when the window opens.'
-          : 'Mock launched. Assigned students can start Reading and Listening now.',
+          : 'Mock launched. Assigned students can start Reading, Listening, and Writing now.',
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not launch mock');
@@ -237,7 +237,7 @@ export default function MockBuilder({ mockId }) {
           </Button>
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Mock assembly</p>
           <h1 className="text-3xl font-semibold tracking-[-0.04em]">{mockId ? 'Edit mock draft' : 'Create mock draft'}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Attach Reading and Listening papers to launch. Writing is one combined paper (Part 1 + Part 2).</p>
+          <p className="mt-2 text-sm text-muted-foreground">Attach published Reading, Listening, and combined Writing (Part 1 + Part 2) papers. All three are required to launch a full mock.</p>
         </div>
           <div className="flex flex-wrap items-center gap-2">
             {mockId && mockStatus ? (
@@ -276,13 +276,13 @@ export default function MockBuilder({ mockId }) {
           </Card>
 
           <Card>
-            <CardHeader><div><h2 className="font-semibold">Paper composition</h2><p className="mt-1 text-sm text-muted-foreground">Reading and Listening are required to launch. Writing is one paper with both tasks inside.</p></div></CardHeader>
+            <CardHeader><div><h2 className="font-semibold">Paper composition</h2><p className="mt-1 text-sm text-muted-foreground">Reading, Listening, and Writing are required to launch a full mock.</p></div></CardHeader>
             <div className="divide-y divide-border">
               {slots.map((slot, index) => {
                 const Icon = slot.icon;
                 const options = bySkill[slot.skill] ?? [];
                 const current = formValues?.[slot.field];
-                const optional = slot.skill === 'writing';
+                const optional = false;
                 return (
                   <div key={slot.field} className="grid gap-4 p-5 md:grid-cols-[200px_1fr_auto] md:items-center">
                     <div className="flex items-center gap-3">
@@ -384,7 +384,7 @@ export default function MockBuilder({ mockId }) {
               <CalendarClock /> {launching ? 'Launching…' : mockStatus === 'live' ? 'Already live' : 'Schedule / launch'}
             </Button>
           </div>
-          <p className="text-center text-xs leading-5 text-muted-foreground"><UsersRound className="mr-1 inline size-3.5" /> Launch requires Reading + Listening papers and at least one assigned student.</p>
+          <p className="text-center text-xs leading-5 text-muted-foreground"><UsersRound className="mr-1 inline size-3.5" /> Launch requires Reading, Listening, and Writing papers plus at least one assigned student.</p>
         </aside>
       </form>
     </div>

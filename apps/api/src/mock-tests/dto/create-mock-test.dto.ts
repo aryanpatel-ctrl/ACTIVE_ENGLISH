@@ -37,14 +37,6 @@ export class CreateMockTestDto {
   writingPaperId?: string;
 
   @IsOptional()
-  @IsUUID()
-  writing1PaperId?: string;
-
-  @IsOptional()
-  @IsUUID()
-  writing2PaperId?: string;
-
-  @IsOptional()
   @IsDateString()
   scheduledLaunchAt?: string;
 

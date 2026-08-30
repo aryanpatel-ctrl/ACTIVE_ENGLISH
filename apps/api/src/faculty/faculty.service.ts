@@ -14,7 +14,9 @@ import {
   WritingSubmissionStatus,
   WritingTaskType,
 } from '@prisma/client';
+import { averageIeltsBands } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
 import { ListWritingSubmissionsQueryDto, ScoreWritingDto } from './dto/score-writing.dto';
 
 function toNumber(value: Prisma.Decimal | number | null | undefined) {
@@ -58,16 +60,48 @@ function parseEssays(essayText: string | null, skill: PaperSkill): EssayMap {
 
 @Injectable()
 export class FacultyService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mail: MailService,
+  ) {}
 
   async overview(facultyId: string) {
-    const [pending, inReview, reviewed, unassigned] = await Promise.all([
-      this.prisma.writingSubmission.count({
-        where: {
+    const pendingWhere: Prisma.WritingSubmissionWhereInput = {
+      status: WritingSubmissionStatus.pending,
+      OR: [{ assignedFacultyId: facultyId }, { assignedFacultyId: null }],
+    };
+    const openWhere: Prisma.WritingSubmissionWhereInput = {
+      OR: [
+        {
           status: WritingSubmissionStatus.pending,
           OR: [{ assignedFacultyId: facultyId }, { assignedFacultyId: null }],
         },
+        {
+          status: WritingSubmissionStatus.in_review,
+          assignedFacultyId: facultyId,
+        },
+      ],
+    };
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    const [
+      faculty,
+      pending,
+      inReview,
+      reviewed,
+      unassigned,
+      oldestPending,
+      queueRows,
+      recentRows,
+      bandStats,
+      releasedThisWeek,
+      mocksAwaitingWriting,
+    ] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: facultyId },
+        select: { fullName: true },
       }),
+      this.prisma.writingSubmission.count({ where: pendingWhere }),
       this.prisma.writingSubmission.count({
         where: {
           status: WritingSubmissionStatus.in_review,
@@ -86,9 +120,88 @@ export class FacultyService {
           assignedFacultyId: null,
         },
       }),
+      this.prisma.writingSubmission.findFirst({
+        where: pendingWhere,
+        orderBy: { submittedAt: 'asc' },
+        select: { submittedAt: true },
+      }),
+      this.prisma.writingSubmission.findMany({
+        where: openWhere,
+        orderBy: { submittedAt: 'asc' },
+        take: 6,
+        include: this.submissionInclude,
+      }),
+      this.prisma.writingSubmission.findMany({
+        where: {
+          status: WritingSubmissionStatus.reviewed,
+          assignedFacultyId: facultyId,
+          score: { isNot: null },
+        },
+        orderBy: { score: { reviewedAt: 'desc' } },
+        take: 6,
+        include: this.submissionInclude,
+      }),
+      this.prisma.writingScore.aggregate({
+        where: { reviewedById: facultyId },
+        _avg: { bandScore: true },
+        _count: true,
+      }),
+      this.prisma.writingScore.count({
+        where: { reviewedById: facultyId, reviewedAt: { gte: weekAgo } },
+      }),
+      this.prisma.mockTestAssignment.count({
+        where: { writingReviewStatus: WritingReviewStatus.pending },
+      }),
     ]);
 
-    return { pending, inReview, reviewed, unassigned };
+    return {
+      facultyName: faculty?.fullName ?? null,
+      pending,
+      inReview,
+      reviewed,
+      unassigned,
+      oldestPendingAt: oldestPending?.submittedAt ?? null,
+      averageReleasedBand: toNumber(bandStats._avg.bandScore),
+      scoresReleased: bandStats._count,
+      releasedThisWeek,
+      mocksAwaitingWriting,
+      queue: queueRows.map((row) => this.serializeSubmission(row)),
+      recentScores: recentRows.map((row) => this.serializeSubmission(row)),
+    };
+  }
+
+  async listSkillResults() {
+    const assignments = await this.prisma.mockTestAssignment.findMany({
+      where: {
+        OR: [
+          { readingBandScore: { not: null } },
+          { listeningBandScore: { not: null } },
+          { writingBandScore: { not: null } },
+        ],
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 200,
+      include: {
+        student: { select: { id: true, fullName: true, email: true } },
+        mockTest: { select: { id: true, title: true, status: true } },
+      },
+    });
+
+    return {
+      items: assignments.map((row) => ({
+        assignmentId: row.id,
+        student: row.student,
+        mockTest: row.mockTest,
+        status: row.status,
+        readingBandScore: toNumber(row.readingBandScore),
+        listeningBandScore: toNumber(row.listeningBandScore),
+        writingBandScore: toNumber(row.writingBandScore),
+        overallBandScore: toNumber(row.overallBandScore),
+        writingReviewStatus: row.writingReviewStatus,
+        submittedAt: row.submittedAt,
+      })),
+      total: assignments.length,
+    };
   }
 
   async listSubmissions(facultyId: string, query: ListWritingSubmissionsQueryDto) {
@@ -258,6 +371,13 @@ export class FacultyService {
     });
 
     const fresh = await this.loadSubmission(submissionId);
+    const studentEmail = fresh.student.email;
+    const part = fresh.taskType === WritingTaskType.task2 ? 'Part 2' : 'Part 1';
+    void this.mail.send({
+      to: studentEmail,
+      subject: `Writing ${part} reviewed — Band ${bandScore.toFixed(1)}`,
+      text: `Your Writing ${part} has been reviewed. Band ${bandScore.toFixed(1)}. Open results: ${(process.env.WEB_APP_URL ?? 'http://localhost:3000')}/student/results`,
+    });
     return {
       ...this.serializeSubmission(fresh, true),
       savedBandScore: toNumber(result.bandScore),
@@ -407,8 +527,6 @@ export class FacultyService {
               readingPaperId: true,
               listeningPaperId: true,
               writingPaperId: true,
-              writing1PaperId: true,
-              writing2PaperId: true,
             },
           },
         },
@@ -420,9 +538,7 @@ export class FacultyService {
       const mock = assignment.mockTest;
       const readingDone = !mock.readingPaperId || nextReading != null;
       const listeningDone = !mock.listeningPaperId || nextListening != null;
-      const writingConfigured = Boolean(
-        mock.writingPaperId || mock.writing1PaperId || mock.writing2PaperId,
-      );
+      const writingConfigured = Boolean(mock.writingPaperId);
 
       const data: Prisma.MockTestAssignmentUpdateInput = {
         writingBandScore: writingBand,
@@ -434,10 +550,7 @@ export class FacultyService {
           (score): score is number => score != null,
         );
         if (allBands.length) {
-          data.overallBandScore =
-            Math.round(
-              (allBands.reduce((sum, score) => sum + score, 0) / allBands.length) * 2,
-            ) / 2;
+          data.overallBandScore = averageIeltsBands(allBands);
         }
         data.status = 'completed';
         data.submittedAt = assignment.submittedAt ?? new Date();

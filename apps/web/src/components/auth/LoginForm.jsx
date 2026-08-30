@@ -153,6 +153,9 @@ export default function LoginForm() {
               />
               <span>Remember me</span>
             </label>
+            <Link href="/forgot-password" className={styles.signupLink}>
+              Forgot password?
+            </Link>
           </div>
 
           <button type="submit" className={styles.submitBtn} disabled={pending}>

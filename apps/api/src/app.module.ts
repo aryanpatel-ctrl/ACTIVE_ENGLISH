@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
+import { CsrfGuard } from './auth/guards/csrf.guard';
 import { HealthController } from './health.controller';
 import { PapersModule } from './papers/papers.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -14,6 +15,7 @@ import { RedisModule } from './redis/redis.module';
 import { AttemptsModule } from './attempts/attempts.module';
 import { FacultyModule } from './faculty/faculty.module';
 import { CmsModule } from './cms/cms.module';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -32,6 +34,7 @@ import { CmsModule } from './cms/cms.module';
     ]),
     PrismaModule,
     RedisModule,
+    MailModule,
     AuthModule,
     UsersModule,
     PapersModule,
@@ -47,6 +50,10 @@ import { CmsModule } from './cms/cms.module';
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: CsrfGuard,
     },
   ],
 })
