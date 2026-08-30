@@ -668,11 +668,12 @@ export default function ReadingBuilderForms({ block, onChange }) {
                     <td key={cIndex} className="border border-border p-1">
                       <textarea
                         value={cell}
-                        rows={cell.split('\n').length || 1}
-                        className="w-full min-h-[40px] rounded-md border border-input bg-white px-2 py-1 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:border-ring resize-none overflow-hidden"
-                        onInput={(e) => {
-                          e.target.style.height = 'auto';
-                          e.target.style.height = e.target.scrollHeight + 'px';
+                        rows={Math.max(cell.split('\n').length, 1)}
+                        className="w-full min-h-[40px] rounded-md border border-input bg-white px-2 py-1 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:border-ring resize-y"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.stopPropagation();
+                          }
                         }}
                         onChange={(e) => {
                           const next = rows.map((r) => [...r]);
