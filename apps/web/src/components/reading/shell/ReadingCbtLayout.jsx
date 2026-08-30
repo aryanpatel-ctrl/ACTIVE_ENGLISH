@@ -676,10 +676,33 @@ export default function ReadingCbtLayout({
                           );
                         }
 
-                        // Notes / summary / table / flowchart / DnD / diagram — bordered wrapper.
+                        if (prim === 'drag_drop_bank') {
+                          return (
+                            <div
+                              key={item.questionId}
+                              className="ielts-reading-questions"
+                              data-question-id={item.questionId}
+                            >
+                              <h2 className="ielts-reading-question-section-heading">
+                                {heading}
+                              </h2>
+                              <div className="ielts-reading-question-section-content">
+                                <Instructions text={sectionInstructions} />
+                                <QuestionRenderer
+                                  questionNumber={item.orderIndex}
+                                  payload={item.question.payload}
+                                  value={answers[item.questionId]}
+                                  disabled={readOnly || submitted}
+                                  hideInstructions
+                                  onChange={(value) => setAnswer(item.questionId, value)}
+                                />
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        // diagram — bordered wrapper.
                         if (
-                          prim === 'text_blank' ||
-                          prim === 'drag_drop_bank' ||
                           prim === 'diagram_label'
                         ) {
                           return (

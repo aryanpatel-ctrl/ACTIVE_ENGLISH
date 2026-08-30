@@ -122,16 +122,16 @@ export default function DragAndDropSummary({
   `;
 
   return (
-    <div className="ielts-reading-question-section current" ref={containerRef}>
+    <div ref={containerRef}>
       {!hideInstructions ? (
-        <div className="ielts-reading-question-section-content">
+        <>
           {instruction ? (
             <p>
               <strong>{instruction}</strong>
             </p>
           ) : null}
           {subInstruction ? <p>{subInstruction}</p> : null}
-        </div>
+        </>
       ) : null}
 
       <div className="ielts-reading-section-content-wrapper">
