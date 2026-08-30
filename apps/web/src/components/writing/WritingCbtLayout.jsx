@@ -85,6 +85,9 @@ export default function WritingCbtLayout({
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
+
+  const [theme, setTheme] = useState('default');
+  const [textSize, setTextSize] = useState('regular');
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   useEffect(() => {
@@ -102,8 +105,6 @@ export default function WritingCbtLayout({
       document.exitFullscreen().catch(() => {});
     }
   };
-  const [theme, setTheme] = useState('default');
-  const [textSize, setTextSize] = useState('regular');
   const [candidateName, setCandidateName] = useState('Candidate');
   const [retaking, setRetaking] = useState(false);
   const contentRef = useRef(null);
@@ -167,10 +168,10 @@ export default function WritingCbtLayout({
     };
   }, []);
 
-  const goToIndex = async (index) => {
+  const goToIndex = (index) => {
     if (index === activeIndex || index < 0 || index >= parts.length) return;
     onEssayChange?.(taskKey, essay, words, essays);
-    await onBeforeTaskChange?.();
+    onBeforeTaskChange?.();
     setActiveIndex(index);
   };
 
@@ -266,9 +267,15 @@ export default function WritingCbtLayout({
             </div>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px', gap: '16px' }}>
+          {saveStatus ? (
+            <span style={{ fontSize: '13px', color: '#555', fontWeight: '500' }}>{saveStatus}</span>
+          ) : null}
+          <div style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center' }} onClick={toggleFullScreen} title="Toggle Full Screen">
+            {isFullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
+          </div>
           {embedded ? null : (
-            <div style={{ cursor: 'pointer', color: '#333', padding: '4px' }} onClick={() => setShowOptions(true)}>
+            <div style={{ cursor: 'pointer', color: '#333', padding: '4px', display: 'flex', alignItems: 'center' }} onClick={() => setShowOptions(true)}>
               <Menu size={24} />
             </div>
           )}
