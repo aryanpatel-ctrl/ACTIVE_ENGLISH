@@ -103,6 +103,7 @@ export default function TextBlank({
       ) : null}
 
       {payload.table?.rows?.length ? (
+        <div className="ielts-reading-completion-table-wrapper" style={{ overflowX: 'auto' }}>
         <table className="ielts-reading-completion-table prim-blank-table">
           {payload.table.headers?.length ? (
             <thead>
@@ -123,6 +124,7 @@ export default function TextBlank({
             ))}
           </tbody>
         </table>
+        </div>
       ) : hasInline ? (
         <div className="ielts-reading-notes-block">
           {bodyBlocks.map((block, i) => {

@@ -260,8 +260,8 @@
 }
 
 .prim-inline-passage {
-  margin: 0 0 0.75rem;
-  line-height: 1.75;
+  margin: 0 0 16px;
+  line-height: 2;
 }
 
 .ielts-cbt-app .ielts-reading-transcript {
@@ -352,15 +352,19 @@ span.prim-inline-blank.ielts-reading-question-item {
 .ielts-reading-completion-table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 8px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+}
+.ielts-reading-completion-table-wrapper {
+  overflow-x: auto;
 }
 
 .prim-blank-table td,
 .prim-blank-table th,
 .ielts-reading-completion-table td,
 .ielts-reading-completion-table th {
-  border: 1px solid #bbb;
-  padding: 8px 10px;
+  border: 1px solid #ccc;
+  padding: 12px;
   vertical-align: middle;
 }
 
