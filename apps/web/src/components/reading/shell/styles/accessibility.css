@@ -101,7 +101,6 @@
 
 /* ---------- Text size (scoped zoom, not whole document) ---------- */
 .ielts-cbt-app[data-text-size='large'] .ielts-reading-page-content,
-.ielts-cbt-app[data-text-size='large'] .ielts-reading-bottom-panel,
 .ielts-cbt-app[data-text-size='large'] .options-overlay,
 .ielts-cbt-app[data-text-size='large'] .selection-popover-container,
 .ielts-cbt-app[data-text-size='large'] .ielts-sticky-note {
@@ -109,7 +108,6 @@
 }
 
 .ielts-cbt-app[data-text-size='extra-large'] .ielts-reading-page-content,
-.ielts-cbt-app[data-text-size='extra-large'] .ielts-reading-bottom-panel,
 .ielts-cbt-app[data-text-size='extra-large'] .options-overlay,
 .ielts-cbt-app[data-text-size='extra-large'] .selection-popover-container,
 .ielts-cbt-app[data-text-size='extra-large'] .ielts-sticky-note {

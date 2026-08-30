@@ -3,12 +3,12 @@ import {
   ArrayMinSize,
   IsArray,
   IsObject,
-  IsUUID,
+  IsString,
   ValidateNested,
 } from 'class-validator';
 
 class AnswerItemDto {
-  @IsUUID()
+  @IsString()
   questionId!: string;
 
   @IsObject()

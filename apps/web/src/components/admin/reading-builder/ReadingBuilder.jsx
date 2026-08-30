@@ -241,7 +241,7 @@ export default function ReadingBuilder() {
                     <tr key={p.id} className="hover:bg-secondary/35">
                       <td className="px-4 py-3 font-semibold">{p.title}</td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {countCmsQuestions(p.blocks || [])} questions · {p.blocks?.length || 0} blocks
+                        {countCmsQuestions(p.blocks || [])} questions · {p.blocks?.length || 0} blocks {p._count?.sections ? ` · Used in ${p._count.sections} papers` : ''}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
                         {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : '—'}

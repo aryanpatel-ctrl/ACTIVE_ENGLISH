@@ -80,10 +80,8 @@ export default function ExamFooter({
                   <div
                     key={`${slot.questionId}-${slot.id}`}
                     className="ielts-reading-palette-item"
-                    data-question-number={slot.number}
                   >
                     <a
-                      href={`#q-${slot.id}`}
                       className={isCompleted ? 'completed' : undefined}
                       style={
                         isCompleted
@@ -113,7 +111,6 @@ export default function ExamFooter({
       <button
         type="button"
         id="ielts-reading-test-submit-button"
-        className="ielts-reading-submit-button"
         disabled={submitted ? !onRetake || retaking : readOnly || submitting}
         onClick={submitted && onRetake ? onRetake : onSubmit}
         style={{

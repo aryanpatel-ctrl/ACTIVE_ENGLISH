@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getAnswerSheetSlots } from '@ielts/shared';
-import { ArrowLeftRight, Menu } from 'lucide-react';
+import { getAnswerSheetSlots, cmsBlocksToQuestions } from '@ielts/shared';
+import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
 import { getStoredAuth } from '@/lib/auth-client';
 import QuestionRenderer from './QuestionRenderer';
 import Instructions from '../shared/Instructions';
@@ -152,6 +152,23 @@ export default function ReadingCbtLayout({
   submittedAt = null,
 }) {
   const [showOptions, setShowOptions] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullScreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const toggleFullScreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
   const [theme, setTheme] = useState("default");
   const [textSize, setTextSize] = useState("regular");
 
@@ -166,6 +183,8 @@ export default function ReadingCbtLayout({
   );
 
   const parts = useMemo(() => {
+    let globalStartNumber = 1;
+
     return orderedSections.map((section, idx) => {
       const partNumber = section.orderIndex || idx + 1;
       const partQuestions = orderedQuestions.filter((q) => q.sectionId === section.id);
@@ -177,7 +196,37 @@ export default function ReadingCbtLayout({
                 Math.ceil(orderedQuestions.length / orderedSections.length) || 1;
               return Math.floor(i / third) === idx;
             });
-      return { section, partNumber, questions: qs };
+
+      let liveQs = [...qs];
+      const liveBlocks = section.cmsPassage?.blocks || section.cmsListeningPart?.blocks;
+      
+      if (Array.isArray(liveBlocks) && liveBlocks.length > 0) {
+        try {
+          const dynamicQuestions = cmsBlocksToQuestions(liveBlocks, partNumber, { startNumber: globalStartNumber });
+          
+          // We map completely from the dynamic questions so new ones appear!
+          liveQs = dynamicQuestions.map((dq) => {
+            const existingQ = qs.find((q) => q.orderIndex === dq.number);
+            return {
+              questionId: existingQ ? existingQ.questionId : `fake-live-${dq.number}`,
+              orderIndex: dq.number,
+              sectionId: section.id,
+              question: {
+                ...(existingQ?.question || {}),
+                payload: dq.payload,
+              }
+            };
+          });
+          
+          globalStartNumber += dynamicQuestions.reduce((sum, q) => sum + q.numbers.length, 0);
+        } catch (err) {
+          globalStartNumber += qs.length;
+        }
+      } else {
+        globalStartNumber += qs.length;
+      }
+
+      return { section, partNumber, questions: liveQs };
     });
   }, [orderedSections, orderedQuestions]);
 
@@ -205,6 +254,10 @@ export default function ReadingCbtLayout({
   }, [parts]);
 
   const [activePartIndex, setActivePartIndex] = useState(0);
+
+  useEffect(() => {
+    setPassageWidthPct(50);
+  }, [activePartIndex]);
   const [answers, setAnswers] = useState(() => initialAnswers || {});
   const [secondsLeft, setSecondsLeft] = useState(() => {
     if (serverDeadline) {
@@ -382,9 +435,9 @@ export default function ReadingCbtLayout({
       data-theme={theme !== "default" ? theme : undefined}
       data-text-size={textSize !== "regular" ? textSize : undefined}
     >
-      <div 
+      <header 
         className="ielts-reading-site-header"
-        id="ielts-exam-header"
+        id="cms-exam-header"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -416,47 +469,37 @@ export default function ReadingCbtLayout({
               <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
                 {formatTimer(secondsLeft)}
               </strong>
-              {saveStatus ? (
-                <span style={{ marginLeft: 8, color: '#555' }}>{saveStatus}</span>
-              ) : null}
             </div>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>
-          <button
-            type="button"
-            onClick={() => setShowOptions(true)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: '#333',
-              padding: '4px',
-              display: 'flex',
-              alignItems: 'center',
-            }}
-            aria-label="Options"
-          >
+        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px', gap: '16px' }}>
+          {saveStatus ? (
+            <span style={{ fontSize: '13px', color: '#555', fontWeight: '500' }}>{saveStatus}</span>
+          ) : null}
+          <div style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center' }} onClick={toggleFullScreen} title="Toggle Full Screen">
+            {isFullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
+          </div>
+          <div style={{ cursor: 'pointer', color: '#333', padding: '4px', display: 'flex', alignItems: 'center' }} onClick={() => setShowOptions(true)}>
             <Menu size={24} />
-          </button>
+          </div>
         </div>
-      </div>
+      </header>
 
       <div
         className="ielts-reading-page-content"
         ref={contentRef}
         style={{ gridTemplateColumns: `${passageWidthPct}% 18px auto` }}
       >
-        <div className="ielts-reading-part-announcement-container">
+        <div className="ielts-reading-part-announcement-container" style={{ margin: '20px 20px 5px' }}>
           {parts.map((part, idx) => {
             const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
             const range =
               partSlots.length > 0
                 ? skill === 'listening'
-                  ? `Listen and answer questions ${partSlots[0].number}–${
+                  ? `Listen and answer questions ${partSlots[0].number}-${
                       partSlots[partSlots.length - 1].number
                     }`
-                  : `Read the text and answer questions ${partSlots[0].number}–${
+                  : `Read the text and answer questions ${partSlots[0].number}-${
                       partSlots[partSlots.length - 1].number
                     }`
                 : skill === 'listening'
@@ -503,7 +546,22 @@ export default function ReadingCbtLayout({
               </div>
             ) : (
               parts.map((part, idx) => {
-                const html = passageToHtml(part.section.passageText);
+                                let htmlContent = part.section.cmsPassage?.htmlContent || part.section.cms_passage?.html_content || part.section.cms_html_content || part.section.passageText || part.section.passageHtml || '';
+                
+                // Clean up corrupted <br> and &nbsp; tags from previous saves
+                if (typeof htmlContent === 'string') {
+                  htmlContent = htmlContent.replace(/<br\s*\/?>/gi, ' ').replace(/&nbsp;/g, ' ');
+                    
+                  // Auto-format plain text into paragraphs if user didn't write HTML block tags
+                  if (!htmlContent.includes('<p>') && !htmlContent.includes('<p ') && !htmlContent.includes('<div>') && htmlContent.includes('\n')) {
+                    htmlContent = htmlContent
+                      .split(/\n\n+/)
+                      .filter(p => p.trim().length > 0)
+                      .map(p => `<p>${p.trim().replace(/\n/g, ' ')}</p>`)
+                      .join('\n');
+                  }
+                }
+                const html = htmlContent || passageToHtml(part.section.passageText);
                 const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
                 return (
                   <div
@@ -513,17 +571,15 @@ export default function ReadingCbtLayout({
                     }`}
                     data-part-number={part.partNumber}
                   >
-                    <p>
-                      <em>
-                        You should spend about 20 minutes on Questions{' '}
-                        {partSlots[0]?.number ?? '—'}–{partSlots.at(-1)?.number ?? '—'}, which
-                        are based on Reading Passage {part.partNumber} below.
-                      </em>
+                    <p className="italic text-gray-800 text-sm mb-6">
+                      You should spend about 20 minutes on Questions{' '}
+                      {partSlots[0]?.number ?? '—'}-{partSlots.at(-1)?.number ?? '—'}, which
+                      are based on Reading Passage {part.partNumber} below.
                     </p>
-                    {part.section.title ? (
-                      <p className="ielts-reading-passage-subhead">
-                        <strong>{part.section.title}</strong>
-                      </p>
+                    {(part.section.cmsPassage?.title || part.section.title) ? (
+                      <h2 className="text-2xl font-bold mb-6 text-left">
+                        {part.section.cmsPassage?.title || part.section.title}
+                      </h2>
                     ) : null}
                     {html ? (
                       <div dangerouslySetInnerHTML={{ __html: html }} />
@@ -539,6 +595,7 @@ export default function ReadingCbtLayout({
 
         <div
           className="ielts-reading-resize-handle"
+          style={{ cursor: 'default', gridRow: 2 }}
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize panes"
@@ -547,7 +604,7 @@ export default function ReadingCbtLayout({
             if (contentRef.current) contentRef.current.dataset.resizing = '1';
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div>
             <ArrowLeftRight size={14} color="#333" strokeWidth={2.5} />
           </div>
         </div>
@@ -639,10 +696,33 @@ export default function ReadingCbtLayout({
                           );
                         }
 
-                        // Notes / summary / table / flowchart / DnD / diagram — bordered wrapper.
+                        if (prim === 'drag_drop_bank') {
+                          return (
+                            <div
+                              key={item.questionId}
+                              className="ielts-reading-questions"
+                              data-question-id={item.questionId}
+                            >
+                              <h2 className="ielts-reading-question-section-heading">
+                                {heading}
+                              </h2>
+                              <div className="ielts-reading-question-section-content">
+                                <Instructions text={sectionInstructions} />
+                                <QuestionRenderer
+                                  questionNumber={item.orderIndex}
+                                  payload={item.question.payload}
+                                  value={answers[item.questionId]}
+                                  disabled={readOnly || submitted}
+                                  hideInstructions
+                                  onChange={(value) => setAnswer(item.questionId, value)}
+                                />
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        // diagram — bordered wrapper.
                         if (
-                          prim === 'text_blank' ||
-                          prim === 'drag_drop_bank' ||
                           prim === 'diagram_label'
                         ) {
                           return (

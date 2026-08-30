@@ -36,6 +36,11 @@ export class CmsService {
   listPassages() {
     return this.prisma.cmsPassage.findMany({
       orderBy: { createdAt: 'desc' },
+      include: {
+        _count: {
+          select: { sections: true }
+        }
+      }
     });
   }
 
@@ -134,6 +139,7 @@ export class CmsService {
               orderIndex: index + 1,
               title: part.passage.title,
               passageText: part.passage.htmlContent,
+              cmsPassageId: part.passage.id,
             })),
           },
         },
@@ -201,6 +207,7 @@ export class CmsService {
     return this.prisma.cmsWritingTask.findMany({
       where: type ? { taskType: type } : undefined,
       orderBy: { createdAt: 'desc' },
+      include: { _count: { select: { writingPrompts: true } } }
     });
   }
 
@@ -301,12 +308,14 @@ export class CmsService {
                 promptText: task1.promptHtml,
                 chartImageUrl: task1.chartImageUrl,
                 minWordCount: task1.minWordCount || 150,
+                cmsWritingTaskId: task1.id,
               },
               {
                 taskType: WritingTaskType.task2,
                 promptText: task2.promptHtml,
                 chartImageUrl: null,
                 minWordCount: task2.minWordCount || 250,
+                cmsWritingTaskId: task2.id,
               },
             ],
           },
@@ -431,6 +440,7 @@ async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
               orderIndex: index + 1,
               title: p.part.title,
               audioUrl: p.part.audioUrl,
+              cmsListeningPartId: p.part.id,
             })),
           },
         },

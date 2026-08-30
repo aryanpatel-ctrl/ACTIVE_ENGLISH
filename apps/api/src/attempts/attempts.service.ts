@@ -464,7 +464,9 @@ export class AttemptsService implements OnModuleInit {
 
     for (const item of dto.answers) {
       if (!paperQuestionIds.has(item.questionId)) {
-        throw new BadRequestException(`Question ${item.questionId} is not on this paper`);
+        // If a CMS admin added dynamic questions to a live paper, silently ignore saves for them
+        // rather than crashing the autosave for the rest of the legitimate snapshot questions.
+        continue;
       }
       const parsed = studentAnswerSchema.safeParse(item.studentAnswer);
       if (!parsed.success) {
@@ -1048,8 +1050,14 @@ export class AttemptsService implements OnModuleInit {
         answers: true,
         paper: {
           include: {
-            writingPrompts: { orderBy: { taskType: 'asc' } },
-            sections: { orderBy: { orderIndex: 'asc' } },
+            writingPrompts: { 
+              orderBy: { taskType: 'asc' },
+              include: { cmsWritingTask: true }
+            },
+            sections: { 
+              orderBy: { orderIndex: 'asc' },
+              include: { cmsPassage: true, cmsListeningPart: true }
+            },
             paperQuestions: {
               orderBy: { orderIndex: 'asc' },
               include: { question: true },

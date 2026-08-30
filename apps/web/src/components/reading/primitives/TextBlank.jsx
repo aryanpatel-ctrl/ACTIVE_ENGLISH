@@ -9,7 +9,7 @@ import { splitTemplateByBlankIds } from '../shared/primitiveUtils';
 function withBlanks(text, blankIds, blanks, disabled, onChangeValue) {
   return splitTemplateByBlankIds(text, blankIds).map((part, idx) =>
     part.type === 'text' ? (
-      <span key={`t-${idx}`}>{part.value}</span>
+      <span key={`t-${idx}`} style={{ whiteSpace: 'pre-wrap' }}>{part.value}</span>
     ) : (
       <BlankInput
         key={`b-${part.id}-${idx}`}
@@ -103,6 +103,7 @@ export default function TextBlank({
       ) : null}
 
       {payload.table?.rows?.length ? (
+        <div className="ielts-reading-completion-table-wrapper" style={{ overflowX: 'auto' }}>
         <table className="ielts-reading-completion-table prim-blank-table">
           {payload.table.headers?.length ? (
             <thead>
@@ -123,6 +124,7 @@ export default function TextBlank({
             ))}
           </tbody>
         </table>
+        </div>
       ) : hasInline ? (
         <div className="ielts-reading-notes-block">
           {bodyBlocks.map((block, i) => {

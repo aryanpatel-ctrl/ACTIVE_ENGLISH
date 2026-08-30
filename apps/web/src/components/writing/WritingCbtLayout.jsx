@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Menu } from 'lucide-react';
+import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
 import { getStoredAuth, logAttemptIntegrityEvent } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import ExamFooter from '@/components/reading/shell/ExamFooter';
@@ -67,6 +67,10 @@ export default function WritingCbtLayout({
   );
 
   const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setPassageWidthPct(50);
+  }, [activeIndex]);
   const [essays, setEssays] = useState(initialEssays);
   const [secondsLeft, setSecondsLeft] = useState(() => {
     if (serverDeadline) {
@@ -81,6 +85,23 @@ export default function WritingCbtLayout({
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullScreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const toggleFullScreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
   const [theme, setTheme] = useState('default');
   const [textSize, setTextSize] = useState('regular');
   const [candidateName, setCandidateName] = useState('Candidate');
@@ -207,9 +228,9 @@ export default function WritingCbtLayout({
       data-theme={theme !== 'default' ? theme : undefined}
       data-text-size={textSize !== 'regular' ? textSize : undefined}
     >
-      <div
+      <header
         className="ielts-reading-site-header"
-        id="ielts-exam-header"
+        id="cms-exam-header"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -242,40 +263,24 @@ export default function WritingCbtLayout({
               <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
                 {formatTimer(secondsLeft)}
               </strong>
-              {saveStatus ? (
-                <span style={{ marginLeft: 8, color: '#555' }}>{saveStatus}</span>
-              ) : null}
             </div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>
           {embedded ? null : (
-            <button
-              type="button"
-              onClick={() => setShowOptions(true)}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                color: '#333',
-                padding: '4px',
-                display: 'flex',
-                alignItems: 'center',
-              }}
-              aria-label="Options"
-            >
+            <div style={{ cursor: 'pointer', color: '#333', padding: '4px' }} onClick={() => setShowOptions(true)}>
               <Menu size={24} />
-            </button>
+            </div>
           )}
         </div>
-      </div>
+      </header>
 
       <div
         className="ielts-reading-page-content"
         ref={contentRef}
         style={{ gridTemplateColumns: `${passageWidthPct}% 18px auto` }}
       >
-        <div className="ielts-reading-part-announcement-container">
+        <div className="ielts-reading-part-announcement-container" style={{ margin: '20px 20px 5px' }}>
           {parts.map((part, idx) => (
             <div
               key={part.section.id}
@@ -296,7 +301,19 @@ export default function WritingCbtLayout({
           <div className="test-content">
             {parts.map((part, idx) => {
               const task = part.task;
-              const html = isHtmlPrompt(task?.promptText);
+                            let htmlContent = task?.cmsWritingTask?.promptHtml || part.section?.cmsPassage?.htmlContent || part.section?.cms_passage?.html_content || part.section?.cms_html_content || task?.promptText || '';
+              
+              if (typeof htmlContent === 'string') {
+                htmlContent = htmlContent.replace(/<br\s*\/?>/gi, ' ').replace(/&nbsp;/g, ' ');
+                if (!htmlContent.includes('<p>') && !htmlContent.includes('<p ') && !htmlContent.includes('<div>') && htmlContent.includes('\n')) {
+                  htmlContent = htmlContent
+                    .split(/\n\n+/)
+                    .filter(p => p.trim().length > 0)
+                    .map(p => `<p>${p.trim().replace(/\n/g, ' ')}</p>`)
+                    .join('\n');
+                }
+              }
+              const html = isHtmlPrompt(htmlContent) ? htmlContent : null;
               const paragraphs = String(task?.promptText || '')
                 .split(/\n\n+/)
                 .map((block) => block.trim())
@@ -306,29 +323,20 @@ export default function WritingCbtLayout({
                   key={part.section.id}
                   className={`ielts-reading-transcript${idx === activeIndex ? ' current' : ''}`}
                 >
-                  <p>
-                    <em>
-                      You should spend about {part.partNumber === 1 ? '20' : '40'} minutes on
-                      this task. Write at least {task?.minWordCount ?? (part.partNumber === 1 ? 150 : 250)}{' '}
-                      words.
-                    </em>
+                  <p className="italic text-gray-800 text-sm mb-6">
+                    You should spend about {part.partNumber === 1 ? '20' : '40'} minutes on
+                    this task. Write at least {(task?.cmsWritingTask?.minWordCount ?? task?.minWordCount) ?? (part.partNumber === 1 ? 150 : 250)} words.
                   </p>
                   {paperTitle ? (
-                    <p className="ielts-reading-passage-subhead">
-                      <strong>{paperTitle}</strong>
-                    </p>
+                    <h2 className="text-2xl font-bold mb-6 text-left">
+                      {paperTitle}
+                    </h2>
                   ) : null}
-                  {html ? (
-                    <div dangerouslySetInnerHTML={{ __html: task.promptText }} />
-                  ) : (
-                    paragraphs.map((paragraph) => (
-                      <p key={paragraph.slice(0, 48)}>{paragraph}</p>
-                    ))
-                  )}
-                  {task?.chartImageUrl ? (
+                  <div className="ielts-passage-content" dangerouslySetInnerHTML={{ __html: htmlContent }} />
+                  {(task?.cmsWritingTask?.chartImageUrl || task?.chartImageUrl) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={task.chartImageUrl}
+                      src={(task.cmsWritingTask?.chartImageUrl || task.chartImageUrl)}
                       alt="Writing Task 1 visual"
                       className="ielts-writing-chart"
                     />
@@ -341,6 +349,7 @@ export default function WritingCbtLayout({
 
         <div
           className="ielts-reading-resize-handle"
+          style={{ cursor: 'default', gridRow: 2 }}
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize panes"
@@ -349,7 +358,7 @@ export default function WritingCbtLayout({
             if (contentRef.current) contentRef.current.dataset.resizing = '1';
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div>
             <ArrowLeftRight size={14} color="#333" strokeWidth={2.5} />
           </div>
         </div>
