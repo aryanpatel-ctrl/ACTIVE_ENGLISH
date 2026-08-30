@@ -175,6 +175,8 @@ export default function ReadingCbtLayout({
   const [theme, setTheme] = useState("default");
   const [textSize, setTextSize] = useState("regular");
 
+  const hasLeftColumn = showTranscript;
+
   const orderedSections = useMemo(
     () => [...sections].sort((a, b) => a.orderIndex - b.orderIndex),
     [sections],
@@ -463,7 +465,7 @@ export default function ReadingCbtLayout({
       <div
         className="ielts-reading-page-content"
         ref={contentRef}
-        style={{ gridTemplateColumns: `${passageWidthPct}% 18px auto` }}
+        style={{ gridTemplateColumns: hasLeftColumn ? `${passageWidthPct}% 18px auto` : '100%' }}
       >
         <div className="ielts-reading-part-announcement-container" style={{ margin: '20px 20px 5px' }}>
           {parts.map((part, idx) => {
@@ -489,12 +491,25 @@ export default function ReadingCbtLayout({
               >
                 <strong>Part {part.partNumber}</strong>
                 <div className="ielts-reading-part-question-count">{range}</div>
+                {idx === activePartIndex && !hasLeftColumn && (
+                  <div style={{ marginTop: '16px' }}>
+                    <PartAudioPlayer
+                      src={part?.section?.cmsListeningPart?.audioUrl || part?.section?.audioUrl}
+                      title={part?.section?.cmsListeningPart?.title || part?.section?.title}
+                      partNumber={part?.partNumber || 1}
+                      disabled={readOnly || submitted}
+                      hasNextPart={canGoNextPart}
+                      onRequestNextPart={() => goToPart(activePartIndex + 1)}
+                    />
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
 
-        <div className="ielts-reading-test-transcripts" ref={transcriptsRef}>
+        {hasLeftColumn && (
+          <div className="ielts-reading-test-transcripts" ref={transcriptsRef}>
           <div className="test-content">
             {skill === 'listening' ? (
               <div className="ielts-reading-transcript current">
@@ -565,10 +580,12 @@ export default function ReadingCbtLayout({
             )}
           </div>
         </div>
+        )}
 
-        <div
-          className="ielts-reading-resize-handle"
-          style={{ cursor: 'default', gridRow: 2 }}
+        {hasLeftColumn && (
+          <div
+            className="ielts-reading-resize-handle"
+            style={{ cursor: 'default', gridRow: 2 }}
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize panes"
@@ -581,10 +598,12 @@ export default function ReadingCbtLayout({
             <ArrowLeftRight size={14} color="#333" strokeWidth={2.5} />
           </div>
         </div>
+        )}
 
         <div
           className="test-content ielts-reading-question-container"
           ref={questionsPaneRef}
+          style={{ gridColumn: hasLeftColumn ? undefined : '1 / -1' }}
         >
           <form
             className="ielts-reading-test-form"
