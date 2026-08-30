@@ -311,7 +311,7 @@ export default function WritingCbtLayout({
                 >
                   <p className="italic text-gray-800 text-sm mb-6">
                     You should spend about {part.partNumber === 1 ? '20' : '40'} minutes on
-                    this task. Write at least {task?.minWordCount ?? (part.partNumber === 1 ? 150 : 250)} words.
+                    this task. Write at least {(task?.cmsWritingTask?.minWordCount ?? task?.minWordCount) ?? (part.partNumber === 1 ? 150 : 250)} words.
                   </p>
                   {paperTitle ? (
                     <h2 className="text-2xl font-bold mb-6 text-left">
@@ -319,10 +319,10 @@ export default function WritingCbtLayout({
                     </h2>
                   ) : null}
                   <div className="ielts-passage-content" dangerouslySetInnerHTML={{ __html: htmlContent }} />
-                  {task?.chartImageUrl ? (
+                  {(task?.cmsWritingTask?.chartImageUrl || task?.chartImageUrl) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={task.chartImageUrl}
+                      src={(task.cmsWritingTask?.chartImageUrl || task.chartImageUrl)}
                       alt="Writing Task 1 visual"
                       className="ielts-writing-chart"
                     />
