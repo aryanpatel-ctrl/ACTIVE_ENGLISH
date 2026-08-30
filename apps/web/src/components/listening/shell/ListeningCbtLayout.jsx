@@ -229,6 +229,8 @@ export default function ListeningCbtLayout({
   const [activePartIndex, setActivePartIndex] = useState(0);
   const [playingAudioIndex, setPlayingAudioIndex] = useState(0);
   const audioRef = useRef(null);
+  const [audioDurations, setAudioDurations] = useState({});
+  const [currentAudioTime, setCurrentAudioTime] = useState(0);
   
 
 
