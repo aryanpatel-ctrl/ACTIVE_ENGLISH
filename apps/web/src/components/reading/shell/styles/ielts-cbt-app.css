@@ -153,7 +153,19 @@
   margin-bottom: 1.5rem;
 }
 
+.prim-radio .ielts-reading-option,
+.prim-checkbox .ielts-reading-option {
+  /* base CSS already: flex + margin 1rem; keep letter→radio→text order */
+  background: transparent;
+}
 
+.prim-radio .ielts-reading-option input[type='radio'],
+.prim-checkbox .ielts-reading-option input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin-right: 0.5rem;
+  flex-shrink: 0;
+}
 
 /* Choose FIVE / TWO letters — number stack + stem (Cambridge CBT) */
 .prim-checkbox-stem {
@@ -486,7 +498,12 @@ span.prim-inline-blank.ielts-reading-question-item {
   font-size: 16px;
 }
 
-
+.ielts-cbt-app .ielts-reading-option {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 6px 0 !important;
+}
 
 /* Fix for footer text size */
 .ielts-cbt-app .ielts-reading-question-palette .ielts-reading-palette-section-part,
