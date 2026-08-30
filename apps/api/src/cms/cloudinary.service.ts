@@ -2,6 +2,9 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const ALLOWED_AUDIO_TYPES = new Set(['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/aac', 'video/mp4']);
+const MAX_AUDIO_BYTES = 40 * 1024 * 1024; // 40 MB for longer IELTS tracks
+
 const MAX_BYTES = 8 * 1024 * 1024;
 
 @Injectable()
@@ -58,4 +61,39 @@ export class CloudinaryService {
       stream.end(file.buffer);
     });
   }
+  uploadAudio(file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
+    this.assertConfigured();
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('Choose an audio file to upload');
+    }
+    if (!ALLOWED_AUDIO_TYPES.has(file.mimetype) && !file.mimetype.startsWith('audio/')) {
+      throw new BadRequestException('Use an MP3, WAV, or OGG audio file');
+    }
+    if (file.size > MAX_AUDIO_BYTES) {
+      throw new BadRequestException('Audio must be 40 MB or smaller');
+    }
+
+    return new Promise<{ url: string; publicId: string }>((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder: 'ielts/listening',
+          resource_type: 'video', // Cloudinary uses 'video' for audio
+          overwrite: false,
+        },
+        (error, result: UploadApiResponse | undefined) => {
+          if (error || !result?.secure_url) {
+            reject(
+              new BadRequestException(
+                error?.message || 'Could not upload audio to Cloudinary',
+              ),
+            );
+            return;
+          }
+          resolve({ url: result.secure_url, publicId: result.public_id });
+        },
+      );
+      stream.end(file.buffer);
+    });
+  }
+
 }

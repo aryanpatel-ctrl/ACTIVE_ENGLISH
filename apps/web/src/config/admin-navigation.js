@@ -25,6 +25,13 @@ export const adminNavGroups = [
     ],
   },
   {
+    title: 'Listening',
+    items: [
+      { href: '/admin/listening-builder', label: 'Builder', crumb: 'Listening builder', icon: PenTool },
+      { href: '/admin/listening-assembler', label: 'Assembler', crumb: 'Listening assembler', icon: LayoutTemplate },
+    ],
+  },
+  {
     title: 'Writing',
     items: [
       { href: '/admin/writing-builder', label: 'Builder', crumb: 'Writing builder', icon: PenTool },

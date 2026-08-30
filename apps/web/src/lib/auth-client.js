@@ -445,3 +445,70 @@ export function markAllStudentNotificationsRead() {
     method: 'POST',
   });
 }
+
+export function listCmsListeningParts() {
+  return apiFetch('/api/cms/listening-parts');
+}
+
+export function createCmsListeningPart(payload) {
+  return apiFetch('/api/cms/listening-parts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCmsListeningPart(partId, payload) {
+  return apiFetch(`/api/cms/listening-parts/${partId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCmsListeningPart(partId) {
+  return apiFetch(`/api/cms/listening-parts/${partId}`, { method: 'DELETE' });
+}
+
+export function publishCmsListeningPaper(payload) {
+  return apiFetch('/api/cms/listening-papers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function uploadCmsAudio(file) {
+  const { accessToken } = getStoredAuth();
+  if (!accessToken) {
+    throw new Error('Not authenticated');
+  }
+
+  const post = async (token) => {
+    const body = new FormData();
+    body.append('file', file);
+    const response = await fetch(`${getApiBaseUrl()}/api/cms/uploads/audio`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body,
+    });
+    const data = await response.json().catch(() => ({}));
+    return { response, data };
+  };
+
+  let { response, data } = await post(accessToken);
+  if (response.status === 401) {
+    const nextAccessToken = await refreshAccessToken();
+    if (!nextAccessToken) {
+      clearAuth();
+      throw new Error('Session expired');
+    }
+    ({ response, data } = await post(nextAccessToken));
+  }
+
+  if (!response.ok) {
+    const message = Array.isArray(data.message)
+      ? data.message.join(', ')
+      : data.message || 'Audio upload failed';
+    throw new Error(message);
+  }
+
+  return data;
+}
