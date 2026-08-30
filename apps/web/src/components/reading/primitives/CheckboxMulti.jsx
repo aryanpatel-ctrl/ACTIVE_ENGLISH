@@ -39,13 +39,15 @@ export default function CheckboxMulti({
     <div className="ielts-reading-question-item prim-checkbox">
       <Instructions text={payload.instructions} hidden={hideInstructions} />
 
-      <span>
-        {slots.map((s, idx) => (
-          <strong key={idx} className="ielts-reading-question-number" id={`ielts-reading-question-number-${s}`} style={{ marginRight: '4px' }}>
-            {s}
-          </strong>
-        ))}
-        {' '}<span>{payload.prompt}</span>
+      <span style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '10px' }}>
+        <span style={{ display: 'flex', flexDirection: 'column', marginRight: '8px' }}>
+          {slots.map((s, idx) => (
+            <strong key={idx} className="ielts-reading-question-number" id={`ielts-reading-question-number-${s}`} style={{ marginBottom: '2px' }}>
+              {s}
+            </strong>
+          ))}
+        </span>
+        <span style={{ marginTop: '2px' }}>{payload.prompt}</span>
       </span>
 
       {payload.options.map((option, index) => {
