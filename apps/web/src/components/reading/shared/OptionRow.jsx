@@ -15,9 +15,9 @@ export default function OptionRow({
 }) {
   const { code, text } = optionDisplay(option, index);
   return (
-    <div className="ielts-reading-option">
+    <div className="ielts-reading-option" style={{ opacity: disabled && !checked ? 0.6 : 1 }}>
       {code && (
-        <label className="ielts-reading-option-letter" htmlFor={inputId}>
+        <label className="ielts-reading-option-letter" htmlFor={inputId} style={{ cursor: disabled ? 'not-allowed' : 'pointer' }}>
           {code}
         </label>
       )}
@@ -30,7 +30,7 @@ export default function OptionRow({
         disabled={disabled}
         onChange={onChange}
       />
-      {text ? <span>{text}</span> : null}
+      {text ? <label htmlFor={inputId} style={{ cursor: disabled ? 'not-allowed' : 'pointer', marginLeft: '8px' }}>{text}</label> : null}
     </div>
   );
 }

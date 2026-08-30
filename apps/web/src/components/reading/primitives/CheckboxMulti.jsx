@@ -39,20 +39,14 @@ export default function CheckboxMulti({
     <div className="ielts-reading-question-item prim-checkbox">
       <Instructions text={payload.instructions} hidden={hideInstructions} />
 
-      <div className={`prim-checkbox-stem${multi ? ' prim-checkbox-stem-multi' : ''}`}>
-        <span className="prim-checkbox-numbers">
-          {slots.map((s) => (
-            <QuestionNumber key={s} id={s} />
-          ))}
-        </span>
-        <div className="prim-checkbox-body">
-          <p className="prim-checkbox-prompt">{payload.prompt}</p>
-          <p className="prim-hint">
-            Choose {required} answer{required === 1 ? '' : 's'}
-            {selected.length ? ` (${selected.length}/${required})` : ''}.
-          </p>
-        </div>
-      </div>
+      <span>
+        {slots.map((s, idx) => (
+          <strong key={idx} className="ielts-reading-question-number" id={`ielts-reading-question-number-${s}`} style={{ marginRight: '4px' }}>
+            {s}
+          </strong>
+        ))}
+        {' '}<span>{payload.prompt}</span>
+      </span>
 
       {payload.options.map((option, index) => {
         const isSelected = selected.includes(option.id);
