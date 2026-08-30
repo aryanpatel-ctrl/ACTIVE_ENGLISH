@@ -21,9 +21,11 @@ function formatTimer(totalSeconds) {
 }
 
 function countWords(text) {
-  const trimmed = (text || '').trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).filter(Boolean).length;
+  let cleaned = (text || '').replace(/\([^)]*\)/g, ''); // Exclude round brackets
+  cleaned = cleaned.replace(/\{[^}]*\}/g, ''); // Exclude curly brackets just in case
+  cleaned = cleaned.trim();
+  if (!cleaned) return 0;
+  return cleaned.split(/\s+/).filter(Boolean).length;
 }
 
 function isHtmlPrompt(text) {
@@ -390,6 +392,7 @@ export default function WritingCbtLayout({
             <textarea
               id="writing-essay"
               className="ielts-writing-answer"
+              style={{ fontSize: '18px' }}
               value={essay}
               onChange={handleChange}
               onCopy={blockClipboard('copy_attempt')}
@@ -399,7 +402,17 @@ export default function WritingCbtLayout({
               placeholder={`Enter your Part ${partNumber} answer…`}
               spellCheck={false}
             />
-            <p className={`ielts-writing-word-count${words < minWords ? ' is-low' : ''}`}>
+            <p 
+              className={`ielts-writing-word-count${words < minWords ? ' is-low' : ''}`}
+              style={{ 
+                textAlign: 'right', 
+                fontSize: '12px', 
+                fontStyle: 'normal', 
+                display: 'block', 
+                marginTop: '4px', 
+                color: 'rgb(102, 102, 102)' 
+              }}
+            >
               Word count: {words}
             </p>
           </div>
