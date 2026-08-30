@@ -501,7 +501,22 @@ export default function ReadingCbtLayout({
               </div>
             ) : (
               parts.map((part, idx) => {
-                const html = passageToHtml(part.section.passageText);
+                                let htmlContent = part.section.cms_passage?.html_content || part.section.cms_html_content || part.section.passageText || part.section.passageHtml || '';
+                
+                // Clean up corrupted <br> and &nbsp; tags from previous saves
+                if (typeof htmlContent === 'string') {
+                  htmlContent = htmlContent.replace(/<br\s*\/?>/gi, ' ').replace(/&nbsp;/g, ' ');
+                    
+                  // Auto-format plain text into paragraphs if user didn't write HTML block tags
+                  if (!htmlContent.includes('<p>') && !htmlContent.includes('<p ') && !htmlContent.includes('<div>') && htmlContent.includes('\n')) {
+                    htmlContent = htmlContent
+                      .split(/\n\n+/)
+                      .filter(p => p.trim().length > 0)
+                      .map(p => `<p>${p.trim().replace(/\n/g, ' ')}</p>`)
+                      .join('\n');
+                  }
+                }
+                const html = htmlContent || passageToHtml(part.section.passageText);
                 const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
                 return (
                   <div
@@ -511,17 +526,13 @@ export default function ReadingCbtLayout({
                     }`}
                     data-part-number={part.partNumber}
                   >
-                    <p>
-                      <em>
-                        You should spend about 20 minutes on Questions{' '}
-                        {partSlots[0]?.number ?? '—'}–{partSlots.at(-1)?.number ?? '—'}, which
-                        are based on Reading Passage {part.partNumber} below.
-                      </em>
+                    <p className="italic text-gray-800 text-sm mb-6">
+                      Answer Questions {partSlots[0]?.number ?? '—'}-{partSlots.at(-1)?.number ?? '—'} as you listen.
                     </p>
                     {part.section.title ? (
-                      <p className="ielts-reading-passage-subhead">
-                        <strong>{part.section.title}</strong>
-                      </p>
+                      <h2 className="text-2xl font-bold mb-6 text-left">
+                        {part.section.title}
+                      </h2>
                     ) : null}
                     {html ? (
                       <div dangerouslySetInnerHTML={{ __html: html }} />

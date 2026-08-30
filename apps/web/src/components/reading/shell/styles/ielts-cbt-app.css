@@ -503,3 +503,15 @@ span.prim-inline-blank.ielts-reading-question-item {
   gap: 6px !important;
   margin: 6px 0 !important;
 }
+
+/* Fix for footer text size */
+.ielts-cbt-app .ielts-reading-question-palette .ielts-reading-palette-section-part,
+.ielts-cbt-app .ielts-reading-question-palette .ielts-reading-palette-section-question-count {
+  font-size: 18px !important;
+}
+
+.ielts-passage-content {
+  word-wrap: break-word !important;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+}

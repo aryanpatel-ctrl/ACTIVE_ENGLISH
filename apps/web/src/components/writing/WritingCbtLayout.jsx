@@ -287,7 +287,19 @@ export default function WritingCbtLayout({
           <div className="test-content">
             {parts.map((part, idx) => {
               const task = part.task;
-              const html = isHtmlPrompt(task?.promptText);
+                            let htmlContent = part.section?.cms_passage?.html_content || part.section?.cms_html_content || task?.promptText || '';
+              
+              if (typeof htmlContent === 'string') {
+                htmlContent = htmlContent.replace(/<br\s*\/?>/gi, ' ').replace(/&nbsp;/g, ' ');
+                if (!htmlContent.includes('<p>') && !htmlContent.includes('<p ') && !htmlContent.includes('<div>') && htmlContent.includes('\n')) {
+                  htmlContent = htmlContent
+                    .split(/\n\n+/)
+                    .filter(p => p.trim().length > 0)
+                    .map(p => `<p>${p.trim().replace(/\n/g, ' ')}</p>`)
+                    .join('\n');
+                }
+              }
+              const html = isHtmlPrompt(htmlContent) ? htmlContent : null;
               const paragraphs = String(task?.promptText || '')
                 .split(/\n\n+/)
                 .map((block) => block.trim())
@@ -297,25 +309,16 @@ export default function WritingCbtLayout({
                   key={part.section.id}
                   className={`ielts-reading-transcript${idx === activeIndex ? ' current' : ''}`}
                 >
-                  <p>
-                    <em>
-                      You should spend about {part.partNumber === 1 ? '20' : '40'} minutes on
-                      this task. Write at least {task?.minWordCount ?? (part.partNumber === 1 ? 150 : 250)}{' '}
-                      words.
-                    </em>
+                  <p className="italic text-gray-800 text-sm mb-6">
+                    You should spend about {part.partNumber === 1 ? '20' : '40'} minutes on
+                    this task. Write at least {task?.minWordCount ?? (part.partNumber === 1 ? 150 : 250)} words.
                   </p>
                   {paperTitle ? (
-                    <p className="ielts-reading-passage-subhead">
-                      <strong>{paperTitle}</strong>
-                    </p>
+                    <h2 className="text-2xl font-bold mb-6 text-left">
+                      {paperTitle}
+                    </h2>
                   ) : null}
-                  {html ? (
-                    <div dangerouslySetInnerHTML={{ __html: task.promptText }} />
-                  ) : (
-                    paragraphs.map((paragraph) => (
-                      <p key={paragraph.slice(0, 48)}>{paragraph}</p>
-                    ))
-                  )}
+                  <div className="ielts-passage-content" dangerouslySetInnerHTML={{ __html: htmlContent }} />
                   {task?.chartImageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
