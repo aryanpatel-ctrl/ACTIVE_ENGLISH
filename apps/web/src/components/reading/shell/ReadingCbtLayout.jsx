@@ -494,7 +494,7 @@ export default function ReadingCbtLayout({
               </div>
             ) : (
               parts.map((part, idx) => {
-                                let htmlContent = part.section.cms_passage?.html_content || part.section.cms_html_content || part.section.passageText || part.section.passageHtml || '';
+                                let htmlContent = part.section.cmsPassage?.htmlContent || part.section.cms_passage?.html_content || part.section.cms_html_content || part.section.passageText || part.section.passageHtml || '';
                 
                 // Clean up corrupted <br> and &nbsp; tags from previous saves
                 if (typeof htmlContent === 'string') {
@@ -524,9 +524,9 @@ export default function ReadingCbtLayout({
                       {partSlots[0]?.number ?? '—'}-{partSlots.at(-1)?.number ?? '—'}, which
                       are based on Reading Passage {part.partNumber} below.
                     </p>
-                    {part.section.title ? (
+                    {(part.section.cmsPassage?.title || part.section.title) ? (
                       <h2 className="text-2xl font-bold mb-6 text-left">
-                        {part.section.title}
+                        {part.section.cmsPassage?.title || part.section.title}
                       </h2>
                     ) : null}
                     {html ? (

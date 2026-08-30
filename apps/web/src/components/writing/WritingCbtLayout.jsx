@@ -287,7 +287,7 @@ export default function WritingCbtLayout({
           <div className="test-content">
             {parts.map((part, idx) => {
               const task = part.task;
-                            let htmlContent = part.section?.cms_passage?.html_content || part.section?.cms_html_content || task?.promptText || '';
+                            let htmlContent = task?.cmsWritingTask?.promptHtml || part.section?.cmsPassage?.htmlContent || part.section?.cms_passage?.html_content || part.section?.cms_html_content || task?.promptText || '';
               
               if (typeof htmlContent === 'string') {
                 htmlContent = htmlContent.replace(/<br\s*\/?>/gi, ' ').replace(/&nbsp;/g, ' ');

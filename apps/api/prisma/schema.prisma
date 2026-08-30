@@ -103,22 +103,21 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  refreshTokens           RefreshToken[]
-  auditLogs               AuditLog[]            @relation("AuditActor")
-  papersCreated           Paper[]               @relation("PaperCreator")
-  mockTestsCreated        MockTest[]            @relation("MockTestCreator")
-  mockAssignments         MockTestAssignment[]  @relation("MockAssignmentStudent")
-  testAttempts            TestAttempt[]         @relation("AttemptStudent")
-  writingSubmissions      WritingSubmission[]   @relation("WritingSubmissionStudent")
-  assignedWritingReviews  WritingSubmission[]   @relation("WritingSubmissionFaculty")
-  writingScoresReviewed   WritingScore[]        @relation("WritingScoreReviewer")
-  notifications           Notification[]
-  cmsPassagesCreated      CmsPassage[]          @relation("CmsPassageCreator")
+  refreshTokens          RefreshToken[]
+  auditLogs              AuditLog[]           @relation("AuditActor")
+  papersCreated          Paper[]              @relation("PaperCreator")
+  mockTestsCreated       MockTest[]           @relation("MockTestCreator")
+  mockAssignments        MockTestAssignment[] @relation("MockAssignmentStudent")
+  testAttempts           TestAttempt[]        @relation("AttemptStudent")
+  writingSubmissions     WritingSubmission[]  @relation("WritingSubmissionStudent")
+  assignedWritingReviews WritingSubmission[]  @relation("WritingSubmissionFaculty")
+  writingScoresReviewed  WritingScore[]       @relation("WritingScoreReviewer")
+  notifications          Notification[]
+  cmsPassagesCreated     CmsPassage[]         @relation("CmsPassageCreator")
 
-  cmsListeningPartsCreated CmsListeningPart[]   @relation("CmsListeningCreator")
+  cmsListeningPartsCreated CmsListeningPart[] @relation("CmsListeningCreator")
 
-  cmsWritingTasksCreated  CmsWritingTask[]      @relation("CmsWritingTaskCreator")
-
+  cmsWritingTasksCreated CmsWritingTask[] @relation("CmsWritingTaskCreator")
 
   @@map("users")
 }
@@ -132,27 +131,30 @@ model CmsPassage {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  creator User? @relation("CmsPassageCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  creator        User?           @relation("CmsPassageCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  sections       Section[]
+  writingPrompts WritingPrompt[]
 
   @@index([createdAt])
   @@map("cms_passages")
 }
 
-
 model CmsListeningPart {
-  id          String   @id @default(uuid()) @db.Uuid
-  title       String
-  audioUrl    String?  @map("audio_url") @db.Text
-  blocks      Json
-  createdBy   String?  @map("created_by") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String
+  audioUrl  String?  @map("audio_url") @db.Text
+  blocks    Json
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   creator User? @relation("CmsListeningCreator", fields: [createdBy], references: [id], onDelete: SetNull)
 
+  sections       Section[]
+  writingPrompts WritingPrompt[]
+
   @@index([createdAt])
   @@map("cms_listening_parts")
-
 }
 
 model CmsWritingTask {
@@ -168,12 +170,13 @@ model CmsWritingTask {
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
 
-  creator User? @relation("CmsWritingTaskCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  creator        User?           @relation("CmsWritingTaskCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  sections       Section[]
+  writingPrompts WritingPrompt[]
 
   @@index([taskType])
   @@index([createdAt])
   @@map("cms_writing_tasks")
-
 }
 
 model RefreshToken {
@@ -247,6 +250,13 @@ model Section {
 
   paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
 
+  cmsWritingTaskId   String?           @map("cms_writing_task_id") @db.Uuid
+  cmsWritingTask     CmsWritingTask?   @relation(fields: [cmsWritingTaskId], references: [id], onDelete: SetNull)
+  cmsPassage         CmsPassage?       @relation(fields: [cmsPassageId], references: [id])
+  cmsPassageId       String?           @db.Uuid
+  cmsListeningPart   CmsListeningPart? @relation(fields: [cmsListeningPartId], references: [id])
+  cmsListeningPartId String?           @db.Uuid
+
   @@unique([paperId, orderIndex])
   @@index([paperId])
   @@map("sections")
@@ -296,6 +306,13 @@ model WritingPrompt {
   updatedAt     DateTime        @updatedAt @map("updated_at")
 
   paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  cmsWritingTaskId   String?           @map("cms_writing_task_id") @db.Uuid
+  cmsWritingTask     CmsWritingTask?   @relation(fields: [cmsWritingTaskId], references: [id], onDelete: SetNull)
+  cmsPassage         CmsPassage?       @relation(fields: [cmsPassageId], references: [id])
+  cmsPassageId       String?           @db.Uuid
+  cmsListeningPart   CmsListeningPart? @relation(fields: [cmsListeningPartId], references: [id])
+  cmsListeningPartId String?           @db.Uuid
 
   @@unique([paperId, taskType])
   @@map("writing_prompts")
@@ -355,12 +372,12 @@ model TestAttempt {
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
-  student             User                @relation("AttemptStudent", fields: [studentId], references: [id], onDelete: Cascade)
-  paper               Paper               @relation(fields: [paperId], references: [id], onDelete: Restrict)
-  mockTest            MockTest?           @relation(fields: [mockTestId], references: [id], onDelete: SetNull)
-  answers             Answer[]
-  writingSubmissions  WritingSubmission[]
-  integrityEvents     AttemptIntegrityEvent[]
+  student            User                    @relation("AttemptStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  paper              Paper                   @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  mockTest           MockTest?               @relation(fields: [mockTestId], references: [id], onDelete: SetNull)
+  answers            Answer[]
+  writingSubmissions WritingSubmission[]
+  integrityEvents    AttemptIntegrityEvent[]
 
   @@index([studentId, paperId, status])
   @@index([serverDeadline, status])
@@ -464,18 +481,18 @@ model Answer {
 }
 
 model MockTestAssignment {
-  id                  String              @id @default(uuid()) @db.Uuid
-  mockTestId          String              @map("mock_test_id") @db.Uuid
-  studentId           String              @map("student_id") @db.Uuid
+  id                  String               @id @default(uuid()) @db.Uuid
+  mockTestId          String               @map("mock_test_id") @db.Uuid
+  studentId           String               @map("student_id") @db.Uuid
   status              MockAssignmentStatus @default(not_started)
-  readingBandScore    Decimal?            @map("reading_band_score") @db.Decimal(3, 1)
-  listeningBandScore  Decimal?            @map("listening_band_score") @db.Decimal(3, 1)
-  writingBandScore    Decimal?            @map("writing_band_score") @db.Decimal(3, 1)
-  overallBandScore    Decimal?            @map("overall_band_score") @db.Decimal(3, 1)
-  writingReviewStatus WritingReviewStatus @default(none) @map("writing_review_status")
-  submittedAt         DateTime?           @map("submitted_at")
-  createdAt           DateTime            @default(now()) @map("created_at")
-  updatedAt           DateTime            @updatedAt @map("updated_at")
+  readingBandScore    Decimal?             @map("reading_band_score") @db.Decimal(3, 1)
+  listeningBandScore  Decimal?             @map("listening_band_score") @db.Decimal(3, 1)
+  writingBandScore    Decimal?             @map("writing_band_score") @db.Decimal(3, 1)
+  overallBandScore    Decimal?             @map("overall_band_score") @db.Decimal(3, 1)
+  writingReviewStatus WritingReviewStatus  @default(none) @map("writing_review_status")
+  submittedAt         DateTime?            @map("submitted_at")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
 
   mockTest MockTest @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
   student  User     @relation("MockAssignmentStudent", fields: [studentId], references: [id], onDelete: Cascade)

@@ -479,7 +479,7 @@ export default function ReadingCbtLayout({
             {skill === 'listening' ? (
               <div className="ielts-reading-transcript current">
                 <PartAudioPlayer
-                  src={activePart?.section?.audioUrl}
+                  src={activePart?.section?.cmsListeningPart?.audioUrl || activePart?.section?.audioUrl}
                   title={activePart?.section?.title}
                   partNumber={activePart?.partNumber || 1}
                   disabled={readOnly || submitted}
@@ -501,7 +501,7 @@ export default function ReadingCbtLayout({
               </div>
             ) : (
               parts.map((part, idx) => {
-                                let htmlContent = part.section.cms_passage?.html_content || part.section.cms_html_content || part.section.passageText || part.section.passageHtml || '';
+                                let htmlContent = part.section.cmsPassage?.htmlContent || part.section.cms_passage?.html_content || part.section.cms_html_content || part.section.passageText || part.section.passageHtml || '';
                 
                 // Clean up corrupted <br> and &nbsp; tags from previous saves
                 if (typeof htmlContent === 'string') {
@@ -529,9 +529,9 @@ export default function ReadingCbtLayout({
                     <p className="italic text-gray-800 text-sm mb-6">
                       Answer Questions {partSlots[0]?.number ?? '—'}-{partSlots.at(-1)?.number ?? '—'} as you listen.
                     </p>
-                    {part.section.title ? (
+                    {(part.section.cmsListeningPart?.title || part.section.title) ? (
                       <h2 className="text-2xl font-bold mb-6 text-left">
-                        {part.section.title}
+                        {part.section.cmsListeningPart?.title || part.section.title}
                       </h2>
                     ) : null}
                     {html ? (

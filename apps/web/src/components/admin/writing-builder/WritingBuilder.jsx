@@ -268,6 +268,7 @@ export default function WritingBuilder() {
                       <td className="px-4 py-3 text-muted-foreground">
                         {writingTypeLabel(task)}
                         {task.taskType === 'task1' && !task.chartImageUrl ? ' · missing chart' : ''}
+                        {task._count?.writingPrompts ? ` · Used in ${task._count.writingPrompts} papers` : ''}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">{task.minWordCount}</td>
                       <td className="px-4 py-3 text-right">

@@ -73,12 +73,18 @@ export class PapersService {
     const paper = await this.prisma.paper.findUnique({
       where: { id },
       include: {
-        sections: { orderBy: { orderIndex: 'asc' } },
+        sections: { 
+          orderBy: { orderIndex: 'asc' },
+          include: { cmsPassage: true, cmsListeningPart: true }
+        },
         paperQuestions: {
           orderBy: { orderIndex: 'asc' },
           include: { question: true },
         },
-        writingPrompts: { orderBy: { taskType: 'asc' } },
+        writingPrompts: { 
+          orderBy: { taskType: 'asc' },
+          include: { cmsWritingTask: true }
+        },
       },
     });
     if (!paper) {
