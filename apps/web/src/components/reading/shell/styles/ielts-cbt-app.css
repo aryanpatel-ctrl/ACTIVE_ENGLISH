@@ -472,7 +472,7 @@ span.prim-inline-blank.ielts-reading-question-item {
   margin-bottom: 24px !important;
 }
 
-.ielts-cbt-app .ielts-reading-questions .ielts-reading-question-item:not(tr) {
+.ielts-cbt-app .ielts-reading-questions .ielts-reading-question-item:not(tr):not(span) {
   margin-bottom: 22px !important;
   padding: 14px 16px;
   border: 1px solid #ececec;
