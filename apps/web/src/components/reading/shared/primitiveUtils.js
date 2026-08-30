@@ -33,7 +33,7 @@ export function optionDisplay(option, index = 0) {
   
   const upperId = id.toUpperCase();
   if (["TRUE", "FALSE", "NOT GIVEN", "NOT_GIVEN", "YES", "NO"].includes(upperId)) {
-    return { code: String.fromCharCode(65 + index), text: body || id };
+    return { code: null, text: body || id };
   }
 
   return {
