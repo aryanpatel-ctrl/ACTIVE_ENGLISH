@@ -21,8 +21,22 @@ function formatTimer(totalSeconds) {
 }
 
 function countWords(text) {
-  let cleaned = (text || '').replace(/\([^)]*\)/g, ''); // Exclude round brackets
-  cleaned = cleaned.replace(/\{[^}]*\}/g, ''); // Exclude curly brackets just in case
+  if (!text) return 0;
+  
+  let bracketDepth = 0;
+  let cleaned = '';
+  
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '(' || char === '{' || char === '[') {
+      bracketDepth++;
+    } else if (char === ')' || char === '}' || char === ']') {
+      bracketDepth = Math.max(0, bracketDepth - 1);
+    } else if (bracketDepth === 0) {
+      cleaned += char;
+    }
+  }
+  
   cleaned = cleaned.trim();
   if (!cleaned) return 0;
   return cleaned.split(/\s+/).filter(Boolean).length;
