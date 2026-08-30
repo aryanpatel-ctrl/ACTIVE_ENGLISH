@@ -231,6 +231,34 @@ export default function ListeningCbtLayout({
   const audioRef = useRef(null);
   const [audioDurations, setAudioDurations] = useState({});
   const [currentAudioTime, setCurrentAudioTime] = useState(0);
+  const [gracePeriodStart, setGracePeriodStart] = useState(null);
+  const [graceTicker, setGraceTicker] = useState(0);
+  
+  useEffect(() => {
+    if (gracePeriodStart && !submitted) {
+      const id = setInterval(() => setGraceTicker(t => t + 1), 1000);
+      return () => clearInterval(id);
+    }
+  }, [gracePeriodStart, submitted]);
+  
+  useEffect(() => {
+    if (isTesting && gracePeriodStart) {
+      const elapsedGrace = Math.floor((Date.now() - gracePeriodStart) / 1000);
+      const remainingGrace = Math.max(0, 60 - elapsedGrace);
+      if (remainingGrace <= 0 && !submitted && !submitting) {
+        if (typeof onSubmitAttempt === 'function') {
+          setSubmitting(true);
+          onSubmitAttempt({ answers }).finally(() => {
+            setSubmitting(false);
+            setSubmitted(true);
+          });
+        } else {
+          setSubmitted(true);
+        }
+      }
+    }
+  }, [isTesting, gracePeriodStart, graceTicker, submitted, submitting, onSubmitAttempt, answers]);
+
   
 
 
@@ -455,10 +483,16 @@ export default function ListeningCbtLayout({
               <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
                 {(() => {
                   if (isTesting) {
-                    const totalAudioTime = parts.reduce((sum, _, idx) => sum + (audioDurations[idx] || 0), 0);
-                    const previousAudioTime = parts.slice(0, playingAudioIndex).reduce((sum, _, idx) => sum + (audioDurations[idx] || 0), 0);
-                    const remaining = Math.max(0, Math.floor(totalAudioTime - (previousAudioTime + currentAudioTime)));
-                    return formatTimer(remaining);
+                    if (gracePeriodStart) {
+                      const elapsedGrace = Math.floor((Date.now() - gracePeriodStart) / 1000);
+                      const remainingGrace = Math.max(0, 60 - elapsedGrace);
+                      return formatTimer(remainingGrace);
+                    } else {
+                      const totalAudioTime = parts.reduce((sum, _, idx) => sum + (audioDurations[idx] || 0), 0) + 60; // Include 60s grace
+                      const previousAudioTime = parts.slice(0, playingAudioIndex).reduce((sum, _, idx) => sum + (audioDurations[idx] || 0), 0);
+                      const remaining = Math.max(0, Math.floor(totalAudioTime - (previousAudioTime + currentAudioTime)));
+                      return formatTimer(remaining);
+                    }
                   }
                   return formatTimer(secondsLeft);
                 })()}
@@ -510,16 +544,8 @@ export default function ListeningCbtLayout({
                   setPlayingAudioIndex(playingAudioIndex + 1);
                   setActivePartIndex(playingAudioIndex + 1); // Auto-advance the screen to the next part
                 } else {
-                  // Last part finished! Submit the test.
-                  if (typeof onSubmitAttempt === 'function') {
-                    setSubmitting(true);
-                    onSubmitAttempt({ answers }).finally(() => {
-                      setSubmitting(false);
-                      setSubmitted(true);
-                    });
-                  } else {
-                    setSubmitted(true);
-                  }
+                  // Last part finished! Start the 1-minute grace period.
+                  setGracePeriodStart(Date.now());
                 }
               }}
             />
