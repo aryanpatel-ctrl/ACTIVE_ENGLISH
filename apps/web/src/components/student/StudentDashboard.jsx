@@ -262,6 +262,9 @@ export default function StudentDashboard() {
         </div>
 
         <div className="space-y-4">
+          <div className="rounded-xl border border-border bg-white p-5 shadow-sm">
+            <StudentCalendar />
+          </div>
           <Link
             href="/student/practice"
             className="block rounded-xl border border-border bg-white p-5 shadow-sm transition-colors hover:bg-secondary/40"
