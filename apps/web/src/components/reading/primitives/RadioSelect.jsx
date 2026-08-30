@@ -21,10 +21,10 @@ export default function RadioSelect({
     <div className="ielts-reading-question-item prim-radio">
       <Instructions text={payload.instructions} hidden={hideInstructions} />
 
-      <span>
-        <QuestionNumber id={questionNumber} />{' '}
-        <span>{payload.prompt}</span>
-      </span>
+      <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '12px' }}>
+        <QuestionNumber id={questionNumber} />
+        <span style={{ marginTop: '2px', lineHeight: '1.6' }}>{payload.prompt}</span>
+      </div>
 
       {payload.options.map((option, index) => (
         <OptionRow
