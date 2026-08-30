@@ -204,8 +204,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    cursor: default;
-    grid-row: 2;
 }
 
 .ielts-reading-page-header {

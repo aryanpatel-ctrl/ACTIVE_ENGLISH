@@ -67,6 +67,10 @@ export default function WritingCbtLayout({
   );
 
   const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setPassageWidthPct(50);
+  }, [activeIndex]);
   const [essays, setEssays] = useState(initialEssays);
   const [secondsLeft, setSecondsLeft] = useState(() => {
     if (serverDeadline) {
@@ -328,6 +332,7 @@ export default function WritingCbtLayout({
 
         <div
           className="ielts-reading-resize-handle"
+          style={{ cursor: 'default', gridRow: 2 }}
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize panes"

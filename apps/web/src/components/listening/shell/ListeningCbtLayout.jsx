@@ -208,6 +208,10 @@ export default function ReadingCbtLayout({
   }, [parts]);
 
   const [activePartIndex, setActivePartIndex] = useState(0);
+
+  useEffect(() => {
+    setPassageWidthPct(50);
+  }, [activePartIndex]);
   const [answers, setAnswers] = useState(() => initialAnswers || {});
   const [focusMode, setFocusMode] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(() => {
@@ -533,6 +537,7 @@ export default function ReadingCbtLayout({
 
         <div
           className="ielts-reading-resize-handle"
+          style={{ cursor: 'default', gridRow: 2 }}
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize panes"
