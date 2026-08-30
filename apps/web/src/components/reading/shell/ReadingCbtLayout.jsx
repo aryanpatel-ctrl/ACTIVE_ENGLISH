@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAnswerSheetSlots, cmsBlocksToQuestions } from '@ielts/shared';
-import { ArrowLeftRight, Menu } from 'lucide-react';
+import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
 import { getStoredAuth } from '@/lib/auth-client';
 import QuestionRenderer from './QuestionRenderer';
 import Instructions from '../shared/Instructions';
@@ -152,6 +152,23 @@ export default function ReadingCbtLayout({
   submittedAt = null,
 }) {
   const [showOptions, setShowOptions] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullScreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const toggleFullScreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
   const [theme, setTheme] = useState("default");
   const [textSize, setTextSize] = useState("regular");
 
@@ -452,14 +469,17 @@ export default function ReadingCbtLayout({
               <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
                 {formatTimer(secondsLeft)}
               </strong>
-              {saveStatus ? (
-                <span style={{ marginLeft: 8, color: '#555' }}>{saveStatus}</span>
-              ) : null}
             </div>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>
-          <div style={{ cursor: 'pointer', color: '#333', padding: '4px' }} onClick={() => setShowOptions(true)}>
+        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px', gap: '16px' }}>
+          {saveStatus ? (
+            <span style={{ fontSize: '13px', color: '#555', fontWeight: '500' }}>{saveStatus}</span>
+          ) : null}
+          <div style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center' }} onClick={toggleFullScreen} title="Toggle Full Screen">
+            {isFullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
+          </div>
+          <div style={{ cursor: 'pointer', color: '#333', padding: '4px', display: 'flex', alignItems: 'center' }} onClick={() => setShowOptions(true)}>
             <Menu size={24} />
           </div>
         </div>

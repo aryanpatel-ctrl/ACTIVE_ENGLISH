@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Menu } from 'lucide-react';
+import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
 import { getStoredAuth, logAttemptIntegrityEvent } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import ExamFooter from '@/components/reading/shell/ExamFooter';
@@ -85,6 +85,23 @@ export default function WritingCbtLayout({
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullScreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const toggleFullScreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
   const [theme, setTheme] = useState('default');
   const [textSize, setTextSize] = useState('regular');
   const [candidateName, setCandidateName] = useState('Candidate');
@@ -246,9 +263,6 @@ export default function WritingCbtLayout({
               <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
                 {formatTimer(secondsLeft)}
               </strong>
-              {saveStatus ? (
-                <span style={{ marginLeft: 8, color: '#555' }}>{saveStatus}</span>
-              ) : null}
             </div>
           </div>
         </div>

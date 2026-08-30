@@ -57,7 +57,7 @@ export default function StudentAttemptPage() {
     setSaveStatus('Saving…');
     try {
       const saved = await autosaveAttemptAnswers(attemptId, payload);
-      setSaveStatus(`Saved ${new Date(saved.savedAt).toLocaleTimeString()}`);
+      setSaveStatus("Saved");
       if (saved.serverDeadline) setDeadline(saved.serverDeadline);
     } catch (err) {
       for (const [questionId, studentAnswer] of entries) {
@@ -85,7 +85,7 @@ export default function StudentAttemptPage() {
         pending.essayText,
         pending.wordCount,
       );
-      setSaveStatus(`Saved ${new Date(saved.savedAt).toLocaleTimeString()}`);
+      setSaveStatus("Saved");
       if (saved.serverDeadline) setDeadline(saved.serverDeadline);
     } catch (err) {
       essayPendingRef.current = pending;
