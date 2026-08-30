@@ -187,18 +187,18 @@ export default function ReadingCbtLayout({
         try {
           const dynamicQuestions = cmsBlocksToQuestions(liveBlocks, partNumber, { startNumber: globalStartNumber });
           
-          liveQs = qs.map((q) => {
-            const dynamicMatch = dynamicQuestions.find((dq) => dq.number === q.orderIndex);
-            if (dynamicMatch) {
-              return {
-                ...q,
-                question: {
-                  ...q.question,
-                  payload: dynamicMatch.payload
-                }
-              };
-            }
-            return q;
+          // We map completely from the dynamic questions so new ones appear!
+          liveQs = dynamicQuestions.map((dq) => {
+            const existingQ = qs.find((q) => q.orderIndex === dq.number);
+            return {
+              questionId: existingQ ? existingQ.questionId : `fake-live-${dq.number}`,
+              orderIndex: dq.number,
+              sectionId: section.id,
+              question: {
+                ...(existingQ?.question || {}),
+                payload: dq.payload,
+              }
+            };
           });
           
           globalStartNumber += dynamicQuestions.reduce((sum, q) => sum + q.numbers.length, 0);
