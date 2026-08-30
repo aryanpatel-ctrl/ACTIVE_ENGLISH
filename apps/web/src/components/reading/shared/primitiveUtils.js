@@ -49,7 +49,7 @@ export function optionDisplay(option, index = 0) {
 export function splitTemplateByBlankIds(template, blankIds) {
   const ids = new Set((blankIds || []).map(String));
   const parts = [];
-  const re = /\(([^)]+)\)\s*[.…\-–—_]*/g;
+  const re = /\(([^)]+)\)[ \t]*[.…\-–—_]*/g;
   let last = 0;
   let m;
   const text = String(template ?? '');
