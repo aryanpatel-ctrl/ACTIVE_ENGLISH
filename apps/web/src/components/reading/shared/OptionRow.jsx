@@ -29,6 +29,7 @@ export default function OptionRow({
         checked={checked}
         disabled={disabled}
         onChange={onChange}
+        style={{ marginLeft: !code ? '5px' : undefined }}
       />
       {text ? <label htmlFor={inputId} style={{ cursor: disabled ? 'not-allowed' : 'pointer', marginLeft: '8px' }}>{text}</label> : null}
     </div>
