@@ -1,5 +1,7 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap");
+
 .ielts-cbt-app {
-  --ielts-cbt-font: Arial, Helvetica, sans-serif;
+  --ielts-cbt-font: "DM Sans", Arial, Helvetica, sans-serif;
   font-family: var(--ielts-cbt-font);
   background: #fff;
   color: #1a1a1a;
@@ -233,8 +235,8 @@
 }
 
 .ielts-cbt-app .ielts-reading-question-section-content > p {
-  margin: 0 0 0.35rem;
-  line-height: 1.55;
+  margin: 0 0 12px !important;
+  line-height: 1.65 !important;
 }
 
 .ielts-cbt-app .ielts-reading-question-section-content {
@@ -491,4 +493,11 @@ span.prim-inline-blank.ielts-reading-question-item {
 
 .ielts-cbt-app .ielts-reading-question-item {
   font-size: 16px;
+}
+
+.ielts-cbt-app .ielts-reading-option {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 6px 0 !important;
 }
