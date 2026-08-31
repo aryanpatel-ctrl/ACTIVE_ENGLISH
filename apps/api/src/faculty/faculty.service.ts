@@ -448,6 +448,37 @@ export class FacultyService {
         },
       });
       created.push(row);
+
+      if (facultyId) {
+        try {
+          const facultyUser = await this.prisma.user.findUnique({
+            where: { id: facultyId },
+            select: { email: true, fullName: true },
+          });
+          if (facultyUser) {
+            const part = taskType === WritingTaskType.task2 ? 'Part 2' : 'Part 1';
+            await this.prisma.notification.create({
+              data: {
+                userId: facultyId,
+                type: NotificationType.general,
+                title: 'New writing review assigned',
+                message: `Writing ${part} submission from student is ready for your review.`,
+                linkUrl: `/faculty/reviews/${row.id}`,
+                metadata: { submissionId: row.id, attemptId, taskType },
+              },
+            });
+
+            const appUrl = process.env.WEB_APP_URL ?? 'http://localhost:3000';
+            await this.mail.send({
+              to: facultyUser.email,
+              subject: `Writing submission assigned for review: ${part}`,
+              text: `Hi ${facultyUser.fullName},\n\nA new Writing ${part} submission is assigned to you for review.\n\nGrade essay here:\n${appUrl}/faculty/reviews/${row.id}\n`,
+            });
+          }
+        } catch (err) {
+          // Non-blocking notification error
+        }
+      }
     }
 
     if (attempt.mockTestId) {
