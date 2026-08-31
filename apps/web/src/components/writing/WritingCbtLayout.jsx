@@ -21,9 +21,25 @@ function formatTimer(totalSeconds) {
 }
 
 function countWords(text) {
-  const trimmed = (text || '').trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).filter(Boolean).length;
+  if (!text) return 0;
+  
+  let bracketDepth = 0;
+  let cleaned = '';
+  
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '(' || char === '{' || char === '[') {
+      bracketDepth++;
+    } else if (char === ')' || char === '}' || char === ']') {
+      bracketDepth = Math.max(0, bracketDepth - 1);
+    } else if (bracketDepth === 0) {
+      cleaned += char;
+    }
+  }
+  
+  cleaned = cleaned.trim();
+  if (!cleaned) return 0;
+  return cleaned.split(/\s+/).filter(Boolean).length;
 }
 
 function isHtmlPrompt(text) {
@@ -85,6 +101,9 @@ export default function WritingCbtLayout({
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
+
+  const [theme, setTheme] = useState('default');
+  const [textSize, setTextSize] = useState('regular');
   const [isFullScreen, setIsFullScreen] = useState(false);
 
   useEffect(() => {
@@ -102,8 +121,6 @@ export default function WritingCbtLayout({
       document.exitFullscreen().catch(() => {});
     }
   };
-  const [theme, setTheme] = useState('default');
-  const [textSize, setTextSize] = useState('regular');
   const [candidateName, setCandidateName] = useState('Candidate');
   const [retaking, setRetaking] = useState(false);
   const contentRef = useRef(null);
@@ -167,10 +184,10 @@ export default function WritingCbtLayout({
     };
   }, []);
 
-  const goToIndex = async (index) => {
+  const goToIndex = (index) => {
     if (index === activeIndex || index < 0 || index >= parts.length) return;
     onEssayChange?.(taskKey, essay, words, essays);
-    await onBeforeTaskChange?.();
+    onBeforeTaskChange?.();
     setActiveIndex(index);
   };
 
@@ -266,9 +283,15 @@ export default function WritingCbtLayout({
             </div>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px', gap: '16px' }}>
+          {saveStatus ? (
+            <span style={{ fontSize: '13px', color: '#555', fontWeight: '500' }}>{saveStatus}</span>
+          ) : null}
+          <div style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center' }} onClick={toggleFullScreen} title="Toggle Full Screen">
+            {isFullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
+          </div>
           {embedded ? null : (
-            <div style={{ cursor: 'pointer', color: '#333', padding: '4px' }} onClick={() => setShowOptions(true)}>
+            <div style={{ cursor: 'pointer', color: '#333', padding: '4px', display: 'flex', alignItems: 'center' }} onClick={() => setShowOptions(true)}>
               <Menu size={24} />
             </div>
           )}
@@ -379,12 +402,11 @@ export default function WritingCbtLayout({
                 </p>
               </div>
             ) : null}
-            <label className="ielts-writing-answer-label" htmlFor="writing-essay">
-              Write at least {minWords} words.
-            </label>
+
             <textarea
               id="writing-essay"
               className="ielts-writing-answer"
+              style={{ fontSize: '18px' }}
               value={essay}
               onChange={handleChange}
               onCopy={blockClipboard('copy_attempt')}
@@ -394,7 +416,17 @@ export default function WritingCbtLayout({
               placeholder={`Enter your Part ${partNumber} answer…`}
               spellCheck={false}
             />
-            <p className={`ielts-writing-word-count${words < minWords ? ' is-low' : ''}`}>
+            <p 
+              className={`ielts-writing-word-count${words < minWords ? ' is-low' : ''}`}
+              style={{ 
+                textAlign: 'right', 
+                fontSize: '12px', 
+                fontStyle: 'normal', 
+                display: 'block', 
+                marginTop: '4px', 
+                color: 'rgb(102, 102, 102)' 
+              }}
+            >
               Word count: {words}
             </p>
           </div>
