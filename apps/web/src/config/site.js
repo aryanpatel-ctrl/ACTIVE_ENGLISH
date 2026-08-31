@@ -1,11 +1,11 @@
 export const siteConfig = {
-  name: 'Active English',
+  name: 'PrepPath',
   productName: 'IELTS CBT OS',
   tagline: 'Computer-Delivered IELTS Practice Platform',
   description:
     'Professional landing page for an online IELTS CBT practice platform with realistic exam modules, institute workflows and strict marking.',
-  url: 'https://activeenglish.in',
-  email: 'info@activeenglish.in',
+  url: 'https://preppath.in',
+  email: 'info@preppath.in',
   phone: '+91 97257 52663',
   logo: '/logo-black.png',
   social: {

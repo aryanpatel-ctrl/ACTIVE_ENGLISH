@@ -1,6 +1,6 @@
 # IELTS CBT OS
 
-Monorepo for the Active English IELTS CBT practice platform.
+Monorepo for the PrepPath IELTS CBT practice platform.
 
 ## Structure
 
@@ -46,9 +46,9 @@ npm run dev:web
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin | admin@activeenglish.in | Admin123! |
-| Faculty | faculty@activeenglish.in | Faculty123! |
-| Student | student@activeenglish.in | Student123! |
+| Admin | admin@preppath.in | Admin123! |
+| Faculty | faculty@preppath.in | Faculty123! |
+| Student | student@preppath.in | Student123! |
 
 ### Neon → local transfer (optional)
 

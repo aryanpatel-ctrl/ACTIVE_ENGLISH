@@ -40,49 +40,49 @@ async function seedDemoMockResults(adminId: string) {
 
   const demoStudents = await Promise.all([
     upsertUser({
-      email: 'aarya.shah@activeenglish.in',
+      email: 'aarya.shah@preppath.in',
       fullName: 'Aarya Shah',
       role: 'student',
       password: 'Student123!',
     }),
     upsertUser({
-      email: 'meher.khan@activeenglish.in',
+      email: 'meher.khan@preppath.in',
       fullName: 'Meher Khan',
       role: 'student',
       password: 'Student123!',
     }),
     upsertUser({
-      email: 'vihaan.rao@activeenglish.in',
+      email: 'vihaan.rao@preppath.in',
       fullName: 'Vihaan Rao',
       role: 'student',
       password: 'Student123!',
     }),
     upsertUser({
-      email: 'sara.patel@activeenglish.in',
+      email: 'sara.patel@preppath.in',
       fullName: 'Sara Patel',
       role: 'student',
       password: 'Student123!',
     }),
     upsertUser({
-      email: 'kabir.mehta@activeenglish.in',
+      email: 'kabir.mehta@preppath.in',
       fullName: 'Kabir Mehta',
       role: 'student',
       password: 'Student123!',
     }),
     upsertUser({
-      email: 'anaya.joshi@activeenglish.in',
+      email: 'anaya.joshi@preppath.in',
       fullName: 'Anaya Joshi',
       role: 'student',
       password: 'Student123!',
     }),
     upsertUser({
-      email: 'dev.nair@activeenglish.in',
+      email: 'dev.nair@preppath.in',
       fullName: 'Dev Nair',
       role: 'student',
       password: 'Student123!',
     }),
     upsertUser({
-      email: 'isha.verma@activeenglish.in',
+      email: 'isha.verma@preppath.in',
       fullName: 'Isha Verma',
       role: 'student',
       password: 'Student123!',
@@ -90,7 +90,7 @@ async function seedDemoMockResults(adminId: string) {
   ]);
 
   const demoStudent = await prisma.user.findUnique({
-    where: { email: 'student@activeenglish.in' },
+    where: { email: 'student@preppath.in' },
   });
   const students = demoStudent ? [demoStudent, ...demoStudents] : demoStudents;
 
@@ -128,7 +128,7 @@ async function seedDemoMockResults(adminId: string) {
 
   const rows = [
     {
-      email: 'aarya.shah@activeenglish.in',
+      email: 'aarya.shah@preppath.in',
       status: 'completed' as const,
       reading: 7.5,
       listening: 7.0,
@@ -138,7 +138,7 @@ async function seedDemoMockResults(adminId: string) {
       submittedHoursAgo: 30,
     },
     {
-      email: 'meher.khan@activeenglish.in',
+      email: 'meher.khan@preppath.in',
       status: 'completed' as const,
       reading: 6.5,
       listening: 6.0,
@@ -148,7 +148,7 @@ async function seedDemoMockResults(adminId: string) {
       submittedHoursAgo: 20,
     },
     {
-      email: 'vihaan.rao@activeenglish.in',
+      email: 'vihaan.rao@preppath.in',
       status: 'completed' as const,
       reading: 8.0,
       listening: 7.5,
@@ -158,7 +158,7 @@ async function seedDemoMockResults(adminId: string) {
       submittedHoursAgo: 18,
     },
     {
-      email: 'sara.patel@activeenglish.in',
+      email: 'sara.patel@preppath.in',
       status: 'completed' as const,
       reading: 5.5,
       listening: 6.0,
@@ -168,7 +168,7 @@ async function seedDemoMockResults(adminId: string) {
       submittedHoursAgo: 12,
     },
     {
-      email: 'kabir.mehta@activeenglish.in',
+      email: 'kabir.mehta@preppath.in',
       status: 'in_progress' as const,
       reading: 6.0,
       listening: 5.5,
@@ -178,7 +178,7 @@ async function seedDemoMockResults(adminId: string) {
       submittedHoursAgo: null,
     },
     {
-      email: 'anaya.joshi@activeenglish.in',
+      email: 'anaya.joshi@preppath.in',
       status: 'completed' as const,
       reading: 7.0,
       listening: 7.5,
@@ -188,7 +188,7 @@ async function seedDemoMockResults(adminId: string) {
       submittedHoursAgo: 8,
     },
     {
-      email: 'dev.nair@activeenglish.in',
+      email: 'dev.nair@preppath.in',
       status: 'not_started' as const,
       reading: null,
       listening: null,
@@ -198,7 +198,7 @@ async function seedDemoMockResults(adminId: string) {
       submittedHoursAgo: null,
     },
     {
-      email: 'isha.verma@activeenglish.in',
+      email: 'isha.verma@preppath.in',
       status: 'completed' as const,
       reading: 6.0,
       listening: 6.5,
@@ -208,7 +208,7 @@ async function seedDemoMockResults(adminId: string) {
       submittedHoursAgo: 6,
     },
     {
-      email: 'student@activeenglish.in',
+      email: 'student@preppath.in',
       status: 'in_progress' as const,
       reading: 6.5,
       listening: null,
@@ -265,21 +265,21 @@ async function seedDemoMockResults(adminId: string) {
 
 async function main() {
   const admin = await upsertUser({
-    email: 'admin@activeenglish.in',
+    email: 'admin@preppath.in',
     fullName: 'Platform Admin',
     role: 'admin',
     password: 'Admin123!',
   });
 
   await upsertUser({
-    email: 'faculty@activeenglish.in',
+    email: 'faculty@preppath.in',
     fullName: 'Demo Faculty',
     role: 'faculty',
     password: 'Faculty123!',
   });
 
   await upsertUser({
-    email: 'student@activeenglish.in',
+    email: 'student@preppath.in',
     fullName: 'Demo Student',
     role: 'student',
     password: 'Student123!',

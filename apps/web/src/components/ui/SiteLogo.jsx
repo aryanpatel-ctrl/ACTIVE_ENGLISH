@@ -7,8 +7,8 @@ export default function SiteLogo({ height = 36, priority = false }) {
     <Image
       src={siteConfig.logo}
       alt={`${siteConfig.name} logo`}
-      width={215}
-      height={70}
+      width={1014}
+      height={682}
       className={styles.logo}
       style={{ height, width: 'auto' }}
       priority={priority}

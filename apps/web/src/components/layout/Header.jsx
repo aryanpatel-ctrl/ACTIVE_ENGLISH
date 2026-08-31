@@ -13,7 +13,7 @@ export default function Header() {
   return (
     <header>
       <nav className={styles.nav} aria-label="Primary navigation">
-        <Link className={styles.brand} href="/" aria-label="Active English home">
+        <Link className={styles.brand} href="/" aria-label="PrepPath home">
           <SiteLogo height={36} priority />
         </Link>
         <div className={styles.navLinks}>

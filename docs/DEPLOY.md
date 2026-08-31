@@ -44,7 +44,7 @@ SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
 SMTP_PASS=
-SMTP_FROM="Active English <noreply@example.com>"
+SMTP_FROM="PrepPath <noreply@example.com>"
 ```
 
 If SMTP is unset, in-app notifications still work; password-reset and score emails are logged only.

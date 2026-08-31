@@ -14,7 +14,7 @@ export default function LoginPreview() {
       <div>
         <h2 className={styles.heroHeading}>Secure Dashboard Access</h2>
         <p className={styles.heroSubtext}>
-          A robust authentication gateway ensuring secure, efficient user access to the Active English IELTS OS
+          A robust authentication gateway ensuring secure, efficient user access to the PrepPath IELTS OS
           interface.
         </p>
       </div>
@@ -46,9 +46,9 @@ export default function LoginPreview() {
           <div className={styles.integrationsList}>
             <div className={styles.integrationItem}>
               <div className={styles.itemLeft}>
-                <div className={`${styles.appIcon} ${styles.appIconBrand}`}>AE</div>
+                <div className={`${styles.appIcon} ${styles.appIconBrand}`}>PP</div>
                 <div>
-                  <div className={styles.appName}>Active English Portal</div>
+                  <div className={styles.appName}>PrepPath Portal</div>
                   <div className={styles.appDesc}>Student & Teacher OS</div>
                 </div>
               </div>

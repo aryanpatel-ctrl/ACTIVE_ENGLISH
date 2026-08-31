@@ -89,7 +89,7 @@ export default function AdminShell({ children }) {
   const sidebar = (
     <>
       <div className="flex h-18 items-center justify-between border-b border-border px-5">
-        <Link href="/admin" aria-label="Active English admin overview">
+        <Link href="/admin" aria-label="PrepPath admin overview">
           <SiteLogo height={31} priority />
         </Link>
         <Button

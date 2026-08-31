@@ -88,7 +88,7 @@ export default function FacultyShell({ children }) {
   const sidebar = (
     <>
       <div className="flex h-18 items-center justify-between border-b border-border px-5">
-        <Link href="/faculty" aria-label="Active English faculty dashboard">
+        <Link href="/faculty" aria-label="PrepPath faculty dashboard">
           <SiteLogo height={31} priority />
         </Link>
         <Button

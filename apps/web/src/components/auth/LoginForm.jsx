@@ -12,19 +12,19 @@ const DEMO_ACCOUNTS = [
   {
     id: 'student',
     label: 'Student',
-    email: 'student@activeenglish.in',
+    email: 'student@preppath.in',
     password: 'Student123!',
   },
   {
     id: 'admin',
     label: 'Admin',
-    email: 'admin@activeenglish.in',
+    email: 'admin@preppath.in',
     password: 'Admin123!',
   },
   {
     id: 'faculty',
     label: 'Faculty',
-    email: 'faculty@activeenglish.in',
+    email: 'faculty@preppath.in',
     password: 'Faculty123!',
   },
 ];

@@ -97,7 +97,7 @@ export default function StudentShell({ children }) {
   const sidebar = (
     <>
       <div className="flex h-18 items-center justify-between border-b border-border px-5">
-        <Link href="/student" aria-label="Active English student dashboard">
+        <Link href="/student" aria-label="PrepPath student dashboard">
           <SiteLogo height={31} priority />
         </Link>
         <Button
