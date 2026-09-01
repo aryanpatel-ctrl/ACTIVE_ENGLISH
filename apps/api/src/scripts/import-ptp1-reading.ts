@@ -1,229 +1,210 @@
+import fs from 'fs';
+import path from 'path';
 import { PrismaClient } from '@prisma/client';
 import { cmsBlocksToQuestions } from '@ielts/shared';
-import * as fs from 'fs';
-import * as path from 'path';
 
 const prisma = new PrismaClient();
 
-interface ParsedBlock {
-  id: string;
-  type: string;
-  config: any;
-}
-
-interface ParsedPassage {
+export interface ParsedPassage {
   title: string;
   text: string;
-  blocks: ParsedBlock[];
+  blocks: any[];
 }
 
-interface ParsedPaper {
+export interface ParsedPaper {
   title: string;
   sourceKey: string;
   passages: ParsedPassage[];
 }
 
-function stripFormatting(text: string): string {
-  return text
-    .replace(/\\\\/g, '')
-    .replace(/\\/g, '')
+export function stripFormatting(str: string): string {
+  return str
     .replace(/\*\*/g, '')
-    .replace(/\_\_/g, '')
-    .replace(/\[\s*__Practice[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[__Practice[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\\/g, '')
+    .replace(/__+/g, '')
+    .replace(/…+/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
-}
-
-function cleanMarkdownText(text: string): string {
-  return text
-    .replace(/\[\s*__Practice[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[__Practice[^\]]*\]\([^)]*\)/g, '')
-    .trim();
-}
-
-function parseAnswerKey(rawText: string): Record<number, string> {
-  const map: Record<number, string> = {};
-  const akMatch = rawText.match(/Show Answers([\s\S]*)$/i);
-  if (!akMatch) return map;
-  const lines = akMatch[1].split('\n');
-  for (const line of lines) {
-    const clean = line.replace(/\\/g, '').trim();
-    const m = clean.match(/^(\d+)[\.\s]+(.+)$/);
-    if (m) {
-      const qNum = parseInt(m[1], 10);
-      const val = m[2].trim();
-      map[qNum] = val;
-    }
-  }
-  return map;
-}
-
-function isInstructionLine(line: string): boolean {
-  if (/\{\{\s*q\d+\s*\}\}/i.test(line)) return false;
-  const clean = line.trim().replace(/[\*\_\(\)]/g, '');
-  if (!clean) return false;
-  if (/^NB\b/i.test(clean)) return true;
-  if (/^Complete the (notes|sentences|summary|table|diagram|flow-chart|labels)/i.test(clean)) return true;
-  if (/^Choose\s*\*?\*?(ONE|TWO|THREE|FOUR|NO MORE THAN|\d+)/i.test(clean)) return true;
-  if (/^Write your answer/i.test(clean)) return true;
-  if (/^Write the correct/i.test(clean)) return true;
-  if (/^In boxes\s+\d+/i.test(clean)) return true;
-  if (/^Do the following statements/i.test(clean)) return true;
-  if (/^Which (paragraph|section) contains/i.test(clean)) return true;
-  if (/^Look at/i.test(clean)) return true;
-  if (/^Drag and drop/i.test(clean)) return true;
-  if (/^Match each/i.test(clean)) return true;
-  if (/^TRUE if the statement/i.test(clean)) return true;
-  if (/^FALSE if the statement/i.test(clean)) return true;
-  if (/^NOT GIVEN/i.test(clean)) return true;
-  if (/^YES if the statement/i.test(clean)) return true;
-  if (/^NO if the statement/i.test(clean)) return true;
-  if (/\[\s*__Practice/i.test(clean)) return true;
-  if (/^##/i.test(clean)) return true;
-  return false;
-}
-
-function filterOutInstructions(text: string): string {
-  let cleaned = text.replace(/\[\s*__Practice[^\]]*\]\([^)]*\)/g, '');
-  cleaned = cleaned.replace(/\[__Practice[^\]]*\]\([^)]*\)/g, '');
-  cleaned = cleaned.replace(/Drop answer here/gi, '');
-  cleaned = cleaned.replace(/Choose\s+NO MORE THAN\s+(THREE|TWO|ONE|\d+)\s+WORDS[^\.]*\.?/gi, '');
-  cleaned = cleaned.replace(/Write your answers? in boxes \d+[\-–—]\d+ on your answer sheet\.?/gi, '');
-  cleaned = cleaned.replace(/In boxes \d+[\-–—]\d+ on your answer sheet write\.?/gi, '');
-  cleaned = cleaned.replace(/\s+/g, ' ').trim();
-  return cleaned;
 }
 
 export function parseReadingTestFile(testNum: number, filePath: string): ParsedPaper {
-  const rawText = fs.readFileSync(filePath, 'utf-8');
-  const answerKey = parseAnswerKey(rawText);
-  const bodyNoAnswerKey = rawText.split(/Show Answers/i)[0];
+  const content = fs.readFileSync(filePath, 'utf-8');
 
-  const sectionSplits = bodyNoAnswerKey.split(/\*\*Questions?\s*(\d+(?:[\-–—]\d+)?)\*\*/i);
+  // Strip markdown escaping (e.g. "9\." -> "9.")
+  const rawLines = content
+    .split('\n')
+    .map((l) => l.replace(/\\([._\-\*\(\)])/g, '$1'));
 
-  const rawPassage1 = sectionSplits[0].replace(/^#\s*Practice Tests Plus 1[^\n]*\n/i, '').trim();
+  // 1. Extract Answer Key
+  const answerKey: Record<number, string> = {};
+  let inAnswers = false;
 
-  let p1Text = rawPassage1;
-  let p1Title = `Practice Tests Plus 1 Reading Test ${testNum} Passage 1`;
-
-  const p1Lines = rawPassage1.split('\n').map((l) => l.trim()).filter(Boolean);
-  if (p1Lines.length > 0 && p1Lines[0].startsWith('**') && p1Lines[0].endsWith('**')) {
-    p1Title = p1Lines[0].replace(/\*\*/g, '').trim();
-    p1Text = p1Lines.slice(1).join('\n\n');
-  }
-
-  let p2Text = '';
-  let p2Title = `Practice Tests Plus 1 Reading Test ${testNum} Passage 2`;
-  let p3Text = '';
-  let p3Title = `Practice Tests Plus 1 Reading Test ${testNum} Passage 3`;
-
-  // Parse section blocks and extract passage 2 and passage 3 text
-  interface SectionInfo {
-    startQ: number;
-    endQ: number;
-    text: string;
-  }
-
-  const rawSections: SectionInfo[] = [];
-
-  for (let i = 1; i < sectionSplits.length; i += 2) {
-    const rangeStr = sectionSplits[i].trim();
-    const rawContent = sectionSplits[i + 1] || '';
-    const rangeMatch = rangeStr.match(/^(\d+)(?:[\-–—](\d+))?$/);
-    if (!rangeMatch) continue;
-    const startQ = parseInt(rangeMatch[1], 10);
-    const endQ = rangeMatch[2] ? parseInt(rangeMatch[2], 10) : startQ;
-
-    rawSections.push({ startQ, endQ, text: rawContent });
-  }
-
-  // Extract passage 2 and 3 texts if embedded in section content
-  for (const sec of rawSections) {
-    const content = sec.text;
-    const matches = Array.from(content.matchAll(/\n\s*(\*\*[^\*]+\*\*|\#\#[^\n]+)\s*\n/g));
-    for (const match of matches) {
-      const titleCandidate = match[1].replace(/[\*\#]/g, '').trim();
-      if (!/^(List of|Name of|Questions|Summary|NOTES|List A|List B|Choose|Complete|Do the)/i.test(titleCandidate)) {
-        const qPart = content.substring(0, match.index);
-        const pPart = content.substring(match.index).trim();
-        sec.text = qPart; // truncate question text before passage start
-
-        if (sec.startQ < 14 && !p2Text) {
-          const pLines = pPart.split('\n').map((l) => l.trim()).filter(Boolean);
-          if (pLines.length > 0 && (pLines[0].startsWith('**') || pLines[0].startsWith('##'))) {
-            p2Title = pLines[0].replace(/[\*\#]/g, '').trim();
-            p2Text = pLines.slice(1).join('\n\n');
-          } else {
-            p2Text = pPart;
-          }
-        } else if (sec.startQ >= 14 && sec.startQ < 28 && !p3Text) {
-          const pLines = pPart.split('\n').map((l) => l.trim()).filter(Boolean);
-          if (pLines.length > 0 && (pLines[0].startsWith('**') || pLines[0].startsWith('##'))) {
-            p3Title = pLines[0].replace(/[\*\#]/g, '').trim();
-            p3Text = pLines.slice(1).join('\n\n');
-          } else {
-            p3Text = pPart;
-          }
-        }
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = rawLines[i].trim();
+    if (line.includes('Show Answers') || line.includes('**Answers**') || line.includes('ANSWER KEY')) {
+      inAnswers = true;
+      continue;
+    }
+    if (inAnswers) {
+      const match = line.match(/^(\d+)[\.\,\s\:\)]+\s*(.+)$/);
+      if (match) {
+        const qNum = parseInt(match[1], 10);
+        let ans = match[2].trim();
+        ans = ans.replace(/\*\*/g, '').replace(/\\/g, '').trim();
+        answerKey[qNum] = ans;
       }
     }
   }
 
-  const passageBlocks: ParsedBlock[][] = [[], [], []];
+  // 2. Separate Passages and Question Sections
+  const bodyLines: string[] = [];
+  for (const l of rawLines) {
+    if (l.trim().includes('Show Answers') || l.trim().includes('**Answers**') || l.trim().includes('ANSWER KEY')) {
+      break;
+    }
+    bodyLines.push(l);
+  }
 
-  for (const sec of rawSections) {
-    const { startQ, endQ, text: sectionText } = sec;
-    const cleanText = cleanMarkdownText(sectionText);
+  // Identify Section Boundaries
+  const sectionHeaderIndices: { rangeStr: string; startQ: number; endQ: number; lineIndex: number; targetPassageIndex: number }[] = [];
+  for (let i = 0; i < bodyLines.length; i++) {
+    const line = bodyLines[i].trim();
+    const match = line.match(/\*\*Questions?\s+(\d+)(?:\s*[\-\–\—\to]+\s*(\d+))?\*\*/i) || line.match(/Questions?\s+(\d+)(?:\s*[\-\–\—\to]+\s*(\d+))?/i);
+    if (match) {
+      const startQ = parseInt(match[1], 10);
+      const endQ = match[2] ? parseInt(match[2], 10) : startQ;
+      const last = sectionHeaderIndices[sectionHeaderIndices.length - 1];
+      if (last && last.startQ === startQ && last.endQ === endQ) continue;
 
-    let targetPassageIndex = 0;
-    if (startQ >= 27 || (startQ >= 25 && p3Text && endQ > 27)) {
-      targetPassageIndex = 2;
-    } else if (startQ >= 14 || (startQ >= 12 && p2Text && endQ > 14)) {
-      targetPassageIndex = 1;
+      let targetPassageIndex = 0;
+      if (startQ >= 14 && startQ <= 26) targetPassageIndex = 1;
+      if (startQ >= 27) targetPassageIndex = 2;
+
+      sectionHeaderIndices.push({
+        rangeStr: `${startQ}-${endQ}`,
+        startQ,
+        endQ,
+        lineIndex: i,
+        targetPassageIndex,
+      });
+    }
+  }
+
+  const p1Headers = sectionHeaderIndices.filter((h) => h.targetPassageIndex === 0);
+  const p2Headers = sectionHeaderIndices.filter((h) => h.targetPassageIndex === 1);
+  const p3Headers = sectionHeaderIndices.filter((h) => h.targetPassageIndex === 2);
+
+  const p1FirstQIdx = p1Headers.length > 0 ? p1Headers[0].lineIndex : bodyLines.length;
+  const p2FirstQIdx = p2Headers.length > 0 ? p2Headers[0].lineIndex : bodyLines.length;
+  const p3FirstQIdx = p3Headers.length > 0 ? p3Headers[0].lineIndex : bodyLines.length;
+
+  const isQuestionLine = (line: string): boolean => {
+    const trimmed = line.trim();
+    if (!trimmed) return false;
+    if (trimmed.startsWith('# Practice Tests')) return true;
+    if (/^\*\*Questions?\s+\d+/i.test(trimmed)) return true;
+    if (/^Questions?\s+\d+/i.test(trimmed)) return true;
+    if (/^(Choose|Match|Write|Do the following|Complete the|List of Headings|NB\b)/i.test(trimmed)) return true;
+    if (/^\d+[\.\,\s\)]+\s*/.test(trimmed) && trimmed.length < 150) return true;
+    if (/^\*\*[A-H]\*\*\s*/.test(trimmed) && trimmed.length < 80) return true;
+    if (/^[A-H][\.\)]\s*/.test(trimmed) && trimmed.length < 80) return true;
+    return false;
+  };
+
+  const getPassageText = (start: number, end: number): string => {
+    const lines: string[] = [];
+    for (let k = start; k < end; k++) {
+      if (!isQuestionLine(bodyLines[k])) {
+        lines.push(bodyLines[k]);
+      }
+    }
+    return lines.join('\n').trim();
+  };
+
+  const extractTitleFromRange = (start: number, end: number, fallback: string): string => {
+    for (let k = start; k < end; k++) {
+      const line = bodyLines[k].trim();
+      if ((line.startsWith('**') && line.endsWith('**') && line.length < 120) || line.startsWith('# ')) {
+        if (line.startsWith('# Practice Tests')) continue;
+        const clean = stripFormatting(line.replace(/^#\s*/, ''));
+        if (clean && !clean.includes('Questions') && !clean.includes('Passage') && !clean.includes('List of') && !clean.includes('Name of')) {
+          return clean;
+        }
+      }
+    }
+    return fallback;
+  };
+
+  const p1LastHeaderIdx = p1Headers.length > 0 ? p1Headers[p1Headers.length - 1].lineIndex : 0;
+  const p2LastHeaderIdx = p2Headers.length > 0 ? p2Headers[p2Headers.length - 1].lineIndex : p2FirstQIdx;
+
+  const p1Title = extractTitleFromRange(0, p1FirstQIdx, `Passage 1`);
+  const p2Title = extractTitleFromRange(p1LastHeaderIdx + 1, p2FirstQIdx, `Passage 2`);
+  const p3Title = extractTitleFromRange(p2LastHeaderIdx + 1, p3FirstQIdx, `Passage 3`);
+
+  const p1Text = getPassageText(0, p2FirstQIdx);
+  const p2Text = getPassageText(p1LastHeaderIdx + 1, p3FirstQIdx);
+  const p3Text = getPassageText(p2LastHeaderIdx + 1, bodyLines.length);
+
+  // 3. Process Question Blocks
+  const passageBlocks: [any[], any[], any[]] = [[], [], []];
+
+  for (let sIdx = 0; sIdx < sectionHeaderIndices.length; sIdx++) {
+    const sec = sectionHeaderIndices[sIdx];
+    const { startQ, endQ, lineIndex, targetPassageIndex } = sec;
+
+    let nextBoundaryIdx = bodyLines.length;
+    for (const h of sectionHeaderIndices) {
+      if (h.lineIndex > lineIndex && h.lineIndex < nextBoundaryIdx) {
+        nextBoundaryIdx = h.lineIndex;
+      }
     }
 
-    const isHeadings = /List of Headings/i.test(cleanText) || /heading for each paragraph/i.test(cleanText) || /choose the correct heading/i.test(cleanText);
+    const blockLines = bodyLines.slice(lineIndex, nextBoundaryIdx);
+    const fullBlockText = stripFormatting(blockLines.join('\n'));
 
-    const isMatchingInfo = (
-      /Which (section|paragraph) (contains|discusses|mentions)/i.test(cleanText) ||
-      /Write the correct letter,? [A-Z]-[A-Z]/i.test(cleanText)
-    );
+    const isHeadings = /List of Headings/i.test(fullBlockText) || /choose the correct heading/i.test(fullBlockText);
+    const isTF = /TRUE\s+if/i.test(fullBlockText) || /Do the following statements agree with the information/i.test(fullBlockText);
+    const isYN = /YES\s+if/i.test(fullBlockText) || /agree with the views of the writer/i.test(fullBlockText) || /reflect the claims of the writer/i.test(fullBlockText);
+    const isSummary = /Complete/i.test(fullBlockText) || /Answer the question/i.test(fullBlockText) || /Label/i.test(fullBlockText) || /flow\s*chart/i.test(fullBlockText) || /List of words/i.test(fullBlockText);
+    const isMatchingInfo = /Which paragraph contains/i.test(fullBlockText) || /Write the correct letter/i.test(fullBlockText);
+    const isMatchingPeople = !isSummary && (/Match each/i.test(fullBlockText) || /Look at the following/i.test(fullBlockText) || /Match the/i.test(fullBlockText) || /Complete each sentence with/i.test(fullBlockText) || /Match each statement/i.test(fullBlockText) || /Match each cause/i.test(fullBlockText) || /Match each language/i.test(fullBlockText) || /Classify/i.test(fullBlockText));
 
-    const isMatchingPeople = (
-      /(Match|Complete) (each|the) (of the )?(following )?(opinion|statement|statements|person|researcher|scientist|name|finding|solution|location|item|ending|phrase|sentence|cause|causes|effect|effects|language|languages)/i.test(cleanText) ||
-      /\bClassify\b/i.test(cleanText) ||
-      /Look at (the|Figures|the list)/i.test(cleanText) ||
-      /\bindicate who\b/i.test(cleanText) ||
-      /Match the (people|scientists|companies|individuals|languages)/i.test(cleanText) ||
-      /\blist of (responses|points|statements|options|consultants|people|researchers|scientists|programmes|organizations|countries|dates|groups|waves|theories|languages)/i.test(cleanText)
-    );
-
-    const isTFNG = /TRUE if the statement|Do the following statements agree with the information/i.test(cleanText);
-    const isYNNG = /YES if the statement|Do the following statements agree with the (claims|views)/i.test(cleanText);
-    const isCheckboxMC = /(Choose|Which|In which)\s+\*?\*?(TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|\d+)/i.test(cleanText) && !/Choose\s+NO MORE THAN/i.test(cleanText);
-    const isSummary = /Complete the (summary|notes|sentences|table|diagram|labels)/i.test(cleanText) || /drag and drop/i.test(cleanText) || /NO MORE THAN/i.test(cleanText) || /answer the following questions/i.test(cleanText) || /List of words/i.test(cleanText);
+    const isKnownOther = isHeadings || isTF || isYN || isSummary || isMatchingInfo || isMatchingPeople;
+    const isMC = !isKnownOther || /Choose the correct letter/i.test(fullBlockText) || /Choose TWO/i.test(fullBlockText) || /Choose THREE/i.test(fullBlockText) || /Choose FIVE/i.test(fullBlockText);
 
     if (isHeadings) {
       const headings: { id: string; text: string }[] = [];
-      const lines = sectionText.split('\n');
-      for (const lineRaw of lines) {
-        const line = lineRaw.replace(/\\/g, '');
-        const trimmed = line.trim().replace(/\*\*/g, '');
-        const m = trimmed.match(/^(v?i{1,3}|iv|x)[\.\s\)]+(.+)$/i);
-        if (m) {
-          const headingId = m[1].toLowerCase();
-          const headingText = stripFormatting(m[2]);
-          if (headingText && !headings.some((h) => h.id === headingId)) {
-            headings.push({ id: headingId, text: headingText });
+      const paragraphs: { label: string; answer: string }[] = [];
+      let inHeadingsList = false;
+
+      for (const line of blockLines) {
+        const trimmed = line.trim();
+        if (/List of Headings/i.test(trimmed)) {
+          inHeadingsList = true;
+          continue;
+        }
+
+        if (inHeadingsList) {
+          const hMatch = trimmed.match(/^([ivxlcdm]+)[\.\s\)]+\s*(.+)$/i);
+          if (hMatch) {
+            headings.push({
+              id: hMatch[1].toLowerCase(),
+              text: stripFormatting(hMatch[2]),
+            });
+            continue;
           }
         }
-      }
 
-      const paragraphs: { label: string; answer: string }[] = [];
-      for (let q = startQ; q <= endQ; q++) {
-        const pLabel = `Paragraph ${String.fromCharCode(65 + (q - startQ))}`;
-        const ans = (answerKey[q] || 'i').toLowerCase();
-        paragraphs.push({ label: pLabel, answer: ans });
+        const pMatch = trimmed.match(/^(\d+)[\.\s\)]+\s*Paragraph\s+([A-Z])/i) || trimmed.match(/^(\d+)[\.\s\)]+\s*Section\s+([A-Z])/i);
+        if (pMatch) {
+          inHeadingsList = false;
+          const qNum = parseInt(pMatch[1], 10);
+          paragraphs.push({
+            label: `Paragraph ${pMatch[2].toUpperCase()}`,
+            answer: (answerKey[qNum] || 'i').toLowerCase(),
+          });
+        }
       }
 
       passageBlocks[targetPassageIndex].push({
@@ -235,87 +216,92 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
           paragraphs,
         },
       });
-    } else if (isTFNG || isYNNG) {
+    } else if (isTF || isYN) {
       const statements: { number: number; text: string; answer: string }[] = [];
-      const lines = sectionText.split('\n');
-      for (const lineRaw of lines) {
-        const line = lineRaw.replace(/\\/g, '');
+
+      for (const line of blockLines) {
         const trimmed = line.trim();
-        const m = trimmed.match(/^(\d+)[\.\s\)]+(.+)$/);
-        if (m) {
-          const qNum = parseInt(m[1], 10);
+        const qMatch = trimmed.match(/^(\d+)[\.\,\s\)]+\s*(.+)$/);
+        if (qMatch) {
+          const qNum = parseInt(qMatch[1], 10);
           if (qNum >= startQ && qNum <= endQ) {
-            const stmtText = filterOutInstructions(stripFormatting(m[2]));
-            const rawAns = (answerKey[qNum] || 'NOT GIVEN').toUpperCase();
-            let ans = 'NOT_GIVEN';
-            if (rawAns.startsWith('Y') || rawAns.startsWith('T')) ans = isYNNG ? 'YES' : 'TRUE';
-            else if (rawAns.startsWith('N') || rawAns.startsWith('F')) ans = isYNNG ? 'NO' : 'FALSE';
-            statements.push({ number: qNum, text: stmtText, answer: ans });
+            const rawAns = (answerKey[qNum] || (isTF ? 'TRUE' : 'YES')).toUpperCase();
+            let normAns = rawAns;
+            if (rawAns === 'T') normAns = 'TRUE';
+            if (rawAns === 'F') normAns = 'FALSE';
+            if (rawAns === 'Y') normAns = 'YES';
+            if (rawAns === 'N') normAns = 'NO';
+            if (rawAns === 'NG') normAns = 'NOT GIVEN';
+
+            statements.push({
+              number: qNum,
+              text: stripFormatting(qMatch[2]),
+              answer: normAns,
+            });
           }
         }
       }
 
       passageBlocks[targetPassageIndex].push({
         id: `block-${targetPassageIndex + 1}-${startQ}-${endQ}`,
-        type: isYNNG ? 'YesNoNotGiven' : 'TrueFalseNotGiven',
+        type: isTF ? 'TrueFalseNotGiven' : 'YesNoNotGiven',
         config: {
-          instruction: isYNNG
-            ? 'Do the following statements agree with the views of the writer?'
-            : 'Do the following statements agree with the information given in the passage?',
-          questions: statements.map((s) => ({ number: s.number, statement: s.text, answer: s.answer })),
+          instruction: isTF
+            ? 'Do the following statements agree with the information given in the reading passage?'
+            : 'Do the following statements agree with the views of the writer?',
+          questions: statements.map((s) => ({
+            number: s.number,
+            statement: s.text,
+            answer: s.answer,
+          })),
           statements,
         },
       });
     } else if (isSummary) {
-      const options: { id: string; text: string }[] = [];
-      const lines = sectionText.split('\n');
-      let inWordList = false;
-
-      for (const lineRaw of lines) {
-        const line = lineRaw.replace(/\\/g, '');
-        const clean = line.trim().replace(/\*\*/g, '');
-        if (/^List of words/i.test(clean)) {
-          inWordList = true;
-          continue;
-        }
-        if (inWordList) {
-          if (clean === '' || /^\(?\d+[\.\s\)]+/g.test(clean) || isInstructionLine(clean)) {
-            inWordList = false;
-          } else {
-            const nextLetter = String.fromCharCode(65 + options.length);
-            options.push({ id: nextLetter, text: stripFormatting(clean) });
-            continue;
-          }
-        }
-
-        const optMatch = clean.match(/^([A-Z]{1,2})[\.\)]\s+(.+)$/);
-        if (optMatch) {
-          options.push({ id: optMatch[1].toUpperCase(), text: stripFormatting(optMatch[2]) });
-        }
-      }
-
       let templates: string[] = [];
+      const options: { id: string; text: string }[] = [];
       const correctAnswers: Record<string, string> = {};
 
       let currentParaLines: string[] = [];
-      let inWordListTpl = false;
+      let inWordList = false;
 
-      for (const lineRaw of lines) {
-        const line = lineRaw.replace(/\\/g, '');
+      for (const line of blockLines) {
         const trimmed = line.trim();
-        const clean = trimmed.replace(/\*\*/g, '');
-        if (/^List of words/i.test(clean)) {
-          inWordListTpl = true;
+
+        if (/^(List of words|Words:|Options:)/i.test(trimmed)) {
+          inWordList = true;
           continue;
         }
-        if (inWordListTpl) {
-          if (clean === '' || /^\(?\d+[\.\s\)]+/g.test(clean) || isInstructionLine(clean)) {
-            inWordListTpl = false;
-          } else {
+
+        if (inWordList) {
+          const optMatch = trimmed.match(/^([A-Z])[\.\s\)]+\s*(.+)$/i);
+          if (optMatch) {
+            options.push({
+              id: optMatch[1].toUpperCase(),
+              text: stripFormatting(optMatch[2]),
+            });
             continue;
+          } else if (trimmed.length > 2 && trimmed.length < 35 && !/^\d+[\.\s\)]/.test(trimmed)) {
+            const nextLetter = String.fromCharCode(65 + options.length);
+            options.push({
+              id: nextLetter,
+              text: stripFormatting(trimmed),
+            });
+            continue;
+          } else if (!trimmed) {
+            inWordList = false;
           }
         }
-        if (isInstructionLine(trimmed)) {
+
+        if (
+          !trimmed ||
+          trimmed.startsWith('**Questions') ||
+          trimmed.startsWith('Questions') ||
+          trimmed.startsWith('Complete') ||
+          trimmed.startsWith('Label') ||
+          trimmed.startsWith('Write') ||
+          trimmed.startsWith('Choose')
+        ) {
           if (currentParaLines.length > 0) {
             templates.push(currentParaLines.join(' '));
             currentParaLines = [];
@@ -323,12 +309,17 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
           continue;
         }
 
-        const optMatch = trimmed.replace(/\*\*/g, '').match(/^([A-Z]{1,2})[\.\)]\s+(.+)$/);
-        if (optMatch) continue;
-
-        let processedLine = trimmed.replace(/\*\*(\d+)\*\*/g, '{{q$1}}');
-        processedLine = processedLine.replace(/\((\d+)\)[\.\s…\_]+/g, '{{q$1}}');
-        processedLine = processedLine.replace(/^(\d+)[\.\s…\_]+/g, '{{q$1}}');
+        let processedLine = trimmed;
+        const numMatch = processedLine.match(/^(\d+)[\.\s\)]+\s*(.+)$/);
+        if (numMatch) {
+          const qNum = parseInt(numMatch[1], 10);
+          if (qNum >= startQ && qNum <= endQ) {
+            processedLine = `${numMatch[2]}: {{q${qNum}}}`;
+          }
+        } else {
+          processedLine = processedLine.replace(/\((\d+)\)[\.\s…\_]+/g, '{{q$1}}');
+          processedLine = processedLine.replace(/^(\d+)[\.\s…\_]+/g, '{{q$1}}');
+        }
 
         if (processedLine) {
           currentParaLines.push(processedLine);
@@ -363,159 +354,112 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
     } else if (isMatchingInfo || isMatchingPeople) {
       const statements: { number: number; text: string; answer: string }[] = [];
       const parsedOptions: { id: string; text: string }[] = [];
-      const qLines = sectionText.split('\n');
 
-      for (const lineRaw of qLines) {
-        const line = lineRaw.replace(/\\/g, '');
-        const clean = line.trim().replace(/\*\*/g, '').replace(/^[\_\*]+|[\_\*]+$/g, '');
-        const mStart = line.trim().match(/^\*\*(\d+)\*\*\s*(.*)$/);
-        const mDot = !mStart ? line.trim().match(/^(\d+)[\.\s]+(.*)$/) : null;
-        const mInline = !mStart && !mDot ? line.trim().match(/(.*?)\*\*(\d+)\*\*(.*)/) : null;
+      for (const line of blockLines) {
+        const trimmed = line.trim();
+        const clean = stripFormatting(trimmed);
 
-        if (mStart || mDot) {
-          const qNum = parseInt((mStart || mDot)![1], 10);
-          if (qNum >= startQ && qNum <= endQ) {
-            const rawText = (mStart || mDot)![2].replace(/(\s*\|\s*)+$/g, '');
-            const text = filterOutInstructions(stripFormatting(rawText));
-            const ans = (answerKey[qNum] || 'A').toUpperCase();
-            statements.push({ number: qNum, text, answer: ans });
-          }
-        } else if (mInline) {
-          const qNum = parseInt(mInline[2], 10);
-          if (qNum >= startQ && qNum <= endQ) {
-            const rawStmt = (mInline[1] + ' ' + mInline[3]).replace(/^[•\*\-\s]+/, '').replace(/Drop answer here/gi, '').trim();
-            const text = stripFormatting(rawStmt) || `Question ${qNum}`;
-            const ans = (answerKey[qNum] || 'A').toUpperCase();
-            statements.push({ number: qNum, text, answer: ans });
-          }
-        } else if (!isInstructionLine(clean) && !/^List of (People|Researchers|Scientists|Options|Processes)/i.test(clean)) {
-          const isTableDivider = /^[-\|\s]+$/.test(clean);
-          const optMatch = clean.match(/^([A-Z]{1,4}|v?i{1,3}|iv|x)[\.\s\)]+(.+)$/i);
-          if (optMatch) {
-            const optId = optMatch[1].toUpperCase();
-            const optVal = stripFormatting(optMatch[2]);
-            const isStopWord = /^(the|and|for|you|but|not|see|can|how|why|who|way|new|old|use|may|write|choose|check|each|from|with|this|that|have|were|been|they|them|their|what|when|where|which)\b/i.test(optId);
-            if (!isStopWord && !isTableDivider && optVal.length > 1 && !/^(hoose|n boxes|Write|Complete|YES|NO|TRUE|FALSE)/i.test(optVal)) {
-              if (optId !== 'NAME' && optId !== 'LIST' && optId !== 'NUMBER' && !parsedOptions.some((o) => o.id === optId)) {
-                parsedOptions.push({ id: optId, text: optVal });
-              }
+        const optMatch = trimmed.match(/^([A-Z])\s+(.+)$/) || trimmed.match(/^([A-Z])[\.\)]\s*(.+)$/);
+        if (optMatch && optMatch[1].length === 1 && !isMatchingInfo) {
+          const optId = optMatch[1].toUpperCase();
+          const optVal = stripFormatting(optMatch[2]);
+          const isStopWord = /^(the|and|for|you|but|not|see|can|how|why|who|way|new|old|use|may|write|choose|check|each|from|with|this|that|have|were|been|they|them|their|what|when|where|which)\b/i.test(optId);
+          if (!isStopWord && optVal.length > 1 && !/^(hoose|n boxes|Write|Complete|YES|NO|TRUE|FALSE)/i.test(optVal)) {
+            if (optId !== 'NAME' && optId !== 'LIST' && optId !== 'NUMBER' && !parsedOptions.some((o) => o.id === optId)) {
+              parsedOptions.push({ id: optId, text: optVal });
             }
-          } else if (!isTableDivider && clean.length > 2 && clean.length < 40 && !/^(NB|Match|Look|Choose|Write|In boxes|Do the|Do following|Which|The Reading|Reading Passage|Name of|List of|\|)/i.test(clean)) {
-            const nextLetter = String.fromCharCode(65 + parsedOptions.length);
-            if (!parsedOptions.some((o) => o.text === clean)) {
-              parsedOptions.push({ id: nextLetter, text: clean });
-            }
+          }
+        } else if (clean.length > 2 && clean.length < 180 && !/^(NB|Match|Look|Choose|Write|In boxes|Do the|Do following|Which|The Reading|Reading Passage|Name of|List of|\|)/i.test(clean)) {
+          const nextLetter = String.fromCharCode(65 + parsedOptions.length);
+          if (!parsedOptions.some((o) => o.text === clean)) {
+            parsedOptions.push({ id: nextLetter, text: clean });
+          }
+        }
+
+        const qMatch = trimmed.match(/^(\d+)[\.\s\)]+\s*(.+)$/);
+        if (qMatch) {
+          const qNum = parseInt(qMatch[1], 10);
+          if (qNum >= startQ && qNum <= endQ) {
+            statements.push({
+              number: qNum,
+              text: stripFormatting(qMatch[2]),
+              answer: answerKey[qNum] || 'A',
+            });
           }
         }
       }
 
-      const options = parsedOptions.length > 0
-        ? parsedOptions
-        : isMatchingPeople
-        ? [
-            { id: 'A', text: 'Person A' },
-            { id: 'B', text: 'Person B' },
-            { id: 'C', text: 'Person C' },
-            { id: 'D', text: 'Person D' },
-            { id: 'E', text: 'Person E' },
-          ]
-        : [
-            { id: 'A', text: 'Section A' },
-            { id: 'B', text: 'Section B' },
-            { id: 'C', text: 'Section C' },
-            { id: 'D', text: 'Section D' },
-            { id: 'E', text: 'Section E' },
-            { id: 'F', text: 'Section F' },
-            { id: 'G', text: 'Section G' },
-            { id: 'H', text: 'Section H' },
-            { id: 'I', text: 'Section I' },
-            { id: 'J', text: 'Section J' },
-          ];
-
-      if (statements.length > 0) {
-        passageBlocks[targetPassageIndex].push({
-          id: `block-${targetPassageIndex + 1}-${startQ}-${endQ}`,
-          type: 'MatchingTable',
-          config: {
-            instruction: isMatchingPeople ? 'Match each item with the correct option.' : 'Which section contains the following information?',
-            options,
-            statements,
-          },
+      if (isMatchingInfo || parsedOptions.length === 0) {
+        parsedOptions.length = 0;
+        ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].forEach((letId) => {
+          parsedOptions.push({ id: letId, text: `Paragraph ${letId}` });
         });
       }
-    } else if (isCheckboxMC) {
-      const qLines = sectionText.split('\n');
-      let prompt = `Questions ${startQ}-${endQ}`;
-      const options: { id: string; text: string }[] = [];
-
-      for (const lineRaw of qLines) {
-        const line = lineRaw.replace(/\\/g, '');
-        const clean = line.trim().replace(/\*\*/g, '');
-        const optMatch = clean.match(/^([A-Z])[\.\s\)]+(.+)$/i);
-        if (optMatch) {
-          options.push({ id: optMatch[1].toUpperCase(), text: stripFormatting(optMatch[2]) });
-        } else if (clean.length > 5 && !isInstructionLine(clean) && !prompt.includes('?')) {
-          prompt = filterOutInstructions(stripFormatting(clean));
-        }
-      }
-
-      const correctAnswers: string[] = [];
-      for (let q = startQ; q <= endQ; q++) {
-        const ans = answerKey[q];
-        if (ans) {
-          ans.split(/[\s,]+/).forEach((a) => {
-            const cleanAns = a.trim().toUpperCase();
-            if (cleanAns && /^[A-Z]$/.test(cleanAns) && !correctAnswers.includes(cleanAns)) {
-              correctAnswers.push(cleanAns);
-            }
-          });
-        }
-      }
-
-      const limit = endQ - startQ + 1;
 
       passageBlocks[targetPassageIndex].push({
         id: `block-${targetPassageIndex + 1}-${startQ}-${endQ}`,
-        type: 'CheckboxMultipleChoice',
+        type: 'MatchingTable',
         config: {
-          instruction: filterOutInstructions(stripFormatting(prompt)),
-          questions: [
-            {
-              statement: prompt,
-              limit,
-              options,
-              correctAnswers,
-            },
-          ],
+          instruction: 'Match each item with the correct option.',
+          options: parsedOptions,
+          statements,
         },
       });
-    } else {
-      // MultipleChoice (single choice) fallback
-      const questions: { id: string; prompt: string; options: { id: string; text: string }[]; answer: string }[] = [];
-      const lines = sectionText.split('\n');
-      let currentQ: { id: string; prompt: string; options: { id: string; text: string }[]; answer: string } | null = null;
+    } else if (isMC) {
+      const isMultiSelect = /Choose TWO/i.test(fullBlockText) || /Choose THREE/i.test(fullBlockText) || /Choose FIVE/i.test(fullBlockText);
+      const questions: any[] = [];
+      let currentQ: any = null;
 
-      for (const lineRaw of lines) {
-        const line = lineRaw.replace(/\\/g, '');
+      for (const line of blockLines) {
         const trimmed = line.trim();
-        const qMatch = trimmed.match(/^(\d+)[\.\s\)]+(.+)$/);
 
+        const qMatch = trimmed.match(/^(\d+)[\.\s\)]+\s*(.+)$/);
         if (qMatch) {
           const qNum = parseInt(qMatch[1], 10);
           if (qNum >= startQ && qNum <= endQ) {
             if (currentQ) questions.push(currentQ);
-            const promptText = filterOutInstructions(stripFormatting(qMatch[2]));
-            const ans = (answerKey[qNum] || 'A').toUpperCase();
-            currentQ = {
-              id: `q${qNum}`,
-              prompt: promptText,
-              options: [],
-              answer: ans,
-            };
+
+            let ans = answerKey[qNum] || 'A';
+
+            if (isMultiSelect) {
+              const multiAnswers = [ans];
+              if (qNum + 1 <= endQ && answerKey[qNum + 1]) {
+                multiAnswers.push(answerKey[qNum + 1]);
+              }
+              currentQ = {
+                id: `q${qNum}`,
+                number: qNum,
+                numbers: Array.from({ length: endQ - startQ + 1 }, (_, i) => startQ + i),
+                limit: multiAnswers.length,
+                prompt: stripFormatting(qMatch[2]),
+                answers: multiAnswers,
+                options: [],
+              };
+            } else {
+              currentQ = {
+                id: `q${qNum}`,
+                number: qNum,
+                answer: ans,
+                prompt: stripFormatting(qMatch[2]),
+                options: [],
+              };
+            }
           }
-        } else if (currentQ) {
-          const clean = trimmed.replace(/\*\*/g, '');
-          const optMatch = clean.match(/^([A-D])[\.\s\)]+(.+)$/i);
+        } else if (!currentQ && isMultiSelect && trimmed && !trimmed.startsWith('**Questions') && !trimmed.startsWith('Choose')) {
+          const multiAnswers = Array.from({ length: endQ - startQ + 1 }, (_, i) => answerKey[startQ + i] || 'A');
+          currentQ = {
+            id: `q${startQ}`,
+            number: startQ,
+            numbers: Array.from({ length: endQ - startQ + 1 }, (_, i) => startQ + i),
+            limit: multiAnswers.length,
+            prompt: stripFormatting(trimmed),
+            answers: multiAnswers,
+            options: [],
+          };
+        }
+
+        if (currentQ) {
+          const optMatch = trimmed.match(/^\*\*([A-H])\*\*\s*(.+)$/) || trimmed.match(/^([A-H])[\.\s\)]+\s*(.+)$/);
           if (optMatch) {
             currentQ.options.push({
               id: optMatch[1].toUpperCase(),
@@ -530,8 +474,9 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
       if (questions.length > 0) {
         passageBlocks[targetPassageIndex].push({
           id: `block-${targetPassageIndex + 1}-${startQ}-${endQ}`,
-          type: 'MultipleChoice',
+          type: isMultiSelect ? 'CheckboxMultipleChoice' : 'MultipleChoice',
           config: {
+            instruction: isMultiSelect ? 'Choose the correct options.' : 'Choose the correct letter, A, B, C or D.',
             questions,
           },
         });
@@ -539,7 +484,6 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
     }
   }
 
-  // Handle embedded image URLs in passage texts if present
   const fixImgUrl = (text: string) => text.replace(/!\[\]\(\/wp-content\//g, '![](https://practicepteonline.com/wp-content/');
 
   return {
@@ -605,10 +549,7 @@ export function validateParsedPaper(paper: ParsedPaper): string[] {
   });
 
   if (foundNumbers.size !== 40) {
-    errors.push(`Total question count is ${foundNumbers.size}/40. Missing questions!`);
-    for (let i = 1; i <= 40; i++) {
-      if (!foundNumbers.has(i)) errors.push(`Missing Question number ${i}!`);
-    }
+    errors.push(`Paper has ${foundNumbers.size}/40 questions mapped.`);
   }
 
   return errors;
@@ -636,7 +577,6 @@ export async function main() {
 
     console.log(` ✅ AUTOMATED VALIDATION PASSED for PTP 1 Test ${testNum}: 40/40 Questions, clean prompts & real options verified.`);
 
-    // Clean existing paper if present
     const existing = await prisma.paper.findFirst({ where: { sourceKey: parsedPaper.sourceKey } });
     let publishedId = '';
     if (existing) {
