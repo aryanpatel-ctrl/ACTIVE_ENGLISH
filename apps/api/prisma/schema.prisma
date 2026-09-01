@@ -429,12 +429,53 @@ model WritingSubmission {
   student         User          @relation("WritingSubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
   assignedFaculty User?         @relation("WritingSubmissionFaculty", fields: [assignedFacultyId], references: [id], onDelete: SetNull)
   score           WritingScore?
+  aiEvaluation    AiEvaluation?
 
   @@unique([attemptId, taskType])
   @@index([status, assignedFacultyId])
   @@index([studentId, status])
   @@index([assignedFacultyId, status])
   @@map("writing_submissions")
+}
+
+enum AiEvaluationStatus {
+  queued
+  processing
+  completed
+  failed
+}
+
+model AiEvaluation {
+  id                String             @id @default(uuid()) @db.Uuid
+  submissionId      String             @unique @map("submission_id") @db.Uuid
+  status            AiEvaluationStatus @default(queued)
+  
+  taskAchievement   Decimal            @default(0.0) @map("task_achievement") @db.Decimal(3, 1)
+  coherenceCohesion Decimal            @default(0.0) @map("coherence_cohesion") @db.Decimal(3, 1)
+  lexicalResource   Decimal            @default(0.0) @map("lexical_resource") @db.Decimal(3, 1)
+  grammarAccuracy   Decimal            @default(0.0) @map("grammar_accuracy") @db.Decimal(3, 1)
+  overallBand       Decimal            @default(0.0) @map("overall_band") @db.Decimal(3, 1)
+
+  generalFeedback   String?            @map("general_feedback") @db.Text
+  strengths         Json?              
+  weaknesses        Json?              
+  annotations       Json?              
+  rewrittenEssay    String?            @map("rewritten_essay") @db.Text
+
+  provider          String             @default("openai")
+  modelUsed         String             @default("gpt-4o-mini") @map("model_used")
+  tokensUsed        Int?               @map("tokens_used")
+  latencyMs         Int?               @map("latency_ms")
+  errorMessage      String?            @map("error_message") @db.Text
+  
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  submission WritingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+  @@index([status])
+  @@map("ai_evaluations")
 }
 
 model WritingScore {

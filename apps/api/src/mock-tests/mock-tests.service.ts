@@ -360,6 +360,11 @@ export class MockTestsService {
           },
         },
       });
+
+      if (studentIds.length > 0) {
+        await this.notifyAssignedStudents(mockTest.id, mockTest.title);
+      }
+
       return mockTest;
     });
   }
@@ -435,6 +440,11 @@ export class MockTestsService {
           },
         },
       });
+
+      if (studentIds && studentIds.length > 0) {
+        await this.notifyAssignedStudents(mockTest.id, mockTest.title);
+      }
+
       return mockTest;
     });
   }
@@ -567,6 +577,11 @@ export class MockTestsService {
   }
 
   private async notifyAssignedStudents(mockTestId: string, title: string) {
+    const mockTest = await this.prisma.mockTest.findUnique({
+      where: { id: mockTestId },
+      select: { scheduledLaunchAt: true, availableUntil: true },
+    });
+
     const assignments = await this.prisma.mockTestAssignment.findMany({
       where: { mockTestId },
       include: {
@@ -578,12 +593,20 @@ export class MockTestsService {
     const appUrl =
       process.env.WEB_APP_URL ?? 'http://localhost:3000';
 
+    let timeDetails = '';
+    if (mockTest?.scheduledLaunchAt) {
+      timeDetails += ` Opens: ${new Date(mockTest.scheduledLaunchAt).toLocaleString()}.`;
+    }
+    if (mockTest?.availableUntil) {
+      timeDetails += ` Launch window closes: ${new Date(mockTest.availableUntil).toLocaleString()}.`;
+    }
+
     await this.prisma.notification.createMany({
       data: assignments.map((row) => ({
         userId: row.student.id,
         type: NotificationType.mock_test_assigned,
         title: 'Mock test assigned',
-        message: `${title} is ready. Reading, Listening, and Writing are required.`,
+        message: `${title} has been assigned to you.${timeDetails} Reading, Listening, and Writing are required.`,
         linkUrl: `/student/mocks/${row.id}`,
         metadata: { mockTestId, assignmentId: row.id },
       })),
@@ -593,8 +616,8 @@ export class MockTestsService {
       assignments.map((row) =>
         this.mail.send({
           to: row.student.email,
-          subject: `Mock assigned: ${title}`,
-          text: `Hi ${row.student.fullName},\n\n${title} has been assigned to you. Open it here:\n${appUrl}/student/mocks/${row.id}\n`,
+          subject: `Mock test assigned: ${title}`,
+          text: `Hi ${row.student.fullName},\n\n${title} has been assigned to you.${timeDetails}\n\nAccess your mock test portal here:\n${appUrl}/student/mocks/${row.id}\n`,
         }),
       ),
     );

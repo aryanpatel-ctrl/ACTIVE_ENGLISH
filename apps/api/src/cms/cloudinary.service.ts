@@ -10,19 +10,26 @@ const MAX_BYTES = 8 * 1024 * 1024;
 @Injectable()
 export class CloudinaryService {
   constructor() {
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-      secure: true,
-    });
+    if (process.env.CLOUDINARY_URL) {
+      cloudinary.config({
+        cloudinary_url: process.env.CLOUDINARY_URL,
+        secure: true,
+      });
+    } else {
+      cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key: process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET,
+        secure: true,
+      });
+    }
   }
 
   private assertConfigured() {
     const cfg = cloudinary.config();
     if (!cfg.cloud_name || !cfg.api_key || !cfg.api_secret) {
       throw new BadRequestException(
-        'Cloudinary is not configured. Set CLOUDINARY_URL on the API.',
+        'Cloudinary environment variables missing. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET (or CLOUDINARY_URL) on the Live API server.',
       );
     }
   }
@@ -61,6 +68,7 @@ export class CloudinaryService {
       stream.end(file.buffer);
     });
   }
+
   uploadAudio(file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
     this.assertConfigured();
     if (!file?.buffer?.length) {
@@ -95,5 +103,4 @@ export class CloudinaryService {
       stream.end(file.buffer);
     });
   }
-
 }

@@ -37,3 +37,9 @@ export {
   bandFromSkill,
   averageIeltsBands,
 } from './band-scores';
+export type {
+  AiAnnotationType,
+  AiEvaluationAnnotation,
+  AiEvaluationData,
+} from './ai-eval';
+

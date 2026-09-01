@@ -1,0 +1,157 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../prisma/prisma.service';
+import { AiEvaluationStatus, Prisma } from '@prisma/client';
+import { OpenAiProvider } from './providers/openai.provider';
+import { GeminiProvider } from './providers/gemini.provider';
+import { MockAiProvider } from './providers/mock.provider';
+import {
+  AiEvaluationInput,
+  AiEvaluationOutput,
+  IAiProvider,
+} from './interfaces/ai-provider.interface';
+
+@Injectable()
+export class AiEvalService {
+  private readonly logger = new Logger(AiEvalService.name);
+  private readonly activeProvider: IAiProvider;
+
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+    private readonly openAiProvider: OpenAiProvider,
+    private readonly geminiProvider: GeminiProvider,
+    private readonly mockAiProvider: MockAiProvider,
+  ) {
+    const providerName = (
+      this.configService.get<string>('AI_PROVIDER') || 'gemini'
+    ).toLowerCase();
+    const hasGeminiKey = !!this.configService.get<string>('GEMINI_API_KEY');
+    const hasOpenAiKey = !!this.configService.get<string>('OPENAI_API_KEY');
+
+    if ((providerName === 'gemini' || hasGeminiKey) && hasGeminiKey) {
+      this.logger.log('AI Evaluation Engine: Using Google Gemini Provider.');
+      this.activeProvider = this.geminiProvider;
+    } else if (providerName === 'openai' && hasOpenAiKey) {
+      this.logger.log('AI Evaluation Engine: Using OpenAI Provider (GPT-4o-mini).');
+      this.activeProvider = this.openAiProvider;
+    } else {
+      this.logger.log('AI Evaluation Engine: Using Mock Provider (Dev / Fallback).');
+      this.activeProvider = this.mockAiProvider;
+    }
+  }
+
+  async evaluateSubmission(submissionId: string) {
+    const submission = await this.prisma.writingSubmission.findUnique({
+      where: { id: submissionId },
+      select: {
+        id: true,
+        taskType: true,
+        essayText: true,
+        wordCount: true,
+        attempt: {
+          select: {
+            paper: {
+              select: {
+                writingPrompts: {
+                  select: {
+                    taskType: true,
+                    promptText: true,
+                    chartImageUrl: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!submission) {
+      throw new Error(`Writing submission ${submissionId} not found.`);
+    }
+
+    // Find the relevant writing prompt
+    const prompt = submission.attempt.paper.writingPrompts.find(
+      (p) => p.taskType === submission.taskType,
+    );
+
+    const promptText = prompt?.promptText || 'Standard IELTS Writing Prompt';
+    const chartImageUrl = prompt?.chartImageUrl || null;
+
+    const input: AiEvaluationInput = {
+      taskType: submission.taskType === 'task2' ? 'task2' : 'task1',
+      promptText,
+      chartImageUrl,
+      essayText: submission.essayText,
+      wordCount: submission.wordCount,
+    };
+
+    // Upsert AiEvaluation record with 'processing' status
+    let aiEval = await this.prisma.aiEvaluation.upsert({
+      where: { submissionId },
+      create: {
+        submissionId,
+        status: AiEvaluationStatus.processing,
+      },
+      update: {
+        status: AiEvaluationStatus.processing,
+        errorMessage: null,
+      },
+    });
+
+    const startTime = Date.now();
+
+    try {
+      const { output, tokensUsed, modelUsed } =
+        await this.activeProvider.evaluateEssay(input);
+
+      const latencyMs = Date.now() - startTime;
+
+      aiEval = await this.prisma.aiEvaluation.update({
+        where: { submissionId },
+        data: {
+          status: AiEvaluationStatus.completed,
+          taskAchievement: new Prisma.Decimal(output.taskAchievement),
+          coherenceCohesion: new Prisma.Decimal(output.coherenceCohesion),
+          lexicalResource: new Prisma.Decimal(output.lexicalResource),
+          grammarAccuracy: new Prisma.Decimal(output.grammarAccuracy),
+          overallBand: new Prisma.Decimal(output.overallBand),
+          generalFeedback: output.generalFeedback,
+          strengths: output.strengths,
+          weaknesses: output.weaknesses,
+          annotations: JSON.parse(JSON.stringify(output.annotations)),
+          rewrittenEssay: output.rewrittenEssay,
+          provider: modelUsed.includes('mock') ? 'mock' : 'openai',
+          modelUsed,
+          tokensUsed,
+          latencyMs,
+        },
+      });
+
+      this.logger.log(
+        `AI Evaluation completed for submission ${submissionId}. Band: ${output.overallBand} in ${latencyMs}ms.`,
+      );
+
+      return aiEval;
+    } catch (error: any) {
+      this.logger.error(`AI Evaluation failed for submission ${submissionId}: ${error.message}`);
+
+      await this.prisma.aiEvaluation.update({
+        where: { submissionId },
+        data: {
+          status: AiEvaluationStatus.failed,
+          errorMessage: error.message || 'AI evaluation processing failed.',
+        },
+      });
+
+      throw error;
+    }
+  }
+
+  async getEvaluationForSubmission(submissionId: string) {
+    return this.prisma.aiEvaluation.findUnique({
+      where: { submissionId },
+    });
+  }
+}

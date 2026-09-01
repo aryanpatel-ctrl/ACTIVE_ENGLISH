@@ -11,6 +11,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import { Sparkles } from 'lucide-react';
+import AiEssayAnnotator from '@/components/ai-eval/AiEssayAnnotator';
 
 const BAND_OPTIONS = Array.from({ length: 19 }, (_, i) => i * 0.5);
 
@@ -147,6 +149,22 @@ export default function FacultyReviewDetail({ submissionId }) {
     );
   }
 
+  const handleApplyAiDraft = () => {
+    if (!row?.aiEvaluation) {
+      toast.error('AI evaluation not available for this submission yet.');
+      return;
+    }
+    const ai = row.aiEvaluation;
+    setForm({
+      taskAchievement: ai.taskAchievement ?? 6,
+      coherenceCohesion: ai.coherenceCohesion ?? 6,
+      lexicalResource: ai.lexicalResource ?? 6,
+      grammarAccuracy: ai.grammarAccuracy ?? 6,
+      feedbackText: ai.generalFeedback || '',
+    });
+    toast.success('Applied AI draft scores and feedback!');
+  };
+
   const readOnly = row?.status === 'reviewed';
   const partLabel = row?.taskType === 'task2' ? 'Part 2' : 'Part 1';
 
@@ -165,6 +183,13 @@ export default function FacultyReviewDetail({ submissionId }) {
           </h1>
         </div>
       </div>
+
+      {row?.aiEvaluation && (
+        <AiEssayAnnotator
+          essayText={row.essayText}
+          aiEvaluation={row.aiEvaluation}
+        />
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-4 rounded-xl border border-border bg-white p-5 shadow-sm">
@@ -192,13 +217,20 @@ export default function FacultyReviewDetail({ submissionId }) {
         </section>
 
         <section className="space-y-4 rounded-xl border border-border bg-white p-5 shadow-sm">
-          <div className="flex items-end justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Scoring rubric
             </h2>
-            <p className="text-sm font-semibold tabular-nums">
-              Preview band: {previewBand.toFixed(1)}
-            </p>
+            {!readOnly && row?.aiEvaluation && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+                onClick={handleApplyAiDraft}
+              >
+                <Sparkles className="h-4 w-4" /> Apply AI Draft
+              </Button>
+            )}
           </div>
 
           <div className="space-y-4">

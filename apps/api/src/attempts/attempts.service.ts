@@ -1039,7 +1039,9 @@ export class AttemptsService implements OnModuleInit {
       throw new BadRequestException('Mock test is not available');
     }
     if (mock.availableUntil && mock.availableUntil.getTime() <= now) {
-      throw new BadRequestException('Mock test availability window has ended');
+      throw new BadRequestException(
+        `Mock test launch window closed at ${mock.availableUntil.toLocaleString()}. You can no longer start new attempts for this test.`,
+      );
     }
   }
 
