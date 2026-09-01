@@ -534,16 +534,27 @@ export class FacultyService {
   ) {
     const siblings = await tx.writingSubmission.findMany({
       where: { attemptId },
-      include: { score: true },
+      include: { score: true, aiEvaluation: true },
     });
     if (!siblings.length) return;
-    if (siblings.some((s) => s.status !== WritingSubmissionStatus.reviewed || !s.score)) {
-      return;
-    }
 
-    const bands = siblings.map((s) => toNumber(s.score!.bandScore)!);
+    const validBands = siblings
+      .map((s) => {
+        if (s.score?.bandScore != null) return toNumber(s.score.bandScore);
+        if (
+          s.aiEvaluation?.overallBand != null &&
+          s.aiEvaluation.status === 'completed'
+        ) {
+          return toNumber(s.aiEvaluation.overallBand);
+        }
+        return null;
+      })
+      .filter((b): b is number => b != null);
+
+    if (!validBands.length) return;
+
     const writingBand = roundIeltsBand(
-      bands.reduce((sum, b) => sum + b, 0) / bands.length,
+      validBands.reduce((sum, b) => sum + b, 0) / validBands.length,
     );
 
     const attempt = await tx.testAttempt.update({
@@ -578,9 +589,15 @@ export class FacultyService {
       const listeningDone = !mock.listeningPaperId || nextListening != null;
       const writingConfigured = Boolean(mock.writingPaperId);
 
+      const allReviewed = !siblings.some(
+        (s) => s.status !== WritingSubmissionStatus.reviewed || !s.score,
+      );
+
       const data: Prisma.MockTestAssignmentUpdateInput = {
         writingBandScore: writingBand,
-        writingReviewStatus: WritingReviewStatus.completed,
+        writingReviewStatus: allReviewed
+          ? WritingReviewStatus.completed
+          : WritingReviewStatus.pending,
       };
 
       if (writingConfigured && readingDone && listeningDone) {
@@ -590,8 +607,10 @@ export class FacultyService {
         if (allBands.length) {
           data.overallBandScore = averageIeltsBands(allBands);
         }
-        data.status = 'completed';
-        data.submittedAt = assignment.submittedAt ?? new Date();
+        if (allReviewed) {
+          data.status = 'completed';
+          data.submittedAt = assignment.submittedAt ?? new Date();
+        }
       }
 
       await tx.mockTestAssignment.update({

@@ -58,6 +58,12 @@ export class StudentService {
           paper: {
             select: { id: true, title: true, skill: true },
           },
+          writingSubmissions: {
+            select: {
+              score: { select: { bandScore: true } },
+              aiEvaluation: { select: { overallBand: true, status: true } },
+            },
+          },
         },
         orderBy: { submittedAt: 'desc' },
       }),
@@ -153,19 +159,37 @@ export class StudentService {
       },
     };
 
-    const history = attempts.map((attempt) => ({
-      id: attempt.id,
-      paperId: attempt.paperId,
-      paperTitle: attempt.paper.title,
-      skill: skillKey(attempt.paper.skill),
-      rawSkill: attempt.paper.skill,
-      bandScore: toNumber(attempt.bandScore),
-      rawScore: toNumber(attempt.rawScore),
-      maxScore: toNumber(attempt.maxScore),
-      status: attempt.status,
-      mockTestId: attempt.mockTestId,
-      submittedAt: attempt.submittedAt,
-    }));
+    const history = attempts.map((attempt) => {
+      let bandScore = toNumber(attempt.bandScore);
+      if (bandScore == null && attempt.writingSubmissions?.length) {
+        for (const sub of attempt.writingSubmissions) {
+          if (sub.score?.bandScore != null) {
+            bandScore = Number(sub.score.bandScore);
+            break;
+          } else if (
+            sub.aiEvaluation?.overallBand != null &&
+            sub.aiEvaluation.status === 'completed'
+          ) {
+            bandScore = Number(sub.aiEvaluation.overallBand);
+            break;
+          }
+        }
+      }
+
+      return {
+        id: attempt.id,
+        paperId: attempt.paperId,
+        paperTitle: attempt.paper.title,
+        skill: skillKey(attempt.paper.skill),
+        rawSkill: attempt.paper.skill,
+        bandScore,
+        rawScore: toNumber(attempt.rawScore),
+        maxScore: toNumber(attempt.maxScore),
+        status: attempt.status,
+        mockTestId: attempt.mockTestId,
+        submittedAt: attempt.submittedAt,
+      };
+    });
 
     const overallTrend = [...assignments]
       .filter((row) => toNumber(row.overallBandScore) != null)
