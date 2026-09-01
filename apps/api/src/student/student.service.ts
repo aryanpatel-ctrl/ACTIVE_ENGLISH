@@ -162,16 +162,27 @@ export class StudentService {
     const history = attempts.map((attempt) => {
       let bandScore = toNumber(attempt.bandScore);
       if (bandScore == null && attempt.writingSubmissions?.length) {
-        for (const sub of attempt.writingSubmissions) {
-          if (sub.score?.bandScore != null) {
-            bandScore = Number(sub.score.bandScore);
-            break;
-          } else if (
-            sub.aiEvaluation?.overallBand != null &&
-            sub.aiEvaluation.status === 'completed'
-          ) {
-            bandScore = Number(sub.aiEvaluation.overallBand);
-            break;
+        const facultyScores = attempt.writingSubmissions
+          .filter((s) => s.score?.bandScore != null)
+          .map((s) => Number(s.score!.bandScore));
+
+        if (facultyScores.length > 0) {
+          const sum = facultyScores.reduce((acc, curr) => acc + curr, 0);
+          bandScore = Math.round((sum / facultyScores.length) * 2) / 2;
+        } else {
+          const aiScores = attempt.writingSubmissions
+            .filter(
+              (s) =>
+                s.aiEvaluation?.status === 'completed' &&
+                s.aiEvaluation?.overallBand != null,
+            )
+            .map((s) => Number(s.aiEvaluation!.overallBand));
+
+          if (aiScores.length > 0) {
+            const nonZeroAi = aiScores.filter((score) => score > 0);
+            const validAiScores = nonZeroAi.length > 0 ? nonZeroAi : aiScores;
+            const sum = validAiScores.reduce((acc, curr) => acc + curr, 0);
+            bandScore = Math.round((sum / validAiScores.length) * 2) / 2;
           }
         }
       }
