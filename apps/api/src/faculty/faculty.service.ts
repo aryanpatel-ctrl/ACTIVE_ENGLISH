@@ -18,6 +18,7 @@ import { averageIeltsBands } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { ListWritingSubmissionsQueryDto, ScoreWritingDto } from './dto/score-writing.dto';
+import { AiEvalService } from '../ai-eval/ai-eval.service';
 
 function toNumber(value: Prisma.Decimal | number | null | undefined) {
   if (value == null) return null;
@@ -63,6 +64,7 @@ export class FacultyService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly aiEval: AiEvalService,
   ) {}
 
   async overview(facultyId: string) {
@@ -449,6 +451,11 @@ export class FacultyService {
       });
       created.push(row);
 
+      // Trigger AI Evaluation in background
+      this.aiEval.evaluateSubmission(row.id).catch((err) => {
+        /* error logged inside AiEvalService */
+      });
+
       if (facultyId) {
         try {
           const facultyUser = await this.prisma.user.findUnique({
@@ -621,6 +628,7 @@ export class FacultyService {
     student: { select: { id: true, fullName: true, email: true } },
     assignedFaculty: { select: { id: true, fullName: true } },
     score: true,
+    aiEvaluation: true,
     attempt: {
       select: {
         id: true,
@@ -679,47 +687,11 @@ export class FacultyService {
   }
 
   private serializeSubmission(
-    row: {
-      id: string;
-      attemptId: string;
-      studentId: string;
-      taskType: WritingTaskType;
-      essayText: string;
-      wordCount: number;
-      status: WritingSubmissionStatus;
-      assignedFacultyId: string | null;
-      submittedAt: Date;
-      student: { id: string; fullName: string; email: string };
-      assignedFaculty: { id: string; fullName: string } | null;
-      score: {
-        taskAchievement: Prisma.Decimal;
-        coherenceCohesion: Prisma.Decimal;
-        lexicalResource: Prisma.Decimal;
-        grammarAccuracy: Prisma.Decimal;
-        bandScore: Prisma.Decimal;
-        feedbackText: string | null;
-        reviewedAt: Date;
-      } | null;
-      attempt: {
-        id: string;
-        mockTestId: string | null;
-        paper: {
-          id: string;
-          title: string;
-          skill: PaperSkill;
-          writingPrompts?: Array<{
-            taskType: WritingTaskType;
-            promptText: string;
-            chartImageUrl: string | null;
-            minWordCount: number;
-          }>;
-        };
-      };
-    },
+    row: any,
     includeEssay = false,
   ) {
     const prompt =
-      row.attempt.paper.writingPrompts?.find((p) => p.taskType === row.taskType) ??
+      row.attempt.paper.writingPrompts?.find((p: any) => p.taskType === row.taskType) ??
       null;
 
     return {
@@ -757,6 +729,23 @@ export class FacultyService {
             bandScore: toNumber(row.score.bandScore),
             feedbackText: row.score.feedbackText,
             reviewedAt: row.score.reviewedAt,
+          }
+        : null,
+      aiEvaluation: row.aiEvaluation
+        ? {
+            id: row.aiEvaluation.id,
+            status: row.aiEvaluation.status,
+            taskAchievement: toNumber(row.aiEvaluation.taskAchievement),
+            coherenceCohesion: toNumber(row.aiEvaluation.coherenceCohesion),
+            lexicalResource: toNumber(row.aiEvaluation.lexicalResource),
+            grammarAccuracy: toNumber(row.aiEvaluation.grammarAccuracy),
+            overallBand: toNumber(row.aiEvaluation.overallBand),
+            generalFeedback: row.aiEvaluation.generalFeedback,
+            strengths: row.aiEvaluation.strengths,
+            weaknesses: row.aiEvaluation.weaknesses,
+            annotations: row.aiEvaluation.annotations,
+            rewrittenEssay: row.aiEvaluation.rewrittenEssay,
+            modelUsed: row.aiEvaluation.modelUsed,
           }
         : null,
     };

@@ -16,6 +16,7 @@ import { AttemptsModule } from './attempts/attempts.module';
 import { FacultyModule } from './faculty/faculty.module';
 import { CmsModule } from './cms/cms.module';
 import { MailModule } from './mail/mail.module';
+import { AiEvalModule } from './ai-eval/ai-eval.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { MailModule } from './mail/mail.module';
     AttemptsModule,
     FacultyModule,
     CmsModule,
+    AiEvalModule,
   ],
   controllers: [HealthController],
   providers: [
