@@ -133,11 +133,15 @@ export function countCmsQuestions(blocks: CmsBlock[]): number {
       );
     } else if (type === 'MatchingTable') {
       count += asArray(config.statements).length;
-    } else if (type === 'HeadingsList') {
-      count += asArray(config.paragraphs).length;
     } else if (type === 'FillInTheBlanks' || type === 'DragAndDropSummary') {
       for (const template of asArray<string>(config.templates)) {
         count += placeholdersIn(str(template)).length;
+      }
+    } else if (type === 'HeadingsList') {
+      if (Array.isArray(config.passageBlanks)) {
+        count += config.passageBlanks.length;
+      } else {
+        count += Object.keys(asRecord(config.correctAnswers)).length;
       }
     } else if (type === 'TableCompletion') {
       for (const row of asArray(config.rows)) {
@@ -161,8 +165,20 @@ type CmsConvertOptions = {
 };
 
 export function renumberCmsBlocks(blocks: CmsBlock[], startNumber = 1): CmsBlock[] {
+  return renumberCmsBlocksWithPassage(blocks, '', startNumber).blocks;
+}
+
+export function renumberCmsBlocksWithPassage(
+  blocks: CmsBlock[],
+  passageHtml: string,
+  startNumber = 1
+): { blocks: CmsBlock[]; passageHtml: string } {
   let currentNum = startNumber;
-  return normalizeCmsBlocks(blocks).map((block) => {
+  
+  // First, find if we have a HeadingsList block to renumber the passage HTML
+  let newPassageHtml = passageHtml || '';
+  
+  const renumberedBlocks = normalizeCmsBlocks(blocks).map((block) => {
     const config = { ...asRecord(block.config) };
     const type = String(block.type);
 
@@ -187,11 +203,6 @@ export function renumberCmsBlocks(blocks: CmsBlock[], startNumber = 1): CmsBlock
         ...stmt,
         number: currentNum++,
       }));
-    } else if (type === 'HeadingsList') {
-      config.paragraphs = asArray<Record<string, unknown>>(config.paragraphs).map((p) => ({
-        ...p,
-        number: currentNum++,
-      }));
     } else if (type === 'FillInTheBlanks' || type === 'DragAndDropSummary') {
       const newCorrect: Record<string, string> = {};
       const oldCorrect = asRecord(config.correctAnswers);
@@ -204,6 +215,20 @@ export function renumberCmsBlocks(blocks: CmsBlock[], startNumber = 1): CmsBlock
         }),
       );
       config.correctAnswers = newCorrect;
+    } else if (type === 'HeadingsList') {
+      const newCorrect: Record<string, string> = {};
+      const oldCorrect = asRecord(config.correctAnswers);
+      const newBlanks: string[] = [];
+      
+      newPassageHtml = newPassageHtml.replace(PLACEHOLDER_RE, (_match, oldId: string) => {
+        const newId = `q${currentNum++}`;
+        const prev = oldCorrect[String(oldId).trim()];
+        if (prev !== undefined) newCorrect[newId] = str(prev);
+        newBlanks.push(newId);
+        return `{{${newId}}}`;
+      });
+      config.correctAnswers = newCorrect;
+      config.passageBlanks = newBlanks;
     } else if (type === 'TableCompletion') {
       const newCorrect: Record<string, string> = {};
       const oldCorrect = asRecord(config.correctAnswers);
@@ -223,6 +248,8 @@ export function renumberCmsBlocks(blocks: CmsBlock[], startNumber = 1): CmsBlock
 
     return { ...block, config };
   });
+  
+  return { blocks: renumberedBlocks, passageHtml: newPassageHtml };
 }
 
 function choiceLegend(instruction: string, isYesNo: boolean): string {
@@ -273,11 +300,12 @@ function radioQuestion(
 export function cmsBlocksToQuestions(
   blocks: CmsBlock[],
   part: number,
-  options: CmsConvertOptions = {},
+  options: { startNumber?: number; renumber?: boolean; passageHtml?: string } = {},
 ): CmsMappedQuestion[] {
-  const { renumber = true, startNumber = 1 } = options;
+  const { startNumber = 1, renumber = true, passageHtml = '' } = options;
+  let currentNum = startNumber;
   const numbered = renumber
-    ? renumberCmsBlocks(normalizeCmsBlocks(blocks), startNumber)
+    ? renumberCmsBlocksWithPassage(normalizeCmsBlocks(blocks), passageHtml, startNumber).blocks
     : normalizeCmsBlocks(blocks);
   const out: CmsMappedQuestion[] = [];
 
@@ -395,40 +423,6 @@ export function cmsBlocksToQuestions(
         payload: parseQuestionPayload({
           primitive: QuestionPrimitive.CLASSIFICATION_GRID,
           prompt: instruction || 'Match each item to the correct option.',
-          categories,
-          items,
-          instructions: instruction || undefined,
-        }),
-      });
-      continue;
-    }
-
-    if (type === 'HeadingsList') {
-      const headings = asArray<Record<string, unknown>>(config.headings);
-      const paragraphs = asArray<Record<string, unknown>>(config.paragraphs);
-      if (headings.length < 2 || paragraphs.length < 1) continue;
-      const categories = headings.map((h) => ({
-        id: str(h.id),
-        label: str(h.text) || str(h.id),
-      }));
-      const items = paragraphs.map((p) => {
-        const number = Number(p.number);
-        return {
-          id: String(number),
-          label: str(p.text, `Paragraph ${p.label || number}`),
-          correct_category_id: str(p.correctAnswer, categories[0].id),
-        };
-      });
-      const numbers = items.map((item) => Number(item.id));
-      out.push({
-        number: numbers[0],
-        numbers,
-        part,
-        questionType: 'matching_headings',
-        marks: numbers.length,
-        payload: parseQuestionPayload({
-          primitive: QuestionPrimitive.CLASSIFICATION_GRID,
-          prompt: instruction || 'Choose the correct heading for each section.',
           categories,
           items,
           instructions: instruction || undefined,
@@ -573,7 +567,67 @@ export function cmsBlocksToQuestions(
           instructions: [instruction, subInstruction].filter(Boolean).join('\n') || undefined,
         }),
       });
+      continue;
     }
+
+    if (type === 'HeadingsList') {
+      const correct = asRecord(config.correctAnswers);
+      const options = asArray<Record<string, unknown>>(config.options).map((opt) => ({
+        id: str(opt.id),
+        label: str(opt.text) || str(opt.label) || str(opt.id),
+      }));
+      if (options.length < 2) continue;
+      
+      const blanks: Array<{ id: string; correct_answer: string }> = [];
+      const numbers: number[] = [];
+      
+      // Look for explicitly saved blanks first, fallback to correctAnswers keys if older block
+      let sortedKeys: string[] = [];
+      if (Array.isArray(config.passageBlanks) && config.passageBlanks.length > 0) {
+        sortedKeys = config.passageBlanks.map(String);
+      } else {
+        sortedKeys = Object.keys(correct).sort((a, b) => {
+          const numA = a.match(/\d+/) ? Number(a.match(/\d+/)![0]) : 0;
+          const numB = b.match(/\d+/) ? Number(b.match(/\d+/)![0]) : 0;
+          return numA - numB;
+        });
+      }
+      
+      
+      for (const key of sortedKeys) {
+        const numMatch = key.match(/\d+/);
+        const num = numMatch ? Number(numMatch[0]) : numbers.length + startNumber;
+        numbers.push(num);
+        blanks.push({
+          id: String(num),
+          correct_answer: str(correct[key]).trim() || '_',
+        });
+      }
+      
+      if (!blanks.length) continue;
+      const subInstruction =
+        str(config.subInstruction) ||
+        'Write the correct number, i-x, in boxes on your answer sheet.';
+      out.push({
+        number: numbers[0],
+        numbers,
+        part,
+        questionType: 'matching_headings',
+        marks: blanks.length,
+        payload: parseQuestionPayload({
+          primitive: QuestionPrimitive.DRAG_DROP_BANK,
+          prompt: 'Choose the correct heading.',
+          bank: options,
+          blanks,
+          layout: 'cms_summary',
+          templates: [],
+          sub_instruction: undefined,
+          instructions: undefined,
+        }),
+      });
+      continue;
+    }
+
   }
 
   return out;
@@ -652,15 +706,13 @@ export function defaultCmsBlockConfig(type: CmsBlockType): Record<string, unknow
     case 'HeadingsList':
       return {
         instruction: 'Choose the correct heading for each section from the list of headings below.',
-        headings: [
+        subInstruction: 'Write the correct number, i-x, in boxes on your answer sheet.',
+        options: [
           { id: 'i', text: 'The importance of planning' },
           { id: 'ii', text: 'Historical background' },
           { id: 'iii', text: 'Future prospects' },
         ],
-        paragraphs: [
-          { id: 'p1', number: 1, text: 'Paragraph A', correctAnswer: 'i' },
-          { id: 'p2', number: 2, text: 'Paragraph B', correctAnswer: 'ii' },
-        ],
+        correctAnswers: { q1: 'i', q2: 'ii' },
       };
     case 'TableCompletion':
       return {

@@ -22,6 +22,7 @@ export type { QuestionPayload, StudentAnswer } from './question-payload';
 export {
   countCmsQuestions,
   renumberCmsBlocks,
+  renumberCmsBlocksWithPassage,
   cmsBlocksToQuestions,
   defaultCmsBlockConfig,
 } from './cms-blocks';

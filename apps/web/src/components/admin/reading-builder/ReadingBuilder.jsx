@@ -22,6 +22,7 @@ import {
   countCmsQuestions,
   defaultCmsBlockConfig,
   renumberCmsBlocks,
+  renumberCmsBlocksWithPassage,
 } from '@ielts/shared';
 import {
   createCmsPassage,
@@ -111,6 +112,16 @@ export default function ReadingBuilder() {
     setView('editor');
   };
 
+  const renumberAndSet = (nextBlocks, htmlOverride = passageHtml) => {
+    const { blocks: newBlocks, passageHtml: newHtml } = renumberCmsBlocksWithPassage(
+      nextBlocks,
+      htmlOverride
+    );
+    setBlocks(newBlocks);
+    if (newHtml !== passageHtml) setPassageHtml(newHtml);
+    return { newBlocks, newHtml };
+  };
+
   const addBlock = (type) => {
     if (countCmsQuestions(blocks) >= 15) {
       toast.error('A passage cannot have more than 15 questions.');
@@ -120,7 +131,7 @@ export default function ReadingBuilder() {
       ...blocks,
       { id: `block-${Date.now()}`, type, config: defaultCmsBlockConfig(type) },
     ];
-    setBlocks(renumberCmsBlocks(next));
+    renumberAndSet(next);
   };
 
   const updateBlockConfig = (index, config) => {
@@ -131,11 +142,11 @@ export default function ReadingBuilder() {
       toast.error('A passage cannot have more than 15 questions.');
       return;
     }
-    setBlocks(renumberCmsBlocks(next));
+    renumberAndSet(next);
   };
 
   const removeBlock = (id) => {
-    setBlocks(renumberCmsBlocks(blocks.filter((b) => b.id !== id)));
+    renumberAndSet(blocks.filter((b) => b.id !== id));
   };
 
   const moveBlock = (index, direction) => {
@@ -143,7 +154,7 @@ export default function ReadingBuilder() {
     if (target < 0 || target >= blocks.length) return;
     const next = [...blocks];
     [next[index], next[target]] = [next[target], next[index]];
-    setBlocks(renumberCmsBlocks(next));
+    renumberAndSet(next);
   };
 
   const savePassage = async () => {
@@ -153,10 +164,11 @@ export default function ReadingBuilder() {
     }
     setSaving(true);
     try {
+      const { newBlocks, newHtml } = renumberAndSet(blocks);
       const payload = {
         title: passageTitle.trim(),
-        htmlContent: passageHtml,
-        blocks: renumberCmsBlocks(blocks),
+        htmlContent: newHtml,
+        blocks: newBlocks,
       };
       if (editingPassageId) {
         await updateCmsPassage(editingPassageId, payload);
@@ -314,6 +326,36 @@ export default function ReadingBuilder() {
     o.label.toLowerCase().includes(slashQuery.replace(/^\//, '').toLowerCase()),
   );
 
+  const renderPreviewHtml = () => {
+    let previewHtml = passageHtml;
+    try {
+      previewHtml = previewHtml.replace(/\{\{([^}]+)\}\}/g, (_match, rawId) => {
+        const displayNum = String(rawId).replace(/[^0-9]/g, '') || rawId;
+        
+        const escapeHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        
+        return `
+          <span class="ielts-reading-question-item headings-drop-zone-wrapper" style="display:block; margin-bottom: 0px; margin-top: 16px; width: 100%;">
+            <span class="options-drop-zone dnd-zone" data-dnd-group="preview" style="width: 100%; display: flex; margin: 0; padding: 8px; box-sizing: border-box;">
+              <strong class="ielts-reading-question-number">${escapeHtml(displayNum)}</strong>
+              <span class="dnd-drop-placeholder" style="flex: 1;">Drop heading here</span>
+              <span class="dnd-drop-value" style="display: none; flex: 1;"></span>
+            </span>
+          </span>
+        `;
+      });
+
+      // Strip <p> bottom margins just like in CBT runner
+      previewHtml = previewHtml.replace(
+        /<p>\s*(<span class="ielts-reading-question-item headings-drop-zone-wrapper"[\s\S]*?<\/span>)\s*<\/p>/gi,
+        '<p style="margin-bottom: 0px;">$1</p>'
+      );
+    } catch (e) {
+      // ignore
+    }
+    return previewHtml;
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
@@ -331,7 +373,7 @@ export default function ReadingBuilder() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={() => setBlocks(renumberCmsBlocks(blocks))}>
+          <Button type="button" variant="secondary" onClick={() => renumberAndSet(blocks)}>
             <Hash /> Auto-number
           </Button>
           <Button type="button" onClick={() => setShowPreview(true)}>
@@ -362,7 +404,9 @@ export default function ReadingBuilder() {
             theme="snow"
             value={passageHtml}
             onChange={(val) => {
-              if (val !== passageHtml) setPassageHtml(val);
+              if (val !== passageHtml) {
+                renumberAndSet(blocks, val);
+              }
             }}
             modules={QUILL_MODULES}
             style={{ height: 370 }}
@@ -421,6 +465,7 @@ export default function ReadingBuilder() {
                   <ReadingBuilderForms
                     block={block}
                     onChange={(config) => updateBlockConfig(index, config)}
+                    passageHtml={passageHtml}
                   />
                   <CmsBlockPreview block={block} />
                 </div>
@@ -484,7 +529,7 @@ export default function ReadingBuilder() {
                 <h2 className="mb-6 text-2xl font-bold">{passageTitle || 'Untitled passage'}</h2>
                 <div
                   className="ielts-passage-content prose max-w-none"
-                  dangerouslySetInnerHTML={{ __html: passageHtml }}
+                  dangerouslySetInnerHTML={{ __html: renderPreviewHtml() }}
                 />
               </div>
               <div className="w-1/2 overflow-y-auto bg-secondary/30 p-8">
