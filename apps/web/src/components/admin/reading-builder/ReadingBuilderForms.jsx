@@ -4,10 +4,37 @@ import dynamic from 'next/dynamic';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import 'react-quill-new/dist/quill.snow.css';
+import { toast } from 'sonner';
+import { uploadCmsImage } from '@/lib/auth-client';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 const QUILL_MODULES = {
-  toolbar: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }]],
+  toolbar: {
+    container: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }], ['image']],
+    handlers: {
+      image: function () {
+        const input = document.createElement('input');
+        input.setAttribute('type', 'file');
+        input.setAttribute('accept', 'image/jpeg,image/png,image/webp,image/gif');
+        input.click();
+
+        input.onchange = async () => {
+          const file = input.files[0];
+          if (/^image\//.test(file.type)) {
+            toast.info('Uploading image...');
+            try {
+              const uploaded = await uploadCmsImage(file);
+              const range = this.quill.getSelection(true);
+              this.quill.insertEmbed(range.index, 'image', uploaded.url);
+              toast.success('Image uploaded');
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Could not upload image');
+            }
+          }
+        };
+      },
+    },
+  },
 };
 
 function FieldLabel({ children }) {
@@ -18,7 +45,7 @@ function FieldLabel({ children }) {
   );
 }
 
-export default function ReadingBuilderForms({ block, onChange }) {
+export default function ReadingBuilderForms({ block, onChange, passageHtml }) {
   const config = block.config || {};
   const type = block.type;
 
@@ -480,38 +507,40 @@ export default function ReadingBuilderForms({ block, onChange }) {
   }
 
   if (type === 'HeadingsList') {
-    const headings = config.headings || [];
-    const paragraphs = config.paragraphs || [];
+    const options = config.options || [];
+    const correctAnswers = config.correctAnswers || {};
     const roman = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
+    const blanks =
+      (passageHtml || '').match(/\{\{([^}]+)\}\}/g)?.map((m) => m.slice(2, -2).trim()) || [];
     return (
       <div className="mt-4 flex flex-col gap-4">
         <div className="rounded-md border border-border bg-secondary/40 p-3">
           <strong className="text-sm">List of headings</strong>
           <div className="mt-2 flex flex-col gap-2">
-            {headings.map((heading, hIndex) => (
-              <div key={hIndex} className="flex items-center gap-2">
+            {options.map((opt, optIndex) => (
+              <div key={optIndex} className="flex items-center gap-2">
                 <Input
                   className="w-16"
-                  value={heading.id}
+                  value={opt.id}
                   onChange={(e) => {
-                    const next = [...headings];
-                    next[hIndex] = { ...heading, id: e.target.value };
-                    setConfig({ headings: next });
+                    const next = [...options];
+                    next[optIndex] = { ...opt, id: e.target.value };
+                    setConfig({ options: next });
                   }}
                 />
                 <Input
-                  value={heading.text || ''}
+                  value={opt.text || ''}
                   placeholder="Heading text"
                   onChange={(e) => {
-                    const next = [...headings];
-                    next[hIndex] = { ...heading, text: e.target.value };
-                    setConfig({ headings: next });
+                    const next = [...options];
+                    next[optIndex] = { ...opt, text: e.target.value };
+                    setConfig({ options: next });
                   }}
                 />
                 <button
                   type="button"
                   className="text-xs text-destructive"
-                  onClick={() => setConfig({ headings: headings.filter((_, i) => i !== hIndex) })}
+                  onClick={() => setConfig({ options: options.filter((_, i) => i !== optIndex) })}
                 >
                   ✕
                 </button>
@@ -520,81 +549,45 @@ export default function ReadingBuilderForms({ block, onChange }) {
             <button
               type="button"
               className="self-start text-xs font-medium text-primary hover:underline"
-              onClick={() =>
-                setConfig({
-                  headings: [
-                    ...headings,
-                    { id: roman[headings.length] || String(headings.length + 1), text: 'New heading' },
-                  ],
-                })
-              }
+              onClick={() => {
+                const nextId = roman[options.length] || String(options.length + 1);
+                setConfig({ options: [...options, { id: nextId, text: 'New heading' }] });
+              }}
             >
               + Add heading
             </button>
           </div>
         </div>
-        <div className="rounded-md border border-border bg-secondary/40 p-3">
-          <strong className="text-sm">Paragraphs / sections to match</strong>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Required to publish. Each row becomes one scored matching-headings question.
+        <div className="rounded-md border border-border bg-accent/30 p-3">
+          <strong className="text-sm">Correct answers</strong>
+          <p className="mt-1 mb-2 text-xs text-muted-foreground">
+            Type <code>{'{{q1}}'}</code>, <code>{'{{q2}}'}</code> directly in the "1. Reading passage" content above to create drop zones for these headings. They will appear below automatically.
           </p>
-          <div className="mt-2 flex flex-col gap-2">
-            {paragraphs.map((p, pIndex) => (
-              <div key={p.id || pIndex} className="flex items-center gap-2">
-                <Input
-                  value={p.text || ''}
-                  placeholder="Paragraph A"
-                  onChange={(e) => {
-                    const next = [...paragraphs];
-                    next[pIndex] = { ...p, text: e.target.value };
-                    setConfig({ paragraphs: next });
-                  }}
-                />
-                <select
-                  className="h-10 rounded-md border border-input bg-white px-2 text-sm"
-                  value={p.correctAnswer || ''}
-                  onChange={(e) => {
-                    const next = [...paragraphs];
-                    next[pIndex] = { ...p, correctAnswer: e.target.value };
-                    setConfig({ paragraphs: next });
-                  }}
-                >
-                  <option value="">Heading</option>
-                  {headings.map((h) => (
-                    <option key={h.id} value={h.id}>
-                      {h.id}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="text-xs text-destructive"
-                  onClick={() => setConfig({ paragraphs: paragraphs.filter((_, i) => i !== pIndex) })}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="self-start text-xs font-medium text-primary hover:underline"
-              onClick={() =>
-                setConfig({
-                  paragraphs: [
-                    ...paragraphs,
-                    {
-                      id: `p${Date.now()}`,
-                      number: paragraphs.length + 1,
-                      text: `Paragraph ${String.fromCharCode(65 + paragraphs.length)}`,
-                      correctAnswer: headings[0]?.id || 'i',
-                    },
-                  ],
-                })
-              }
-            >
-              + Add paragraph
-            </button>
-          </div>
+          {blanks.length ? (
+            <div className="grid gap-2">
+              {blanks.map((qId) => (
+                <div key={qId} className="flex items-center gap-2">
+                  <span className="w-12 text-right text-sm font-semibold">{qId}</span>
+                  <select
+                    className="h-10 flex-1 rounded-md border border-input bg-white px-2 text-sm"
+                    value={correctAnswers[qId] || ''}
+                    onChange={(e) =>
+                      setConfig({ correctAnswers: { ...correctAnswers, [qId]: e.target.value } })
+                    }
+                  >
+                    <option value="">Select option</option>
+                    {options.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.id}. {opt.text}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-xs italic text-muted-foreground">No {'{{q1}}'} placeholders found in passage.</div>
+          )}
         </div>
       </div>
     );

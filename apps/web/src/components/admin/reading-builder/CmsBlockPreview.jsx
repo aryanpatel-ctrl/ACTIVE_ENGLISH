@@ -37,7 +37,7 @@ function CmsDndPreview({ block }) {
       <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
         Live student preview
       </p>
-      <div className="archive-exam archive-exam-reading ielts-reading-test-form rounded-md border border-border bg-white p-4">
+      <div className="archive-exam archive-exam-reading ielts-reading-test-form">
         <DragAndDropSummary
           instruction={block.config?.instruction}
           templates={templates}
@@ -82,11 +82,11 @@ export default function CmsBlockPreview({ block }) {
     nums.length > 1 ? `Questions ${nums[0]}–${nums[nums.length - 1]}` : `Question ${nums[0]}`;
 
   return (
-    <div className="mt-4 border-t border-dashed border-border pt-4">
+    <div className="mt-4 pt-4">
       <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
         Live student preview
       </p>
-      <div className="archive-exam archive-exam-reading ielts-reading-test-form rounded-md border border-border bg-white p-4">
+      <div className="archive-exam archive-exam-reading ielts-reading-test-form">
         {isChoiceGroup ? (
           <div className="ielts-reading-questions">
             <h2 className="ielts-reading-question-section-heading">{heading}</h2>

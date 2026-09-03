@@ -30,6 +30,9 @@ export default function DragAndDropSummary({
   disabled = false,
   hideInstructions = false,
   groupId: groupIdProp,
+  panelInstruction = 'Drag and drop an option to fill in each blank.',
+  isInlinePanel = true,
+  dropPlaceholder = 'Drop answer here',
 }) {
   const containerRef = useRef(null);
   const applySavedRef = useRef(null);
@@ -59,7 +62,7 @@ export default function DragAndDropSummary({
         <span class="ielts-reading-question-item">
           <span class="options-drop-zone dnd-zone" data-dnd-group="${escapeAttr(groupId)}">
             <strong id="ielts-reading-question-number-${escapeAttr(displayNum)}" class="ielts-reading-question-number">${escapeHtml(displayNum)}</strong>
-            <span class="dnd-drop-placeholder">Drop answer here</span>
+            <span class="dnd-drop-placeholder">${escapeHtml(dropPlaceholder)}</span>
             <span class="dnd-drop-value" style="display: none"></span>
             <input type="hidden" name="ielts_reading_answer_${escapeAttr(qId)}" id="ielts_reading_answer_${escapeAttr(groupId)}_${escapeAttr(qId)}" value="" />
           </span>
@@ -78,7 +81,7 @@ export default function DragAndDropSummary({
     const ac = new AbortController();
     const timer = window.setTimeout(() => {
       const bound = bindArchiveDnd(
-        root,
+        document.body,
         {
           disabled,
           saved: answers,
@@ -104,7 +107,7 @@ export default function DragAndDropSummary({
   }, [savedKey, answers]);
 
   const panelHtml = `
-    <p class="dnd-panel-instruction">Drag and drop an option to fill in each blank.</p>
+    <p class="dnd-panel-instruction">${escapeHtml(panelInstruction)}</p>
     <div class="dnd-cards-container">
       ${(options || [])
         .map((opt) => {
@@ -134,15 +137,17 @@ export default function DragAndDropSummary({
         </>
       ) : null}
 
-      <div className="ielts-reading-section-content-wrapper">
-        <div
-          className="dnd-summary-rich-text"
-          dangerouslySetInnerHTML={{ __html: renderSummaryHtml() }}
-        />
-      </div>
+      {templates && templates.length > 0 ? (
+        <div className="ielts-reading-section-content-wrapper">
+          <div
+            className="dnd-summary-rich-text"
+            dangerouslySetInnerHTML={{ __html: renderSummaryHtml() }}
+          />
+        </div>
+      ) : null}
 
       <div
-        className="options-dnd-panel dnd-panel dnd-panel--inline"
+        className={`options-dnd-panel dnd-panel ${isInlinePanel ? 'dnd-panel--inline' : ''}`}
         data-dnd-group={groupId}
         dangerouslySetInnerHTML={{ __html: panelHtml }}
       />

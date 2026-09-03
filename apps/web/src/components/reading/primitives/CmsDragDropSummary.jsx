@@ -12,10 +12,12 @@ export default function CmsDragDropSummary({
   disabled = false,
   hideInstructions = false,
 }) {
-  const templates =
-    Array.isArray(payload.templates) && payload.templates.length
+  const isHeadings = payload.templates && payload.templates.length === 0 && payload.layout === 'cms_summary';
+  const templates = isHeadings 
+    ? [] 
+    : (Array.isArray(payload.templates) && payload.templates.length
       ? payload.templates
-      : [payload.prompt];
+      : [payload.prompt]);
   const options = (payload.bank || []).map((item) => ({
     id: item.id,
     text: item.label,
@@ -30,13 +32,16 @@ export default function CmsDragDropSummary({
 
   return (
     <DragAndDropSummary
-      instruction={payload.instructions}
-      subInstruction={payload.sub_instruction}
+      instruction={isHeadings ? null : payload.instructions}
+      subInstruction={isHeadings ? null : payload.sub_instruction}
       templates={templates}
       options={options}
       answers={answers}
       disabled={disabled}
       hideInstructions={hideInstructions}
+      panelInstruction={isHeadings ? 'Drag and drop the headings to the correct paragraphs in the passage.' : undefined}
+      isInlinePanel={!isHeadings}
+      dropPlaceholder={isHeadings ? 'Drop heading here' : undefined}
       groupId={`cms-${(payload.blanks || []).map((b) => b.id).join('-') || 'summary'}`}
       onAnswerChange={(number, nextValue) => {
         blanksRef.current = {
