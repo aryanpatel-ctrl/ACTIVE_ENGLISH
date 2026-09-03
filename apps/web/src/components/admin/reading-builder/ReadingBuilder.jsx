@@ -29,6 +29,8 @@ import {
   deleteCmsPassage,
   listCmsPassages,
   updateCmsPassage,
+  uploadCmsImage,
+
 } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -40,7 +42,34 @@ import CmsBlockPreview from './CmsBlockPreview';
 import 'react-quill-new/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
-const QUILL_MODULES = { toolbar: [['bold', 'italic']] };
+const QUILL_MODULES = {
+  toolbar: {
+    container: [['bold', 'italic'], ['image']],
+    handlers: {
+      image: function () {
+        const input = document.createElement('input');
+        input.setAttribute('type', 'file');
+        input.setAttribute('accept', 'image/jpeg,image/png,image/webp,image/gif');
+        input.click();
+
+        input.onchange = async () => {
+          const file = input.files[0];
+          if (/^image\//.test(file.type)) {
+            toast.info('Uploading image...');
+            try {
+              const uploaded = await uploadCmsImage(file);
+              const range = this.quill.getSelection(true);
+              this.quill.insertEmbed(range.index, 'image', uploaded.url);
+              toast.success('Image uploaded');
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Could not upload image');
+            }
+          }
+        };
+      },
+    },
+  },
+};
 
 const SLASH_OPTIONS = [
   { label: 'True / False / Not Given', type: 'TrueFalseNotGiven' },
