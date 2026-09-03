@@ -274,7 +274,7 @@ export default function StudentResults() {
               </thead>
               <tbody className="divide-y divide-[#f0f1f2]">
                 {pagedHistory.map((row) => (
-                  <tr key={row.attemptId} className="hover:bg-[#f8f9fa] transition-colors">
+                  <tr key={row.id || row.attemptId} className="hover:bg-[#f8f9fa] transition-colors">
                     <td className="px-4 py-3 font-medium text-[#1f2328]">
                       {row.paperTitle}
                     </td>
@@ -289,7 +289,7 @@ export default function StudentResults() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
-                        href={row.skill === 'writing' ? '/student/results' : `/student/attempts/${row.attemptId}`}
+                        href={row.skill === 'writing' ? '/student/results' : `/student/attempts/${row.id || row.attemptId}`}
                         className="inline-flex items-center gap-1 text-xs font-medium text-[#2563eb] hover:underline"
                       >
                         Breakdown <ArrowRight className="size-3" />

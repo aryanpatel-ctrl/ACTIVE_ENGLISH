@@ -7,12 +7,15 @@ import {
   Bell,
   BookOpenCheck,
   ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Headphones,
   Key,
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   PenLine,
   Search,
   Settings,
@@ -115,28 +118,41 @@ export default function StudentShell({ children }) {
     },
   ];
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-[#f8f9fa] text-[#1f2328]">
-      {/* ── Top Section (Back Header + Nav Links) ── */}
-      <div>
-        {/* Top Back Link matching Google AI Studio (< Dashboard) */}
-        <div className="pt-3.5 px-3 pb-1">
-          <Link
-            href="/student"
-            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13.5px] font-normal text-[#383d45] hover:bg-[#eaebeb] transition-colors"
-          >
-            <ChevronLeft className="size-4 text-[#565b61]" />
-            <span>Dashboard</span>
-          </Link>
+  const renderSidebar = (collapsed = false) => (
+    <div className="flex h-full flex-col justify-between overflow-hidden bg-[#f8f9fa] text-[#1f2328] select-none">
+      {/* ── Top Section (Back Link / Collapse Toggle + Nav Links) ── */}
+      <div className="overflow-y-auto overflow-x-hidden">
+        {/* Top Back Link matching Google AI Studio */}
+        <div className={cn('pt-3 px-2.5 pb-1', collapsed && 'px-1.5 flex justify-center')}>
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="flex size-9 items-center justify-center rounded-xl text-[#383d45] hover:bg-[#eaebeb] transition-colors"
+              title="Expand sidebar"
+            >
+              <ChevronRight className="size-4 text-[#565b61]" />
+            </button>
+          ) : (
+            <Link
+              href="/student"
+              className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13.5px] font-normal text-[#383d45] hover:bg-[#eaebeb] transition-colors"
+            >
+              <ChevronLeft className="size-4 text-[#565b61] shrink-0" />
+              <span className="truncate">Dashboard</span>
+            </Link>
+          )}
         </div>
 
         {/* ── Navigation Sections ── */}
-        <div className="space-y-3 px-2 py-1">
+        <div className={cn('space-y-3 px-2 py-1', collapsed && 'px-1.5 space-y-2')}>
           {navSections.map((sec) => (
             <div key={sec.title} className="space-y-0.5">
-              <p className="px-3 pb-0.5 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-[#71767d]">
-                {sec.title}
-              </p>
+              {!collapsed && (
+                <p className="px-3 pb-0.5 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-[#71767d] truncate">
+                  {sec.title}
+                </p>
+              )}
               {sec.items.map((item) => {
                 const Icon = item.icon;
                 const active = item.exact
@@ -147,18 +163,25 @@ export default function StudentShell({ children }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
+                    title={collapsed ? item.label : undefined}
                     className={cn(
-                      'group flex h-[38px] items-center gap-3 rounded-xl px-3 text-[13.5px] transition-colors',
+                      'group flex items-center rounded-xl text-[13.5px] transition-colors',
+                      collapsed
+                        ? 'size-9 mx-auto justify-center'
+                        : 'h-[38px] gap-3 px-3',
                       active
-                        ? 'bg-[#e8eaeb] text-[#1f2328] font-medium'
+                        ? 'bg-[#e8eaeb] text-[#1f2328] font-medium shadow-2xs'
                         : 'text-[#383d45] font-normal hover:bg-[#eaebec] hover:text-[#1f2328]',
                     )}
                   >
                     <Icon
-                      className={cn('size-4 shrink-0', active ? 'text-[#1f2328]' : 'text-[#4a4f57] group-hover:text-[#1f2328]')}
+                      className={cn(
+                        'size-4 shrink-0',
+                        active ? 'text-[#1f2328]' : 'text-[#4a4f57] group-hover:text-[#1f2328]',
+                      )}
                       strokeWidth={1.8}
                     />
-                    <span>{item.label}</span>
+                    {!collapsed && <span className="truncate">{item.label}</span>}
                   </Link>
                 );
               })}
@@ -167,74 +190,108 @@ export default function StudentShell({ children }) {
         </div>
       </div>
 
-      {/* ── Bottom Section (Carbon Copy: 4 Action Buttons + User Pill) ── */}
-      <div className="p-3 space-y-2">
-        {/* 4 Icon Action Buttons matching Google AI Studio */}
-        <div className="grid grid-cols-4 gap-1.5">
-          <button
-            type="button"
-            className="flex h-9 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
-            title="Notifications"
-          >
-            <Bell className="size-4" strokeWidth={1.75} />
-          </button>
-          <Link
-            href="/student/profile"
-            className="flex h-9 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
-            title="Settings"
-          >
-            <Settings className="size-4" strokeWidth={1.75} />
-          </Link>
-          <Link
-            href="/student/practice"
-            className="flex h-9 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
-            title="Search tests"
-          >
-            <Search className="size-4" strokeWidth={1.75} />
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex h-9 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-rose-600 transition-colors shadow-2xs"
-            title="Log out"
-          >
-            <Key className="size-4" strokeWidth={1.75} />
-          </button>
-        </div>
+      {/* ── Bottom Section (4 Action Buttons + User Profile) ── */}
+      <div className={cn('p-3 space-y-2', collapsed && 'p-1.5 space-y-1.5 flex flex-col items-center')}>
+        {/* Action Buttons */}
+        {collapsed ? (
+          <div className="flex flex-col gap-1.5 items-center">
+            <Link
+              href="/student/profile"
+              className="flex size-8 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
+              title="Settings"
+            >
+              <Settings className="size-3.5" strokeWidth={1.75} />
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex size-8 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-rose-600 transition-colors shadow-2xs"
+              title="Log out"
+            >
+              <Key className="size-3.5" strokeWidth={1.75} />
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-4 gap-1.5">
+            <button
+              type="button"
+              className="flex h-9 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
+              title="Notifications"
+            >
+              <Bell className="size-4" strokeWidth={1.75} />
+            </button>
+            <Link
+              href="/student/profile"
+              className="flex h-9 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
+              title="Settings"
+            >
+              <Settings className="size-4" strokeWidth={1.75} />
+            </Link>
+            <Link
+              href="/student/practice"
+              className="flex h-9 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
+              title="Search tests"
+            >
+              <Search className="size-4" strokeWidth={1.75} />
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex h-9 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-rose-600 transition-colors shadow-2xs"
+              title="Log out"
+            >
+              <Key className="size-4" strokeWidth={1.75} />
+            </button>
+          </div>
+        )}
 
-        {/* User Account Pill Card matching Google AI Studio */}
-        <div className="flex h-11 items-center justify-between rounded-xl border border-[#d8dce0] bg-white px-2.5 shadow-2xs">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#d73a49] text-[10px] font-bold text-white shadow-2xs ring-2 ring-[#d73a49]/20">
-              {user.fullName
-                .split(/\s+/)
-                .slice(0, 1)
-                .map((part) => part[0])
-                .join('')
-                .toUpperCase()}
-            </span>
-            <span className="truncate text-[12.5px] font-normal text-[#1f2328]">
-              {user.email || user.fullName}
+        {/* User Account Pill / Initial */}
+        {collapsed ? (
+          <span
+            className="grid size-7 place-items-center rounded-full bg-[#d73a49] text-[10px] font-bold text-white shadow-2xs ring-2 ring-[#d73a49]/20 cursor-pointer"
+            title={user.email || user.fullName}
+          >
+            {user.fullName
+              .split(/\s+/)
+              .slice(0, 1)
+              .map((part) => part[0])
+              .join('')
+              .toUpperCase()}
+          </span>
+        ) : (
+          <div className="flex h-11 items-center justify-between rounded-xl border border-[#d8dce0] bg-white px-2.5 shadow-2xs">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#d73a49] text-[10px] font-bold text-white shadow-2xs ring-2 ring-[#d73a49]/20">
+                {user.fullName
+                  .split(/\s+/)
+                  .slice(0, 1)
+                  .map((part) => part[0])
+                  .join('')
+                  .toUpperCase()}
+              </span>
+              <span className="truncate text-[12.5px] font-normal text-[#1f2328]">
+                {user.email || user.fullName}
+              </span>
+            </div>
+            <span className="ml-1 shrink-0 text-[11px] font-medium text-[#565b61]">
+              STUDENT
             </span>
           </div>
-          <span className="ml-1 shrink-0 text-[11px] font-medium text-[#565b61]">
-            STUDENT
-          </span>
-        </div>
+        )}
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-white text-[#1f2328]">
-      {/* ── Desktop Sidebar (w-[220px], bg: #f8f9fa, border-r: #e2e4e7) ── */}
+      {/* ── Desktop Sidebar (Dynamic Width: 220px expanded, 56px collapsed) ── */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[#e2e4e7] bg-[#f8f9fa] transition-all duration-200 md:flex',
-          sidebarCollapsed ? 'w-0 -translate-x-full' : 'w-[220px] translate-x-0',
+          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[#e2e4e7] bg-[#f8f9fa] overflow-hidden transition-all duration-200 md:flex',
+          sidebarCollapsed ? 'w-[56px]' : 'w-[220px]',
         )}
       >
-        {sidebarContent}
+        {renderSidebar(sidebarCollapsed)}
       </aside>
 
       {/* ── Mobile Sidebar Overlay ── */}
@@ -246,14 +303,19 @@ export default function StudentShell({ children }) {
             onClick={() => setMobileOpen(false)}
             aria-label="Close menu"
           />
-          <aside className="relative flex h-full w-[240px] flex-col border-r border-[#e2e4e7] bg-[#f8f9fa] shadow-xl">
-            {sidebarContent}
+          <aside className="relative flex h-full w-[240px] flex-col border-r border-[#e2e4e7] bg-[#f8f9fa] shadow-xl overflow-hidden">
+            {renderSidebar(false)}
           </aside>
         </div>
       )}
 
-      {/* ── Main Content Area ── */}
-      <div className={cn('transition-all duration-200', sidebarCollapsed ? 'md:pl-0' : 'md:pl-[220px]')}>
+      {/* ── Main Content Area (Dynamic Left Padding: 220px vs 56px) ── */}
+      <div
+        className={cn(
+          'transition-all duration-200',
+          sidebarCollapsed ? 'md:pl-[56px]' : 'md:pl-[220px]',
+        )}
+      >
         {/* ── Header Bar ── */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#e2e4e7] bg-white px-4 md:px-8">
           <div className="flex items-center gap-3">
@@ -266,13 +328,13 @@ export default function StudentShell({ children }) {
                   setSidebarCollapsed((prev) => !prev);
                 }
               }}
-              className="flex size-8 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors"
+              className="flex size-8 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
               title="Toggle sidebar"
             >
               <Menu className="size-4" />
             </button>
 
-            <span className="text-xs font-semibold text-[#6b7280]">
+            <span className="text-xs font-semibold text-[#6b7280] truncate">
               IELTS CBT Practice & Examination Workspace
             </span>
           </div>
