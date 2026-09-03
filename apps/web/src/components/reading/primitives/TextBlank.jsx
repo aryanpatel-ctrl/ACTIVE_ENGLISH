@@ -9,7 +9,7 @@ import { splitTemplateByBlankIds } from '../shared/primitiveUtils';
 function withBlanks(text, blankIds, blanks, disabled, onChangeValue) {
   return splitTemplateByBlankIds(text, blankIds).map((part, idx) =>
     part.type === 'text' ? (
-      <span key={`t-${idx}`} style={{ whiteSpace: 'pre-wrap' }}>{part.value}</span>
+      <span key={`t-${idx}`} style={{ whiteSpace: 'pre-wrap' }} dangerouslySetInnerHTML={{ __html: part.value }} />
     ) : (
       <BlankInput
         key={`b-${part.id}-${idx}`}
