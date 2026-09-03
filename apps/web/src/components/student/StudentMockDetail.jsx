@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { ArrowLeft, ArrowRight, BookOpenCheck, Clock, Headphones, PenLine, Play } from 'lucide-react';
 import { getStudentAssignment, startAttempt } from '@/lib/auth-client';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { formatBand, getMockWindow, mockBadge } from './student-utils';
@@ -76,9 +76,14 @@ export default function StudentMockDetail() {
   if (loading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-40" />
-        <Skeleton className="h-56" />
+        <Skeleton className="h-8 w-32 rounded-full bg-[#f0f1f2]" />
+        <Skeleton className="h-28 rounded-xl bg-[#f0f1f2]" />
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Skeleton className="h-20 rounded-xl bg-[#f0f1f2]" />
+          <Skeleton className="h-20 rounded-xl bg-[#f0f1f2]" />
+          <Skeleton className="h-20 rounded-xl bg-[#f0f1f2]" />
+          <Skeleton className="h-20 rounded-xl bg-[#f0f1f2]" />
+        </div>
       </div>
     );
   }
@@ -86,10 +91,14 @@ export default function StudentMockDetail() {
   if (!data) {
     return (
       <div className="space-y-4">
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/student/mocks">← Back to mocks</Link>
-        </Button>
-        <div className="rounded-xl border border-dashed border-border bg-white px-6 py-12 text-center text-sm text-muted-foreground">
+        <Link
+          href="/student/mocks"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#d8dce0] bg-white px-3.5 text-xs font-medium text-[#1f2328] hover:bg-[#f3f4f6]"
+        >
+          <ArrowLeft className="size-3.5" />
+          <span>Back to Mocks</span>
+        </Link>
+        <div className="rounded-xl border border-dashed border-[#d8dce0] bg-[#f8f9fa] px-6 py-12 text-center text-xs text-[#565b61]">
           Assignment not found.
         </div>
       </div>
@@ -102,38 +111,48 @@ export default function StudentMockDetail() {
   const canStartAttempts = windowState.canStart && !assignmentDone;
 
   const papers = [
-    { key: 'reading', label: 'Reading', paper: data.papers?.reading, band: data.readingBandScore },
+    { key: 'reading', label: 'Reading', paper: data.papers?.reading, band: data.readingBandScore, icon: BookOpenCheck },
     {
       key: 'listening',
       label: 'Listening',
       paper: data.papers?.listening,
       band: data.listeningBandScore,
+      icon: Headphones,
     },
     {
       key: 'writing',
       label: 'Writing (Part 1 + Part 2)',
       paper: data.papers?.writing,
       band: data.writingBandScore,
+      icon: PenLine,
     },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/student/mocks">← Back to mocks</Link>
-        </Button>
+      {/* ── Top Navigation & Title ── */}
+      <div className="space-y-3 border-b border-[#e5e7eb] pb-5">
+        <div>
+          <Link
+            href="/student/mocks"
+            className="inline-flex h-7 items-center gap-1 text-xs font-medium text-[#565b61] hover:text-[#1f2328]"
+          >
+            <ArrowLeft className="size-3.5" />
+            <span>All Mocks</span>
+          </Link>
+        </div>
+
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            <h1 className="text-xl font-semibold text-[#1f2328] tracking-tight">
               {data.mockTest.title}
             </h1>
             {data.mockTest.instructions ? (
-              <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+              <p className="mt-1 max-w-2xl text-xs text-[#565b61]">
                 {data.mockTest.instructions}
               </p>
             ) : null}
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-[#71767d]">
               {windowState.opensAt
                 ? `Opens ${new Date(windowState.opensAt).toLocaleString()}`
                 : 'No scheduled start time'}
@@ -142,12 +161,10 @@ export default function StudentMockDetail() {
                 : ''}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <span className="rounded-full border border-border bg-white px-2.5 py-1 text-[11px] font-semibold capitalize text-muted-foreground">
-              Mock: {data.mockTest.status}
-            </span>
+
+          <div className="flex items-center gap-2">
             <span
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${badge.tone}`}
+              className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${badge.tone}`}
             >
               {badge.label}
             </span>
@@ -156,82 +173,82 @@ export default function StudentMockDetail() {
       </div>
 
       {!canStartAttempts ? (
-        <section className="rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm text-foreground">
+        <div className="rounded-xl border border-[#e5e7eb] bg-[#f8f9fa] px-4 py-3 text-xs text-[#565b61]">
           {assignmentDone
-            ? 'This sitting is complete. Each skill is one attempt — there is no retake on a mock.'
+            ? 'This mock sitting is complete. Each skill has one attempt.'
             : windowState.reason}
-        </section>
+        </div>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* ── 4 Score Cards ── */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ['Reading', data.readingBandScore],
           ['Listening', data.listeningBandScore],
           ['Writing', data.writingBandScore],
           ['Overall', data.overallBandScore],
         ].map(([label, value]) => (
-          <article key={label} className="rounded-xl border border-border bg-white p-4 shadow-sm">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div key={label} className="rounded-xl border border-[#e5e7eb] bg-white p-3.5 shadow-2xs">
+            <p className="text-[10px] font-medium uppercase tracking-wider text-[#71767d]">
               {label}
             </p>
-            <p className="mt-2 text-2xl font-semibold">{formatBand(value)}</p>
-          </article>
+            <p className="mt-1 text-2xl font-semibold text-[#1f2328]">{formatBand(value)}</p>
+          </div>
         ))}
-      </section>
+      </div>
 
-      <section className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-        {data.attemptEngineNote}
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold">Papers in this mock</h2>
-        <ul className="grid gap-3 md:grid-cols-2">
-          {papers.map((item) => (
-            <li
-              key={item.key}
-              className="rounded-xl border border-border bg-white p-4 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-3">
+      {/* ── Papers Breakdown in this Mock ── */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-[#1f2328]">Exam Papers in this Mock</h2>
+        <div className="grid gap-3 md:grid-cols-3">
+          {papers.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.key}
+                className="flex flex-col justify-between rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-2xs hover:border-[#b7babd] transition-all"
+              >
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {item.label}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#1f2328]">
+                      <Icon className="size-3.5 text-[#565b61]" />
+                      {item.label}
+                    </span>
+                    <span className="text-xs font-semibold text-[#1f2328]">
+                      {item.band != null ? `Band ${formatBand(item.band)}` : '—'}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs font-medium text-[#383d45] line-clamp-2">
                     {item.paper?.title || 'Not attached yet'}
                   </p>
                 </div>
-                <p className="text-sm font-semibold">{formatBand(item.band)}</p>
+
+                <div className="mt-4 border-t border-[#f0f1f2] pt-3">
+                  {item.paper?.id && item.band != null ? (
+                    <span className="text-xs font-medium text-[#059669]">Submitted</span>
+                  ) : item.paper?.id && canStartAttempts ? (
+                    <button
+                      type="button"
+                      disabled={Boolean(starting)}
+                      onClick={() => handleStartSkill(item.key)}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#1f2328] bg-[#1f2328] px-3.5 text-xs font-medium text-white hover:bg-black disabled:opacity-50 transition-colors"
+                    >
+                      <Play className="size-3 fill-current text-white" />
+                      <span>{starting === item.key ? 'Starting…' : `Start ${item.label.split(' ')[0]}`}</span>
+                    </button>
+                  ) : item.paper?.id ? (
+                    <span className="text-xs text-[#71767d]">
+                      {assignmentDone ? 'Sitting closed' : windowState.reason}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-[#71767d]">Paper not attached</span>
+                  )}
+                </div>
               </div>
-              {item.paper?.id && item.band != null ? (
-                <p className="mt-4 text-xs font-medium text-muted-foreground">Submitted</p>
-              ) : item.paper?.id && canStartAttempts ? (
-                <Button
-                  className="mt-4"
-                  size="sm"
-                  disabled={Boolean(starting)}
-                  onClick={() => handleStartSkill(item.key)}
-                >
-                  {starting === item.key
-                    ? 'Starting…'
-                    : `Start ${item.label.split(' ')[0]} attempt`}
-                </Button>
-              ) : item.paper?.id ? (
-                <p className="mt-4 text-xs text-muted-foreground">
-                  {assignmentDone ? 'Sitting closed' : windowState.reason}
-                </p>
-              ) : (
-                <p className="mt-4 text-xs text-muted-foreground">
-                  {item.key === 'writing'
-                    ? 'Attach a published Writing paper to this mock to start.'
-                    : item.key === 'listening'
-                      ? 'Attach a published Listening paper to this mock to start.'
-                      : 'Paper not attached yet.'}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

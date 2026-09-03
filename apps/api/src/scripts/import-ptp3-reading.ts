@@ -65,96 +65,106 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
     bodyLines.push(l);
   }
 
-  // Split into Passages
-  const passageTitleMatches: { title: string; lineIndex: number }[] = [];
-  for (let i = 0; i < bodyLines.length; i++) {
-    const line = bodyLines[i].trim();
-    if (
-      line.startsWith('# ') ||
-      (line.startsWith('**') && line.endsWith('**') && line.length < 120 && !line.includes('Questions') && !line.includes('List of') && !line.includes('Passage') && !line.includes('NB'))
-    ) {
-      if (line.startsWith('# Practice Tests')) continue; // Skip main paper header
-      const title = stripFormatting(line.replace(/^#\s*/, ''));
-      if (title && !passageTitleMatches.some((m) => m.title === title)) {
-        passageTitleMatches.push({ title, lineIndex: i });
-      }
-    }
-  }
-
-  let p1Title = 'Passage 1';
-  let p2Title = 'Passage 2';
-  let p3Title = 'Passage 3';
-
-  if (passageTitleMatches.length >= 3) {
-    p1Title = passageTitleMatches[0].title;
-    p2Title = passageTitleMatches[1].title;
-    p3Title = passageTitleMatches[2].title;
-  } else if (passageTitleMatches.length === 2) {
-    p1Title = passageTitleMatches[0].title;
-    p2Title = passageTitleMatches[1].title;
-  }
-
   // Identify Section Boundaries
-  const sectionHeaderIndices: { rangeStr: string; startQ: number; endQ: number; lineIndex: number }[] = [];
+  const sectionHeaderIndices: { rangeStr: string; startQ: number; endQ: number; lineIndex: number; targetPassageIndex: number }[] = [];
   for (let i = 0; i < bodyLines.length; i++) {
     const line = bodyLines[i].trim();
-    const match = line.match(/\*\*Questions?\s+(\d+)(?:\s*[\-\–\—\to]+\s*(\d+))?\*\*/i) ||
-                  line.match(/Questions?\s+(\d+)(?:\s*[\-\–\—\to]+\s*(\d+))?/i);
+    const match = line.match(/\*\*Questions?\s+(\d+)(?:\s*[\-\–\—\to]+\s*(\d+))?\*\*/i) || line.match(/Questions?\s+(\d+)(?:\s*[\-\–\—\to]+\s*(\d+))?/i);
     if (match) {
       const startQ = parseInt(match[1], 10);
       const endQ = match[2] ? parseInt(match[2], 10) : startQ;
       const last = sectionHeaderIndices[sectionHeaderIndices.length - 1];
-      if (last && last.startQ === startQ && last.endQ === endQ) {
-        continue;
-      }
+      if (last && last.startQ === startQ && last.endQ === endQ) continue;
+
+      let targetPassageIndex = 0;
+      if (startQ >= 14 && startQ <= 26) targetPassageIndex = 1;
+      if (startQ >= 27) targetPassageIndex = 2;
+
       sectionHeaderIndices.push({
         rangeStr: `${startQ}-${endQ}`,
         startQ,
         endQ,
         lineIndex: i,
+        targetPassageIndex,
       });
     }
   }
 
-  // Truncate Passage Text before embedded titles or section headers
-  const getPassageText = (startLineIdx: number, endLineIdx: number): string => {
-    let pLines = bodyLines.slice(startLineIdx, endLineIdx);
+  // Standalone Q27 check
+  if (
+    sectionHeaderIndices.some((h) => h.startQ === 27 && h.endQ === 27) &&
+    sectionHeaderIndices.some((h) => h.startQ === 28)
+  ) {
+    const q27 = sectionHeaderIndices.find((h) => h.startQ === 27 && h.endQ === 27);
+    if (q27) q27.targetPassageIndex = 1;
+  }
 
-    const firstHeader = sectionHeaderIndices.find((h) => h.lineIndex >= startLineIdx && h.lineIndex < endLineIdx);
-    if (firstHeader) {
-      pLines = bodyLines.slice(startLineIdx, firstHeader.lineIndex);
-    }
+  const p1Headers = sectionHeaderIndices.filter((h) => h.targetPassageIndex === 0);
+  const p2Headers = sectionHeaderIndices.filter((h) => h.targetPassageIndex === 1);
+  const p3Headers = sectionHeaderIndices.filter((h) => h.targetPassageIndex === 2);
 
-    pLines = pLines.filter((l) => {
-      const trimmed = l.trim();
-      if (trimmed.startsWith('# Practice Tests')) return false;
-      if (/^\*\*Passage\s+\d+\*\*/i.test(trimmed)) return false;
-      if (/^\*\*READING PASSAGE\s+\d+\*\*/i.test(trimmed)) return false;
-      return true;
-    });
+  const p1FirstQIdx = p1Headers.length > 0 ? p1Headers[0].lineIndex : bodyLines.length;
+  const p1LastHeaderIdx = p1Headers.length > 0 ? p1Headers[p1Headers.length - 1].lineIndex : 0;
 
-    return pLines.join('\n').trim();
+  const p2FirstQIdx = p2Headers.length > 0 ? p2Headers[0].lineIndex : bodyLines.length;
+  const p2LastHeaderIdx = p2Headers.length > 0 ? p2Headers[p2Headers.length - 1].lineIndex : p2FirstQIdx;
+
+  const p3FirstQIdx = p3Headers.length > 0 ? p3Headers[0].lineIndex : bodyLines.length;
+
+  const isQuestionLine = (line: string): boolean => {
+    const trimmed = line.trim();
+    if (!trimmed) return false;
+    if (trimmed.startsWith('# Practice Tests')) return true;
+    if (/^\*\*Questions?\s+\d+/i.test(trimmed)) return true;
+    if (/^Questions?\s+\d+/i.test(trimmed)) return true;
+    if (/^(Choose|Match|Write|Do the following|Complete the|List of Headings|NB\b)/i.test(trimmed)) return true;
+    if (/^\d+[\.\,\s\)]+\s*/.test(trimmed) && trimmed.length < 150) return true;
+    if (/^\*\*[A-H]\*\*\s*/.test(trimmed) && trimmed.length < 80) return true;
+    if (/^[A-H][\.\)]\s*/.test(trimmed) && trimmed.length < 80) return true;
+    return false;
   };
 
-  let p1EndLine = bodyLines.length;
-  let p2EndLine = bodyLines.length;
+  const getPassageText = (start: number, end: number): string => {
+    const lines: string[] = [];
+    for (let k = start; k < end; k++) {
+      if (!isQuestionLine(bodyLines[k])) {
+        lines.push(bodyLines[k]);
+      }
+    }
+    return lines
+      .filter((l) => !l.trim().startsWith('# Practice Tests') && !l.trim().startsWith('## ') && !/^\*\*READING PASSAGE/i.test(l.trim()))
+      .join('\n')
+      .trim();
+  };
 
-  const p2Header = sectionHeaderIndices.find((h) => h.startQ >= 14 && h.startQ <= 17);
-  if (p2Header) p1EndLine = p2Header.lineIndex;
+  const extractTitleFromRange = (start: number, end: number, fallback: string): string => {
+    for (let k = start; k < end; k++) {
+      const line = bodyLines[k].trim();
+      if ((line.startsWith('**') && line.endsWith('**') && line.length < 120) || line.startsWith('## ') || line.startsWith('# ')) {
+        if (line.startsWith('# Practice Tests')) continue;
+        const clean = stripFormatting(line.replace(/^[#\s]+/, ''));
+        if (clean && !clean.includes('Questions') && !clean.includes('Passage') && !clean.includes('List of') && !clean.includes('Name of') && !clean.includes('NB')) {
+          return clean;
+        }
+      }
+    }
+    return fallback;
+  };
 
-  const p3Header = sectionHeaderIndices.find((h) => h.startQ >= 27 && h.startQ <= 29);
-  if (p3Header) p2EndLine = p3Header.lineIndex;
+  const p1Title = extractTitleFromRange(0, p1FirstQIdx, `Passage 1`);
+  const p2Title = extractTitleFromRange(p1LastHeaderIdx + 1, p2FirstQIdx, `Passage 2`);
+  const p3Title = extractTitleFromRange(p2LastHeaderIdx + 1, p3FirstQIdx, `Passage 3`);
 
-  const p1Text = getPassageText(0, p1EndLine);
-  const p2Text = getPassageText(p1EndLine, p2EndLine);
-  const p3Text = getPassageText(p2EndLine, bodyLines.length);
+  const p1Text = getPassageText(0, p1LastHeaderIdx + 1);
+  const p2Text = getPassageText(p1LastHeaderIdx + 1, p2LastHeaderIdx + 1);
+  const p3Text = getPassageText(p2LastHeaderIdx + 1, bodyLines.length);
 
   // 3. Process Question Blocks
   const passageBlocks: [any[], any[], any[]] = [[], [], []];
 
   for (let sIdx = 0; sIdx < sectionHeaderIndices.length; sIdx++) {
     const sec = sectionHeaderIndices[sIdx];
-    const { startQ, endQ, lineIndex } = sec;
+    const { startQ, endQ, lineIndex, targetPassageIndex } = sec;
 
     let nextBoundaryIdx = bodyLines.length;
     for (const h of sectionHeaderIndices) {
@@ -162,26 +172,17 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
         nextBoundaryIdx = h.lineIndex;
       }
     }
-    for (const p of passageTitleMatches) {
-      if (p.lineIndex > lineIndex && p.lineIndex < nextBoundaryIdx) {
-        nextBoundaryIdx = p.lineIndex;
-      }
-    }
 
-    const blockLines = bodyLines.slice(lineIndex, nextBoundaryIdx);
+    const rawBlockLines = bodyLines.slice(lineIndex, nextBoundaryIdx);
 
-    let targetPassageIndex = 0;
-    if (passageTitleMatches.length >= 3) {
-      if (lineIndex >= passageTitleMatches[2].lineIndex) {
-        targetPassageIndex = 2;
-      } else if (lineIndex >= passageTitleMatches[1].lineIndex) {
-        targetPassageIndex = 1;
-      } else {
-        targetPassageIndex = 0;
+    // TRUNCATE block lines if reaching a passage header (e.g. ## neanderthals...)
+    const blockLines: string[] = [];
+    for (let b = 0; b < rawBlockLines.length; b++) {
+      const l = rawBlockLines[b].trim();
+      if (b > 0 && (l.startsWith('## ') || l.startsWith('# Practice') || /^\*\*READING PASSAGE/i.test(l))) {
+        break;
       }
-    } else {
-      if (startQ >= 14 && startQ <= 26) targetPassageIndex = 1;
-      if (startQ >= 27) targetPassageIndex = 2;
+      blockLines.push(rawBlockLines[b]);
     }
 
     const fullBlockText = stripFormatting(blockLines.join('\n'));
@@ -189,8 +190,8 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
     const isHeadings = /List of Headings/i.test(fullBlockText) || /choose the correct heading/i.test(fullBlockText);
     const isTF = /TRUE\s+if/i.test(fullBlockText) || /Do the following statements agree with the information/i.test(fullBlockText);
     const isYN = /YES\s+if/i.test(fullBlockText) || /agree with the views of the writer/i.test(fullBlockText) || /reflect the claims of the writer/i.test(fullBlockText);
-    const isSummary = /Complete/i.test(fullBlockText) || /Answer the question/i.test(fullBlockText) || /Label/i.test(fullBlockText) || /flow\s*chart/i.test(fullBlockText) || /List of words/i.test(fullBlockText);
-    const isMatchingInfo = /Which paragraph contains/i.test(fullBlockText) || /Write the correct letter/i.test(fullBlockText);
+    const isSummary = /Complete/i.test(fullBlockText) || /Answer/i.test(fullBlockText) || /Label/i.test(fullBlockText) || /flow\s*chart/i.test(fullBlockText) || /List of words/i.test(fullBlockText);
+    const isMatchingInfo = /Which paragraph/i.test(fullBlockText) || /Write the correct letter/i.test(fullBlockText);
     const isMatchingPeople = !isSummary && (/Match each/i.test(fullBlockText) || /Look at the following/i.test(fullBlockText) || /Match the/i.test(fullBlockText) || /Complete each sentence with/i.test(fullBlockText) || /Match each statement/i.test(fullBlockText) || /Match each cause/i.test(fullBlockText) || /Match each language/i.test(fullBlockText) || /Classify/i.test(fullBlockText));
 
     const isKnownOther = isHeadings || isTF || isYN || isSummary || isMatchingInfo || isMatchingPeople;
@@ -199,7 +200,6 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
     if (isHeadings) {
       const headings: { id: string; text: string }[] = [];
       const paragraphs: { label: string; answer: string }[] = [];
-
       let inHeadingsList = false;
 
       for (const line of blockLines) {
@@ -430,7 +430,17 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
         },
       });
     } else if (isMC) {
-      const isMultiSelect = /Choose TWO/i.test(fullBlockText) || /Choose THREE/i.test(fullBlockText) || /Choose FIVE/i.test(fullBlockText);
+      const isMultiSelect =
+        /Choose TWO/i.test(fullBlockText) ||
+        /Choose THREE/i.test(fullBlockText) ||
+        /Choose FIVE/i.test(fullBlockText) ||
+        /Which TWO/i.test(fullBlockText) ||
+        /Which THREE/i.test(fullBlockText) ||
+        /Which FIVE/i.test(fullBlockText) ||
+        /TWO of the following/i.test(fullBlockText) ||
+        /THREE of the following/i.test(fullBlockText) ||
+        /FIVE of the following/i.test(fullBlockText);
+
       const questions: any[] = [];
       let currentQ: any = null;
 
