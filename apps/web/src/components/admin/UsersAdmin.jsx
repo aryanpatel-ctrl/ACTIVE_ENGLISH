@@ -11,10 +11,12 @@ import {
   ChevronLeft,
   ChevronRight,
   FileUp,
+  GraduationCap,
   MoreHorizontal,
   Plus,
   Search,
   UserCheck,
+  UserRound,
   UserRoundX,
   UsersRound,
 } from 'lucide-react';
@@ -27,7 +29,6 @@ import {
 } from '@/lib/auth-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -102,42 +103,48 @@ function UserFormDialog({ open, onOpenChange, role, onCreated }) {
       await createUser({ ...values, role });
       form.reset();
       onOpenChange(false);
-      onCreated(`${role === 'student' ? 'Student' : 'Faculty member'} created`);
+      onCreated(`Added ${values.fullName} as ${role}.`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not create account');
+      toast.error(err instanceof Error ? err.message : 'Could not create user');
     }
   });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md rounded-2xl p-6 bg-white">
         <DialogHeader>
-          <DialogTitle>Add {role === 'student' ? 'student' : 'faculty member'}</DialogTitle>
-          <DialogDescription>
-            Create an active institute account. Share the temporary password securely.
+          <DialogTitle className="text-lg font-bold text-[#1f2328]">Add {role === 'student' ? 'Student' : 'Faculty Member'}</DialogTitle>
+          <DialogDescription className="text-xs text-[#71767d]">
+            Credentials can be changed by the user upon first login.
           </DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={submit}>
-          {[
-            ['fullName', 'Full name', 'e.g. Aarya Shah', 'text'],
-            ['email', 'Email address', 'name@example.com', 'email'],
-            ['password', 'Temporary password', 'Minimum 8 characters', 'password'],
-          ].map(([name, label, placeholder, type]) => (
-            <label key={name} className="block space-y-1.5 text-sm font-medium">
-              <span>{label}</span>
-              <Input type={type} placeholder={placeholder} {...form.register(name)} />
-              {form.formState.errors[name] ? (
-                <span className="block text-xs font-normal text-red-600">
-                  {form.formState.errors[name].message}
-                </span>
-              ) : null}
-            </label>
-          ))}
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+        <form onSubmit={submit} className="space-y-4 pt-2 text-xs">
+          <div className="space-y-1">
+            <label className="font-semibold text-[#1f2328]">Full Name</label>
+            <Input className="h-10 rounded-xl" {...form.register('fullName')} placeholder="Aarav Sharma" />
+            {form.formState.errors.fullName && (
+              <p className="text-rose-600 text-[11px]">{form.formState.errors.fullName.message}</p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="font-semibold text-[#1f2328]">Email Address</label>
+            <Input className="h-10 rounded-xl" type="email" {...form.register('email')} placeholder="student@preppath.in" />
+            {form.formState.errors.email && (
+              <p className="text-rose-600 text-[11px]">{form.formState.errors.email.message}</p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="font-semibold text-[#1f2328]">Temporary Password</label>
+            <Input className="h-10 rounded-xl" type="password" {...form.register('password')} placeholder="Min. 8 characters" />
+            {form.formState.errors.password && (
+              <p className="text-rose-600 text-[11px]">{form.formState.errors.password.message}</p>
+            )}
+          </div>
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="secondary" className="rounded-xl" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Button type="submit" disabled={form.formState.isSubmitting} className="rounded-xl bg-[#1f2328] hover:bg-[#C86D3B]">
               {form.formState.isSubmitting ? 'Creating…' : `Add ${role}`}
             </Button>
           </DialogFooter>
@@ -147,19 +154,20 @@ function UserFormDialog({ open, onOpenChange, role, onCreated }) {
   );
 }
 
-function ImportDialog({ open, onOpenChange, onImported }) {
-  const [text, setText] = useState('email,fullName,password\n');
+function StudentImportDialog({ open, onOpenChange, onImported }) {
+  const [text, setText] = useState(
+    'fullName,email,password\nAarav Sharma,aarav@example.com,Student123!\nPriya Patel,priya@example.com,Student123!',
+  );
   const [busy, setBusy] = useState(false);
 
-  const submit = async (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     setBusy(true);
     try {
-      const students = parseStudentCsv(text);
-      const result = await bulkImportStudents(students);
-      onImported(`Imported ${result.created.length}; skipped ${result.skipped.length}.`);
+      const rows = parseStudentCsv(text);
+      const result = await bulkImportStudents(rows);
       onOpenChange(false);
-      setText('email,fullName,password\n');
+      onImported(`Imported ${result.created ?? rows.length} students.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Import failed');
     } finally {
@@ -169,26 +177,26 @@ function ImportDialog({ open, onOpenChange, onImported }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="sm:max-w-xl rounded-2xl p-6 bg-white">
         <DialogHeader>
-          <DialogTitle>Import students from CSV</DialogTitle>
-          <DialogDescription>
-            Required headers: <code>email,fullName,password</code>. Quoted fields and commas in names are supported.
+          <DialogTitle className="text-lg font-bold text-[#1f2328]">Import Students via CSV</DialogTitle>
+          <DialogDescription className="text-xs text-[#71767d]">
+            Paste CSV data with headers: <code className="rounded bg-[#f8f9fa] px-1.5 py-0.5 font-mono text-[#1f2328]">fullName, email, password</code>.
           </DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={submit}>
+        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
           <textarea
-            className="min-h-56 w-full resize-y rounded-md border border-input bg-white p-3 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+            className="min-h-52 w-full resize-y rounded-xl border border-[#e5e7eb] bg-[#f8f9fa] p-3 font-mono text-xs text-[#1f2328] outline-none focus:border-[#C86D3B] focus:ring-1 focus:ring-[#C86D3B]"
             value={text}
             onChange={(event) => setText(event.target.value)}
             aria-label="Student CSV data"
           />
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="secondary" className="rounded-xl" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy}>
-              <FileUp /> {busy ? 'Importing…' : 'Validate and import'}
+            <Button type="submit" disabled={busy} className="rounded-xl bg-[#1f2328] hover:bg-[#C86D3B]">
+              <FileUp className="size-4" /> {busy ? 'Importing…' : 'Validate & Import'}
             </Button>
           </DialogFooter>
         </form>
@@ -219,38 +227,67 @@ function UserDetailsDialog({ userId, onOpenChange }) {
 
   return (
     <Dialog open={Boolean(userId)} onOpenChange={(open) => !open && onOpenChange(null)}>
-      <DialogContent className="left-auto right-0 top-0 h-screen max-h-screen w-[min(100%,440px)] max-w-none translate-x-0 translate-y-0 rounded-none border-y-0 border-r-0">
+      <DialogContent className="left-auto right-0 top-0 h-screen max-h-screen w-[min(100%,420px)] max-w-none translate-x-0 translate-y-0 rounded-none border-y-0 border-r-0 bg-white p-6 shadow-2xl">
         <DialogHeader>
-          <DialogTitle>Account details</DialogTitle>
-          <DialogDescription>
-            Identity, access status, and role-specific operational information.
+          <DialogTitle className="text-lg font-bold text-[#1f2328]">Account Details</DialogTitle>
+          <DialogDescription className="text-xs text-[#71767d]">
+            Identity, access permissions, and activity metadata.
           </DialogDescription>
         </DialogHeader>
-        {!user ? <Skeleton className="h-48" /> : null}
-        {user ? (
-          <div className="space-y-6">
-            <div className="flex items-center gap-4 rounded-lg bg-secondary p-4">
-              <span className="grid size-12 place-items-center rounded-full bg-foreground text-sm font-bold text-white">{initials(user.fullName)}</span>
+        {!user ? (
+          <div className="space-y-4 pt-4">
+            <Skeleton className="h-20 rounded-xl bg-[#e5e7eb]" />
+            <Skeleton className="h-32 rounded-xl bg-[#e5e7eb]" />
+          </div>
+        ) : (
+          <div className="space-y-6 pt-4 text-xs">
+            <div className="flex items-center gap-3.5 rounded-xl bg-[#f8f9fa] border border-[#e5e7eb] p-4">
+              <span className="grid size-12 place-items-center rounded-full bg-[#1f2328] text-sm font-bold text-white shadow-2xs">
+                {initials(user.fullName)}
+              </span>
               <div className="min-w-0">
-                <p className="truncate font-semibold">{user.fullName}</p>
-                <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                <p className="truncate text-sm font-bold text-[#1f2328]">{user.fullName}</p>
+                <p className="truncate text-[11px] text-[#71767d]">{user.email}</p>
               </div>
             </div>
-            <dl className="grid grid-cols-2 gap-4 text-sm">
-              <div><dt className="text-xs text-muted-foreground">Role</dt><dd className="mt-1 font-semibold capitalize">{user.role}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Status</dt><dd className="mt-1"><Badge variant={user.status === 'active' ? 'success' : 'outline'}>{user.status}</Badge></dd></div>
-              <div className="col-span-2"><dt className="text-xs text-muted-foreground">Added</dt><dd className="mt-1 font-semibold">{formatDate(user.createdAt)}</dd></div>
+
+            <dl className="grid grid-cols-2 gap-3.5 text-xs">
+              <div className="rounded-xl border border-[#f0f1f2] p-3 bg-white">
+                <dt className="text-[10.5px] font-semibold text-[#71767d] uppercase">Role</dt>
+                <dd className="mt-1 font-bold text-[#1f2328] capitalize">{user.role}</dd>
+              </div>
+              <div className="rounded-xl border border-[#f0f1f2] p-3 bg-white">
+                <dt className="text-[10.5px] font-semibold text-[#71767d] uppercase">Status</dt>
+                <dd className="mt-1">
+                  <span
+                    className={`inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                      user.status === 'active'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
+                    }`}
+                  >
+                    {user.status}
+                  </span>
+                </dd>
+              </div>
+              <div className="col-span-2 rounded-xl border border-[#f0f1f2] p-3 bg-white">
+                <dt className="text-[10.5px] font-semibold text-[#71767d] uppercase">Enrolled Date</dt>
+                <dd className="mt-1 font-bold text-[#1f2328]">{formatDate(user.createdAt)}</dd>
+              </div>
             </dl>
-            <div className="rounded-lg border border-border p-4">
-              <p className="text-sm font-semibold">{user.role === 'student' ? 'Learning activity' : 'Review workload'}</p>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+
+            <div className="rounded-xl border border-[#e5e7eb] bg-[#FAF7F2] p-4">
+              <p className="font-bold text-[#1f2328]">
+                {user.role === 'student' ? 'Student CBT Activity' : 'Faculty Workload'}
+              </p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-[#6E6A63]">
                 {user.role === 'student'
-                  ? 'Attempt history and band progress will appear after the assessment engine launches.'
-                  : 'Assigned writing reviews and turnaround metrics will appear with the review workflow.'}
+                  ? 'Official Cambridge CBT attempts and 4-criterion AI writing evaluations.'
+                  : 'Assigned writing essays and turnaround scoring records.'}
               </p>
             </div>
           </div>
-        ) : null}
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -325,129 +362,184 @@ export default function UsersAdmin() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      {/* ── Top Header ── */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">People</p>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">Students & faculty</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Separate operational views for learners and writing reviewers.
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10.5px] font-bold text-blue-700 mb-2">
+            <span>◆</span>
+            <span>User Identity Directory</span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-[#1f2328] sm:text-3xl">
+            Students & Faculty
+          </h1>
+          <p className="mt-1 text-xs text-[#71767d]">
+            Manage test candidates, assign roles, inspect attempt records, and control portal access.
           </p>
         </div>
-        <div className="flex gap-2">
-          {tab === 'student' ? (
-            <Button variant="secondary" onClick={() => setImportOpen(true)}>
-              <FileUp /> Import CSV
-            </Button>
-          ) : null}
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus /> Add {tab}
-          </Button>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {tab === 'student' && (
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#d8dce0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#f8f9fa] transition-colors"
+            >
+              <FileUp className="size-3.5 text-[#565b61]" />
+              <span>Import CSV</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1f2328] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#C86D3B] transition-colors"
+          >
+            <Plus className="size-3.5" />
+            <span>Add {tab === 'student' ? 'Student' : 'Faculty'}</span>
+          </button>
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={changeTab}>
-        <TabsList>
-          <TabsTrigger value="student">
+      {/* ── Tabs & Filter Controls ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-[#d8dce0] bg-white p-1 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => changeTab('student')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+              tab === 'student'
+                ? 'bg-[#1f2328] text-white shadow-2xs'
+                : 'text-[#71767d] hover:text-[#1f2328]'
+            }`}
+          >
             Students
-          </TabsTrigger>
-          <TabsTrigger value="faculty">
+          </button>
+          <button
+            type="button"
+            onClick={() => changeTab('faculty')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+              tab === 'faculty'
+                ? 'bg-[#1f2328] text-white shadow-2xs'
+                : 'text-[#71767d] hover:text-[#1f2328]'
+            }`}
+          >
             Faculty
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+          </button>
+        </div>
 
-      <Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-sm">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="pl-9"
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#71767d]" />
+            <input
+              type="text"
               placeholder={`Search ${tab === 'student' ? 'students' : 'faculty'}…`}
               value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
+              onChange={(e) => {
+                setSearch(e.target.value);
                 setPage(1);
               }}
+              className="h-9 w-full rounded-xl border border-[#d8dce0] bg-white pl-9 pr-3 text-xs text-[#1f2328] placeholder:text-[#71767d] focus:border-[#C86D3B] focus:outline-none shadow-2xs"
             />
           </div>
+
           <select
-            className="h-10 rounded-md border border-input bg-white px-3 text-sm"
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
+            onChange={(e) => {
+              setStatus(e.target.value);
               setPage(1);
             }}
-            aria-label="Filter by status"
+            className="h-9 rounded-xl border border-[#d8dce0] bg-white px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none shadow-2xs"
           >
-            <option value="">All statuses</option>
+            <option value="">All Statuses</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
         </div>
+      </div>
 
+      {/* ── User Table Card ── */}
+      <div className="overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-2xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-secondary/70 text-[11px] uppercase tracking-wider text-muted-foreground">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-[#f0f1f2] bg-[#f8f9fa] text-[10.5px] font-bold uppercase tracking-wider text-[#71767d]">
               <tr>
-                <th className="px-4 py-3 font-semibold">Name</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Added</th>
-                <th className="px-4 py-3 font-semibold" />
+                <th className="px-5 py-3.5">User Identity</th>
+                <th className="px-5 py-3.5">Status</th>
+                <th className="px-5 py-3.5">Enrolled Date</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-[#f0f1f2]">
               {loading ? (
                 [1, 2, 3, 4].map((row) => (
                   <tr key={row}>
-                    <td colSpan={4} className="px-4 py-3"><Skeleton className="h-10" /></td>
+                    <td colSpan={4} className="px-5 py-4">
+                      <Skeleton className="h-10 rounded-xl bg-[#e5e7eb]" />
+                    </td>
                   </tr>
                 ))
               ) : items.length ? (
                 items.map((user) => (
-                  <tr key={user.id} className="hover:bg-secondary/35">
-                    <td className="px-4 py-3">
+                  <tr key={user.id} className="hover:bg-[#f8f9fa]/70 transition-colors">
+                    <td className="px-5 py-3.5">
                       <div className="flex min-w-52 items-center gap-3">
-                        <span className="grid size-9 place-items-center rounded-full bg-secondary text-[11px] font-bold">
+                        <span className="grid size-9 place-items-center rounded-full bg-[#f8f9fa] border border-[#e5e7eb] text-xs font-bold text-[#1f2328]">
                           {initials(user.fullName)}
                         </span>
                         <div>
-                          <p className="font-semibold">{user.fullName}</p>
-                          <p className="text-xs text-muted-foreground">{user.email}</p>
+                          <p className="font-bold text-[#1f2328]">{user.fullName}</p>
+                          <p className="text-[11px] text-[#71767d]">{user.email}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <Badge variant={user.status === 'active' ? 'success' : 'outline'}>{user.status}</Badge>
+                    <td className="px-5 py-3.5">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                          user.status === 'active'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
+                        }`}
+                      >
+                        {user.status === 'active' ? 'Active' : 'Inactive'}
+                      </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className="text-muted-foreground">{formatDate(user.createdAt)}</span>
+                    <td className="px-5 py-3.5">
+                      <span className="text-[#71767d]">{formatDate(user.createdAt)}</span>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        <Button
+                    <td className="px-5 py-3.5">
+                      <div className="flex justify-end gap-1.5">
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="sm"
                           onClick={() => toggleStatus(user)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#d8dce0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1f2328] hover:bg-[#f8f9fa] transition-colors"
                         >
-                          {user.status === 'active' ? <UserRoundX /> : <UserCheck />}
-                          {user.status === 'active' ? 'Deactivate' : 'Activate'}
-                        </Button>
-                        {tab === 'student' ? (
-                          <Button asChild variant="ghost" size="sm">
-                            <Link href={`/admin/users/${user.id}`}>Attempts</Link>
-                          </Button>
-                        ) : null}
-                        <Button
+                          {user.status === 'active' ? (
+                            <>
+                              <UserRoundX className="size-3 text-rose-600" />
+                              <span>Deactivate</span>
+                            </>
+                          ) : (
+                            <>
+                              <UserCheck className="size-3 text-emerald-600" />
+                              <span>Activate</span>
+                            </>
+                          )}
+                        </button>
+                        {tab === 'student' && (
+                          <Link
+                            href={`/admin/users/${user.id}`}
+                            className="inline-flex items-center rounded-lg border border-[#d8dce0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1f2328] hover:bg-[#f8f9fa] transition-colors"
+                          >
+                            Attempts
+                          </Link>
+                        )}
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="icon"
-                          title="Open account details"
                           onClick={() => setDetailId(user.id)}
+                          className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#71767d] hover:text-[#1f2328] hover:bg-[#f8f9fa] transition-colors"
+                          title="Account details"
                         >
-                          <MoreHorizontal />
-                          <span className="sr-only">More actions</span>
-                        </Button>
+                          <MoreHorizontal className="size-3.5" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -455,9 +547,9 @@ export default function UsersAdmin() {
               ) : (
                 <tr>
                   <td colSpan={4} className="px-6 py-16 text-center">
-                    <UsersRound className="mx-auto mb-3 size-7 text-muted-foreground" />
-                    <p className="font-semibold">No {tab === 'student' ? 'students' : 'faculty'} found</p>
-                    <p className="mt-1 text-sm text-muted-foreground">Adjust filters or add the first account.</p>
+                    <UsersRound className="mx-auto mb-3 size-8 text-[#71767d]" />
+                    <p className="font-bold text-[#1f2328]">No {tab === 'student' ? 'students' : 'faculty'} found</p>
+                    <p className="mt-1 text-xs text-[#71767d]">Adjust search filter or add the first account.</p>
                   </td>
                 </tr>
               )}
@@ -465,36 +557,47 @@ export default function UsersAdmin() {
           </table>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-muted-foreground">
-            {meta.total ?? 0} total · {meta.counts?.active ?? 0} active
-          </p>
+        {/* ── Pagination Footer ── */}
+        <div className="flex items-center justify-between border-t border-[#f0f1f2] px-5 py-3 text-xs text-[#71767d]">
+          <span>{meta.total ?? 0} {tab === 'student' ? 'students' : 'faculty members'}</span>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              Page {meta.page ?? page} of {Math.max(meta.pageCount ?? 1, 1)}
-            </span>
-            <Button variant="secondary" size="icon" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>
-              <ChevronLeft /><span className="sr-only">Previous page</span>
-            </Button>
-            <Button variant="secondary" size="icon" disabled={page >= (meta.pageCount ?? 1)} onClick={() => setPage((value) => value + 1)}>
-              <ChevronRight /><span className="sr-only">Next page</span>
-            </Button>
+            <span>Page {meta.page ?? page} of {Math.max(meta.pageCount ?? 1, 1)}</span>
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((v) => v - 1)}
+              className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#1f2328] disabled:opacity-40"
+            >
+              <ChevronLeft className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={page >= (meta.pageCount ?? 1)}
+              onClick={() => setPage((v) => v + 1)}
+              className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#1f2328] disabled:opacity-40"
+            >
+              <ChevronRight className="size-3.5" />
+            </button>
           </div>
         </div>
-      </Card>
+      </div>
 
+      {/* Dialogs */}
       <UserFormDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
         role={tab}
         onCreated={notifyAndReload}
       />
-      <ImportDialog
+      <StudentImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
         onImported={notifyAndReload}
       />
-      <UserDetailsDialog key={detailId ?? 'closed'} userId={detailId} onOpenChange={setDetailId} />
+      <UserDetailsDialog
+        userId={detailId}
+        onOpenChange={setDetailId}
+      />
     </div>
   );
 }

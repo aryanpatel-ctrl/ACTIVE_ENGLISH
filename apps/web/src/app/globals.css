@@ -33,12 +33,18 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--secondary);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
+  --color-accent: #C86D3B;
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-sand: #FAF7F2;
+  --color-paper: #FFFFFF;
+  --color-cream: #EAE4DC;
+  --color-charcoal: #2C2B29;
+  --color-ink: #141312;
+  --color-accent-soft: #F4E8E1;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -46,6 +52,16 @@
 }
 
 :root {
+  --max-width-content: 72rem;
+  --max-width: 72rem;
+  --banner-height: 40px;
+  --color-sand: #FAF7F2;
+  --color-paper: #FFFFFF;
+  --color-cream: #EAE4DC;
+  --color-charcoal: #2C2B29;
+  --color-ink: #141312;
+  --color-accent: #C86D3B;
+  --color-accent-soft: #F4E8E1;
   --orange: #e91d24;
   --orange-soft: #ff6b6b;
   --black: #080707;
@@ -70,29 +86,27 @@ html {
 body {
   min-height: 100vh;
   margin: 0;
-  background: #fff;
-  color: var(--black);
+  background: var(--color-sand, #FAF7F2);
+  color: var(--color-ink, #141312);
   font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='4' fill='%23e75532'/%3E%3C/svg%3E") 7 7, auto;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-p,
-h1,
-h2,
-h3,
-blockquote {
-  margin: 0;
+input,
+textarea,
+[contenteditable="true"] {
+  cursor: text;
 }
 
 button,
-input,
-select,
-textarea {
-  font: inherit;
+a,
+[role="button"] {
+  cursor: pointer;
+}
+
+::selection {
+  background: #e75532;
+  color: #ffffff;
 }
 
 .page {
