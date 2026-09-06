@@ -8,22 +8,20 @@ import {
   ChevronRight,
   Eye,
   FileJson2,
+  Library,
+  Plus,
   Search,
 } from 'lucide-react';
 import { listPapers, updatePaper } from '@/lib/auth-client';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 
 const PAGE_SIZE = 20;
 const skills = [
-  ['', 'All skills'],
-  ['reading', 'Reading'],
-  ['listening', 'Listening'],
-  ['writing', 'Writing'],
+  ['', 'All Skills'],
+  ['reading', 'Academic Reading'],
+  ['listening', 'Listening Audio'],
+  ['writing', 'Writing (Combined)'],
   ['writing_task1', 'Writing Task 1'],
   ['writing_task2', 'Writing Task 2'],
 ];
@@ -80,56 +78,111 @@ export default function PapersAdmin() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      {/* ── Top Header ── */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Content</p>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">Paper library</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            New reading papers are authored in Reading builder. Writing papers are authored as Task
-            1 / Task 2 in Writing builder, then published from Writing assembler.
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C86D3B]/30 bg-[#F4E8E1] px-2.5 py-0.5 text-[10.5px] font-bold text-[#C86D3B] mb-2">
+            <span>◆</span>
+            <span>Content Vault</span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-[#1f2328] sm:text-3xl">
+            Paper Library
+          </h1>
+          <p className="mt-1 text-xs text-[#71767d]">
+            Validated test papers across Reading, Listening, and Writing modules.
           </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="secondary">
-            <Link href="/admin/builder">Reading builder</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link href="/admin/writing-builder">Writing builder</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/admin/assembler">Reading assembler</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/admin/writing-assembler">Writing assembler</Link>
-          </Button>
+          <Link
+            href="/admin/builder"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8dce0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#f8f9fa] transition-colors"
+          >
+            Reading Builder
+          </Link>
+          <Link
+            href="/admin/listening-builder"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8dce0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#f8f9fa] transition-colors"
+          >
+            Listening Builder
+          </Link>
+          <Link
+            href="/admin/writing-builder"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8dce0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#f8f9fa] transition-colors"
+          >
+            Writing Builder
+          </Link>
+          <Link
+            href="/admin/assembler"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f2328] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#C86D3B] transition-colors"
+          >
+            <Plus className="size-3.5" />
+            <span>Assemble Paper</span>
+          </Link>
         </div>
       </div>
 
+      {/* ── Status KPI Row ── */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          ['all', 'All papers'],
-          ['published', 'Published'],
-          ['draft', 'Draft'],
+          ['all', 'All Papers In Vault'],
+          ['published', 'Published (Exam Ready)'],
+          ['draft', 'Drafts in Progress'],
           ['archived', 'Archived'],
         ].map(([key, text]) => (
-          <Card key={key} className="p-4">
-            <p className="text-2xl font-semibold">{key === 'all' ? meta.total : meta.counts?.[key] ?? 0}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{text}</p>
-          </Card>
+          <div key={key} className="rounded-2xl border border-[#e5e7eb] bg-white p-4 shadow-2xs">
+            <p className="text-2xl font-bold tracking-tight text-[#1f2328]">
+              {key === 'all' ? meta.total : meta.counts?.[key] ?? 0}
+            </p>
+            <p className="mt-0.5 text-xs text-[#71767d]">{text}</p>
+          </div>
         ))}
       </div>
-<Card className="overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="pl-9" placeholder="Search paper title or source key…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+
+      {/* ── Filter Bar & Table Card ── */}
+      <div className="overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-2xs">
+        <div className="flex flex-col gap-3 border-b border-[#f0f1f2] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#71767d]" />
+            <input
+              type="text"
+              className="h-9 w-full rounded-xl border border-[#d8dce0] bg-white pl-9 pr-3 text-xs text-[#1f2328] placeholder:text-[#71767d] focus:border-[#C86D3B] focus:outline-none"
+              placeholder="Search paper title or source key…"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:flex">
-            <select className="h-10 rounded-md border border-input bg-white px-3 text-sm" value={skill} onChange={(event) => { setSkill(event.target.value); setPage(1); }} aria-label="Filter paper skill">
-              {skills.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+
+          <div className="flex items-center gap-2">
+            <select
+              className="h-9 rounded-xl border border-[#d8dce0] bg-white px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+              value={skill}
+              onChange={(event) => {
+                setSkill(event.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter paper skill"
+            >
+              {skills.map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
             </select>
-            <select className="h-10 rounded-md border border-input bg-white px-3 text-sm" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} aria-label="Filter paper status">
-              <option value="">All statuses</option>
+
+            <select
+              className="h-9 rounded-xl border border-[#d8dce0] bg-white px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter paper status"
+            >
+              <option value="">All Statuses</option>
               <option value="published">Published</option>
               <option value="draft">Draft</option>
               <option value="archived">Archived</option>
@@ -138,104 +191,140 @@ export default function PapersAdmin() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="border-b border-border bg-secondary/70 text-[11px] uppercase tracking-wider text-muted-foreground">
+          <table className="w-full min-w-[760px] text-left text-xs">
+            <thead className="border-b border-[#f0f1f2] bg-[#f8f9fa] text-[10.5px] font-bold uppercase tracking-wider text-[#71767d]">
               <tr>
-                <th className="px-4 py-3">Paper</th>
-                <th className="px-4 py-3">Skill</th>
-                <th className="px-4 py-3">Structure</th>
-                <th className="px-4 py-3">Validation</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Action</th>
+                <th className="px-5 py-3.5">Paper Title</th>
+                <th className="px-5 py-3.5">Skill Module</th>
+                <th className="px-5 py-3.5">Structure</th>
+                <th className="px-5 py-3.5">Validation</th>
+                <th className="px-5 py-3.5">Status</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-[#f0f1f2]">
               {loading ? (
-                [1, 2, 3, 4].map((row) => <tr key={row}><td colSpan="6" className="px-4 py-3"><Skeleton className="h-11" /></td></tr>)
+                [1, 2, 3, 4].map((row) => (
+                  <tr key={row}>
+                    <td colSpan={6} className="px-5 py-4">
+                      <Skeleton className="h-10 rounded-xl bg-[#e5e7eb]" />
+                    </td>
+                  </tr>
+                ))
               ) : items.length ? (
                 items.map((paper) => {
                   const questions = paper._count?.paperQuestions ?? 0;
                   const validReading = paper.skill !== 'reading' || questions === 40;
                   return (
-                    <tr key={paper.id} className="hover:bg-secondary/35">
-                      <td className="px-4 py-3">
+                    <tr key={paper.id} className="hover:bg-[#f8f9fa]/70 transition-colors">
+                      <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
-                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary"><FileJson2 className="size-4 text-muted-foreground" /></span>
+                          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#f8f9fa] border border-[#e5e7eb] text-[#1f2328]">
+                            <FileJson2 className="size-4 text-[#565b61]" />
+                          </span>
                           <div className="min-w-0">
-                            <p className="max-w-sm truncate font-semibold">{paper.title}</p>
-                            <p className="text-xs text-muted-foreground">{paper.sourceKey ?? `Version ${paper.version}`}</p>
+                            <p className="max-w-xs truncate font-bold text-[#1f2328]">{paper.title}</p>
+                            <p className="text-[11px] text-[#71767d]">{paper.sourceKey ?? `Version ${paper.version}`}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">{label(paper.skill)}</td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {paper._count?.sections ?? 0} sections · {questions} slots
+                      <td className="px-5 py-3.5 font-medium text-[#1f2328]">
+                        {label(paper.skill)}
                       </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${validReading ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      <td className="px-5 py-3.5 text-[#71767d]">
+                        {paper._count?.sections ?? 0} sections · {questions} questions
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1 font-semibold ${
+                            validReading ? 'text-emerald-700' : 'text-amber-700'
+                          }`}
+                        >
                           <CheckCircle2 className="size-3.5" />
-                          {validReading ? 'Format passed' : 'Review needed'}
+                          {validReading ? 'Passed' : 'Review'}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
-                        <Badge variant={paper.status === 'published' ? 'success' : paper.status === 'archived' ? 'outline' : 'warning'}>{paper.status}</Badge>
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                            paper.status === 'published'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : paper.status === 'archived'
+                              ? 'bg-neutral-100 text-neutral-700 border border-neutral-300'
+                              : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          }`}
+                        >
+                          {paper.status}
+                        </span>
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex justify-end gap-2">
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="flex justify-end gap-1.5">
                           {paper.status === 'published' ? (
-                            <Button
+                            <button
                               type="button"
-                              variant="secondary"
-                              size="sm"
                               disabled={busyId === paper.id}
                               onClick={() => changePaperStatus(paper, 'archived')}
+                              className="rounded-lg border border-[#d8dce0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#71767d] hover:text-[#1f2328] hover:bg-[#f8f9fa] transition-colors"
                             >
                               Archive
-                            </Button>
+                            </button>
                           ) : paper.status === 'archived' ? (
-                            <Button
+                            <button
                               type="button"
-                              variant="secondary"
-                              size="sm"
                               disabled={busyId === paper.id}
                               onClick={() => changePaperStatus(paper, 'published')}
+                              className="rounded-lg border border-[#d8dce0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1f2328] hover:bg-[#f8f9fa] transition-colors"
                             >
                               Publish
-                            </Button>
+                            </button>
                           ) : null}
-                          <Button asChild variant="secondary" size="sm">
-                            <Link href={`/admin/papers/${paper.id}/preview`}><Eye /> Preview CBT</Link>
-                          </Button>
+                          <Link
+                            href={`/admin/papers/${paper.id}/preview`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#d8dce0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1f2328] hover:bg-[#f8f9fa] transition-colors"
+                          >
+                            <Eye className="size-3 text-[#565b61]" />
+                            <span>Preview</span>
+                          </Link>
                         </div>
                       </td>
                     </tr>
                   );
                 })
               ) : (
-                <tr><td colSpan="6" className="px-6 py-16 text-center"><FileJson2 className="mx-auto mb-3 size-7 text-muted-foreground" /><p className="font-semibold">No papers match these filters</p><p className="mt-1 text-sm text-muted-foreground">Publish from Reading assembler or Writing assembler to see it here.</p></td></tr>
+                <tr>
+                  <td colSpan={6} className="px-6 py-16 text-center">
+                    <Library className="mx-auto mb-3 size-8 text-[#71767d]" />
+                    <p className="font-bold text-[#1f2328]">No papers match the selected filter</p>
+                    <p className="mt-1 text-xs text-[#71767d]">Assemble or build new papers to add to the library.</p>
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
         </div>
 
-        <div className="flex items-center justify-between border-t border-border px-4 py-3">
-          <p className="text-sm text-muted-foreground">{meta.total ?? 0} papers</p>
+        {/* ── Pagination Footer ── */}
+        <div className="flex items-center justify-between border-t border-[#f0f1f2] px-5 py-3 text-xs text-[#71767d]">
+          <span>{meta.total ?? 0} total papers</span>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Page {meta.page ?? page} of {Math.max(meta.pageCount ?? 1, 1)}</span>
-            <Button variant="secondary" size="icon" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><ChevronLeft /><span className="sr-only">Previous page</span></Button>
-            <Button variant="secondary" size="icon" disabled={page >= (meta.pageCount ?? 1)} onClick={() => setPage((value) => value + 1)}><ChevronRight /><span className="sr-only">Next page</span></Button>
+            <span>Page {meta.page ?? page} of {Math.max(meta.pageCount ?? 1, 1)}</span>
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((v) => v - 1)}
+              className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#1f2328] disabled:opacity-40"
+            >
+              <ChevronLeft className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={page >= (meta.pageCount ?? 1)}
+              onClick={() => setPage((v) => v + 1)}
+              className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#1f2328] disabled:opacity-40"
+            >
+              <ChevronRight className="size-3.5" />
+            </button>
           </div>
-        </div>
-      </Card>
-
-      <div className="flex items-start gap-3 rounded-lg border border-border bg-white p-4">
-        <FileJson2 className="mt-0.5 size-5 text-muted-foreground" />
-        <div>
-          <p className="text-sm font-semibold">Authoring papers</p>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Reading: build passages, assemble 39–40 questions. Writing: build Task 1 and Task 2,
-            assemble both into a 60-minute paper. Students sit the same CBT as mocks.
-          </p>
         </div>
       </div>
     </div>

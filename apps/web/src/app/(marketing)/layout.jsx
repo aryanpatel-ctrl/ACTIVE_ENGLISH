@@ -1,11 +1,11 @@
 import Footer from '@/components/layout/Footer';
 import Header from '@/components/layout/Header';
-import TopStrip from '@/components/layout/TopStrip';
+import CursorTrail from '@/components/ui/CursorTrail';
 
 export default function MarketingLayout({ children }) {
   return (
     <>
-      <TopStrip />
+      <CursorTrail />
       <Header />
       <main>{children}</main>
       <Footer />

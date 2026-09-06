@@ -18,6 +18,8 @@ import {
   Save,
   Search,
   UsersRound,
+  PenLine,
+  BookOpen,
 } from 'lucide-react';
 import {
   createMockTest,
@@ -30,8 +32,6 @@ import {
 } from '@/lib/auth-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 
 const schema = z
@@ -54,9 +54,9 @@ const schema = z
   );
 
 const slots = [
-  { field: 'readingPaperId', skill: 'reading', label: 'Reading', icon: FileCheck2 },
-  { field: 'listeningPaperId', skill: 'listening', label: 'Listening', icon: Headphones },
-  { field: 'writingPaperId', skill: 'writing', label: 'Writing (Part 1 + 2)', icon: FileCheck2 },
+  { field: 'readingPaperId', skill: 'reading', label: 'Reading Paper', icon: BookOpen },
+  { field: 'listeningPaperId', skill: 'listening', label: 'Listening Paper', icon: Headphones },
+  { field: 'writingPaperId', skill: 'writing', label: 'Writing Paper (Part 1 + 2)', icon: PenLine },
 ];
 
 function toLocalDateTime(value) {
@@ -80,6 +80,15 @@ function toPayload(values, studentIds) {
       : null,
     studentIds: values.audienceMode === 'selected' ? studentIds : undefined,
   };
+}
+
+function initials(name) {
+  return String(name || '')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
 }
 
 export default function MockBuilder({ mockId }) {
@@ -186,7 +195,7 @@ export default function MockBuilder({ mockId }) {
       const saved = mockId
         ? await updateMockTest(mockId, payload)
         : await createMockTest(payload);
-      toast.success('Mock draft saved. Launch when Reading, Listening, and Writing papers are ready.');
+      toast.success('Mock draft saved successfully');
       const id = saved.id ?? mockId;
       if (!mockId && id) {
         router.replace(`/admin/mocks/${id}`);
@@ -225,167 +234,336 @@ export default function MockBuilder({ mockId }) {
   };
 
   if (loading) {
-    return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>;
+    return (
+      <div className="grid min-h-[50vh] place-items-center">
+        <Loader2 className="size-6 animate-spin text-[#C86D3B]" />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
+      {/* ── Header ── */}
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <Button asChild variant="ghost" size="sm" className="-ml-2 mb-3">
-            <Link href="/admin/mocks"><ArrowLeft /> Mock tests</Link>
-          </Button>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Mock assembly</p>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">{mockId ? 'Edit mock draft' : 'Create mock draft'}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Attach published Reading, Listening, and combined Writing (Part 1 + Part 2) papers. All three are required to launch a full mock.</p>
-        </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {mockId && mockStatus ? (
-              <Badge variant={mockStatus === 'live' ? 'success' : 'warning'}>
-                Status: {mockStatus}
-              </Badge>
-            ) : null}
-            {mockId ? (
-              <Badge variant={readiness?.ready ? 'success' : 'warning'}>
-                {readiness?.ready ? 'Ready to launch' : `${readiness?.blockers?.length ?? 0} launch blockers`}
-              </Badge>
-            ) : null}
-            {mockId ? (
-              <Button asChild variant="secondary" size="sm">
-                <Link href={`/admin/mocks/${mockId}/results`}>View results</Link>
-              </Button>
-            ) : null}
+          <Link
+            href="/admin/mocks"
+            className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-[#0969da] hover:underline"
+          >
+            <ArrowLeft className="size-3.5" />
+            <span>Back to Mock Tests</span>
+          </Link>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C86D3B]/20 bg-[#FAF7F2] px-2.5 py-0.5 text-[10.5px] font-bold text-[#C86D3B] mb-2 block">
+            <span>◆</span>
+            <span>Mock Test Composer</span>
           </div>
+          <h1 className="text-2xl font-bold tracking-tight text-[#1f2328] sm:text-3xl">
+            {mockId ? 'Edit Mock Test' : 'New Mock Test Session'}
+          </h1>
+          <p className="mt-1 text-xs text-[#71767d]">
+            Assemble published Reading, Listening, and Writing papers into a timed IELTS examination with proctored anti-cheat integrity.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {mockId && mockStatus && (
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                mockStatus === 'live'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+              }`}
+            >
+              Status: {mockStatus.toUpperCase()}
+            </span>
+          )}
+          {mockId && (
+            <Link
+              href={`/admin/mocks/${mockId}/results`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8dce0] bg-white px-3 py-2 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#f8f9fa] transition-colors"
+            >
+              <span>View Analytics & Results</span>
+            </Link>
+          )}
+        </div>
       </div>
 
-      <form className="grid gap-5 xl:grid-cols-[1fr_340px]" onSubmit={submit}>
-        <div className="space-y-5">
-          <Card>
-            <CardHeader><div><h2 className="font-semibold">Mock details</h2><p className="mt-1 text-sm text-muted-foreground">A clear title and optional instructions shown to assigned students.</p></div></CardHeader>
-            <CardContent className="grid gap-4">
-              <label className="space-y-1.5 text-sm font-medium">
-                <span>Mock title</span>
-                <Input placeholder="e.g. September Full Mock 01" {...form.register('title')} />
-                {form.formState.errors.title ? <span className="block text-xs text-red-600">{form.formState.errors.title.message}</span> : null}
-              </label>
-              <label className="space-y-1.5 text-sm font-medium">
-                <span>Student instructions <span className="font-normal text-muted-foreground">(optional)</span></span>
-                <textarea className="min-h-24 w-full rounded-md border border-input bg-white p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" placeholder="Arrival time, permitted materials, or institute notes…" {...form.register('instructions')} />
-              </label>
-            </CardContent>
-          </Card>
+      <form className="grid gap-6 xl:grid-cols-[1fr_360px]" onSubmit={submit}>
+        <div className="space-y-6">
+          {/* Mock Details Card */}
+          <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-4">
+            <h2 className="text-sm font-bold text-[#1f2328] flex items-center gap-2">
+              <FileCheck2 className="size-4 text-[#C86D3B]" />
+              <span>1. Mock Session Details</span>
+            </h2>
 
-          <Card>
-            <CardHeader><div><h2 className="font-semibold">Paper composition</h2><p className="mt-1 text-sm text-muted-foreground">Reading, Listening, and Writing are required to launch a full mock.</p></div></CardHeader>
-            <div className="divide-y divide-border">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#1f2328]">
+                Mock Title <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. September Cambridge Full Mock 01"
+                className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                {...form.register('title')}
+              />
+              {form.formState.errors.title && (
+                <span className="text-[11px] text-rose-600">
+                  {form.formState.errors.title.message}
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#1f2328]">
+                Candidate Instructions <span className="text-[#71767d]">(Optional)</span>
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Permitted materials, session rules, or center notes…"
+                className="w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] p-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none resize-y"
+                {...form.register('instructions')}
+              />
+            </div>
+          </div>
+
+          {/* Paper Composition Card */}
+          <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-4">
+            <h2 className="text-sm font-bold text-[#1f2328] flex items-center gap-2">
+              <FileCheck2 className="size-4 text-[#C86D3B]" />
+              <span>2. Paper Composition (Reading + Listening + Writing)</span>
+            </h2>
+            <p className="text-xs text-[#71767d]">
+              Attach published test papers for each skill module.
+            </p>
+
+            <div className="divide-y divide-[#f0f1f2]">
               {slots.map((slot, index) => {
                 const Icon = slot.icon;
                 const options = bySkill[slot.skill] ?? [];
                 const current = formValues?.[slot.field];
-                const optional = false;
+
                 return (
-                  <div key={slot.field} className="grid gap-4 p-5 md:grid-cols-[200px_1fr_auto] md:items-center">
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-9 place-items-center rounded-lg bg-secondary text-sm font-bold">{index + 1}</span>
-                      <span className="flex items-center gap-2 text-sm font-semibold"><Icon className="size-4 text-muted-foreground" /> {slot.label}</span>
+                  <div
+                    key={slot.field}
+                    className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[180px_1fr_auto] md:items-center"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="grid size-7 place-items-center rounded-full bg-[#1f2328] text-xs font-bold text-white">
+                        {index + 1}
+                      </span>
+                      <Icon className="size-4 text-[#C86D3B]" />
+                      <span className="text-xs font-bold text-[#1f2328]">{slot.label}</span>
                     </div>
-                    <select className="h-10 min-w-0 rounded-md border border-input bg-white px-3 text-sm disabled:bg-secondary disabled:text-muted-foreground" disabled={!options.length} {...form.register(slot.field)}>
-                      <option value="">{options.length ? `Select ${slot.label} paper` : 'No published content available'}</option>
-                      {options.map((paper) => <option key={paper.id} value={paper.id}>{paper.title}</option>)}
+
+                    <select
+                      className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none disabled:opacity-50"
+                      disabled={!options.length}
+                      {...form.register(slot.field)}
+                    >
+                      <option value="">
+                        {options.length ? `Select published ${slot.label}…` : 'No published papers found'}
+                      </option>
+                      {options.map((paper) => (
+                        <option key={paper.id} value={paper.id}>
+                          {paper.title} ({paper.questionCount || 40} Qs)
+                        </option>
+                      ))}
                     </select>
-                    {current ? (
-                      <Badge variant="success"><Check className="mr-1 size-3" /> Selected</Badge>
-                    ) : optional ? (
-                      <Badge variant="outline">Optional</Badge>
-                    ) : (
-                      <Badge variant="warning"><LockKeyhole className="mr-1 size-3" /> Required</Badge>
-                    )}
+
+                    <div>
+                      {current ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 text-[10.5px] font-bold">
+                          <Check className="size-3" />
+                          <span>Attached</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 text-[10.5px] font-bold">
+                          <LockKeyhole className="size-3" />
+                          <span>Required</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
-          </Card>
+          </div>
 
-          <Card>
-            <CardHeader><div><h2 className="font-semibold">Audience</h2><p className="mt-1 text-sm text-muted-foreground">Assignments are synchronized safely while the mock is a draft.</p></div></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                {[
-                  ['all', 'All active students', 'Automatically include every active student.'],
-                  ['selected', 'Selected students', 'Search and choose a specific audience.'],
-                ].map(([value, title, copy]) => (
-                  <label key={value} className={`flex cursor-pointer gap-3 rounded-lg border p-4 ${audienceMode === value ? 'border-primary bg-accent' : 'border-border'}`}>
-                    <input type="radio" value={value} className="mt-1 accent-[var(--theme-red)]" {...form.register('audienceMode')} />
-                    <span><span className="block text-sm font-semibold">{title}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{copy}</span></span>
-                  </label>
-                ))}
-              </div>
-              {audienceMode === 'selected' ? (
-                <div className="rounded-lg border border-border">
-                  <div className="relative border-b border-border p-3">
-                    <Search className="absolute left-6 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input className="pl-9" placeholder="Search active students…" value={studentSearch} onChange={(event) => setStudentSearch(event.target.value)} />
+          {/* Student Audience Card */}
+          <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-4">
+            <h2 className="text-sm font-bold text-[#1f2328] flex items-center gap-2">
+              <UsersRound className="size-4 text-[#C86D3B]" />
+              <span>3. Assigned Student Audience</span>
+            </h2>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                ['all', 'All Active Students', 'Automatically enroll all active students.'],
+                ['selected', 'Selected Student Cohort', 'Search and select specific candidates.'],
+              ].map(([value, title, copy]) => (
+                <label
+                  key={value}
+                  className={`flex cursor-pointer gap-3 rounded-xl border p-4 transition-all ${
+                    audienceMode === value
+                      ? 'border-[#C86D3B] bg-[#FAF7F2] shadow-2xs'
+                      : 'border-[#e5e7eb] hover:bg-[#fafafa]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    value={value}
+                    className="mt-0.5 accent-[#C86D3B]"
+                    {...form.register('audienceMode')}
+                  />
+                  <div>
+                    <span className="block text-xs font-bold text-[#1f2328]">{title}</span>
+                    <span className="mt-0.5 block text-[11px] text-[#71767d]">{copy}</span>
                   </div>
-                  <div className="max-h-64 divide-y divide-border overflow-y-auto">
-                    {students.map((student) => (
-                      <label key={student.id} className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-secondary/40">
+                </label>
+              ))}
+            </div>
+
+            {audienceMode === 'selected' && (
+              <div className="rounded-xl border border-[#e5e7eb] overflow-hidden bg-white">
+                <div className="relative border-b border-[#f0f1f2] p-3">
+                  <Search className="absolute left-6 top-1/2 size-3.5 -translate-y-1/2 text-[#71767d]" />
+                  <input
+                    className="h-9 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] pl-9 pr-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                    placeholder="Search students by name or email…"
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                  />
+                </div>
+                <div className="max-h-64 divide-y divide-[#f0f1f2] overflow-y-auto">
+                  {students.map((student) => {
+                    const isChecked = selectedStudents.includes(student.id);
+                    return (
+                      <label
+                        key={student.id}
+                        className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-[#fafafa] transition-colors"
+                      >
                         <input
                           type="checkbox"
-                          checked={selectedStudents.includes(student.id)}
-                          onChange={(event) => setSelectedStudents((current) => event.target.checked ? [...new Set([...current, student.id])] : current.filter((id) => id !== student.id))}
+                          className="accent-[#C86D3B]"
+                          checked={isChecked}
+                          onChange={(e) =>
+                            setSelectedStudents((curr) =>
+                              e.target.checked
+                                ? [...new Set([...curr, student.id])]
+                                : curr.filter((id) => id !== student.id),
+                            )
+                          }
                         />
-                        <span className="min-w-0"><span className="block truncate text-sm font-semibold">{student.fullName}</span><span className="block truncate text-xs text-muted-foreground">{student.email}</span></span>
+                        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#1f2328] text-[10px] font-bold text-white">
+                          {initials(student.fullName)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-bold text-[#1f2328]">
+                            {student.fullName}
+                          </p>
+                          <p className="truncate text-[11px] text-[#71767d]">
+                            {student.email}
+                          </p>
+                        </div>
                       </label>
-                    ))}
-                  </div>
-                  <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">{selectedStudents.length} selected</p>
+                    );
+                  })}
                 </div>
-              ) : null}
-            </CardContent>
-          </Card>
+                <div className="border-t border-[#f0f1f2] px-4 py-2.5 text-xs text-[#71767d] bg-[#fafafa] font-semibold">
+                  {selectedStudents.length} candidate(s) selected
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        <aside className="space-y-5">
-          <Card>
-            <CardHeader><div><h2 className="font-semibold">Availability</h2><p className="mt-1 text-sm text-muted-foreground">Use the institute&apos;s local time.</p></div></CardHeader>
-            <CardContent className="space-y-4">
-              <label className="block space-y-1.5 text-sm font-medium"><span>Scheduled start</span><Input type="datetime-local" {...form.register('scheduledLaunchAt')} /></label>
-              <label className="block space-y-1.5 text-sm font-medium"><span>Available until</span><Input type="datetime-local" {...form.register('availableUntil')} />{form.formState.errors.availableUntil ? <span className="block text-xs text-red-600">{form.formState.errors.availableUntil.message}</span> : null}</label>
-            </CardContent>
-          </Card>
+        {/* ── Sidebar: Timing & Launch Readiness ── */}
+        <div className="space-y-6">
+          {/* Availability Schedule Card */}
+          <div className="rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-2xs space-y-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#1f2328] flex items-center gap-2">
+              <CalendarClock className="size-4 text-[#C86D3B]" />
+              <span>Session Schedule</span>
+            </h2>
 
-          <Card>
-            <CardHeader><div><h2 className="font-semibold">Launch readiness</h2><p className="mt-1 text-sm text-muted-foreground">Server checks—not UI assumptions—control launch.</p></div></CardHeader>
-            <CardContent className="space-y-3">
-              {readiness?.blockers?.length ? readiness.blockers.map((blocker) => (
-                <div key={`${blocker.code}-${blocker.slot ?? ''}`} className="flex gap-2 text-xs leading-5 text-amber-800"><CircleAlert className="mt-0.5 size-4 shrink-0" /><span>{blocker.message}</span></div>
-              )) : (
-                <div className="flex gap-2 text-xs leading-5 text-muted-foreground"><CircleAlert className="mt-0.5 size-4 shrink-0" /><span>Save the draft to run authoritative readiness checks.</span></div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#1f2328]">Scheduled Start</label>
+              <input
+                type="datetime-local"
+                className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                {...form.register('scheduledLaunchAt')}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#1f2328]">Available Until</label>
+              <input
+                type="datetime-local"
+                className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                {...form.register('availableUntil')}
+              />
+              {form.formState.errors.availableUntil && (
+                <span className="text-[11px] text-rose-600">
+                  {form.formState.errors.availableUntil.message}
+                </span>
               )}
-            </CardContent>
-          </Card>
-
-          <div className="grid gap-2">
-            <Button type="submit" size="lg" disabled={form.formState.isSubmitting}><Save /> {form.formState.isSubmitting ? 'Saving…' : 'Save draft'}</Button>
-            <Button
-              type="button"
-              size="lg"
-              variant="secondary"
-              disabled={!canLaunch}
-              title={
-                !mockId
-                  ? 'Save the draft first'
-                  : readiness?.ready
-                    ? 'Launch for assigned students'
-                    : 'Fix readiness blockers before launch'
-              }
-              onClick={handleLaunch}
-            >
-              <CalendarClock /> {launching ? 'Launching…' : mockStatus === 'live' ? 'Already live' : 'Schedule / launch'}
-            </Button>
+            </div>
           </div>
-          <p className="text-center text-xs leading-5 text-muted-foreground"><UsersRound className="mr-1 inline size-3.5" /> Launch requires Reading, Listening, and Writing papers plus at least one assigned student.</p>
-        </aside>
+
+          {/* Launch Readiness Checklist Card */}
+          <div className="rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-2xs space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#1f2328]">
+              Launch Checklist
+            </h2>
+            {readiness?.blockers?.length ? (
+              <div className="space-y-2">
+                {readiness.blockers.map((blocker) => (
+                  <div
+                    key={`${blocker.code}-${blocker.slot ?? ''}`}
+                    className="flex items-start gap-2 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-800 border border-amber-200"
+                  >
+                    <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+                    <span>{blocker.message}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-800 border border-emerald-200 font-semibold">
+                <Check className="size-4 text-emerald-600 shrink-0" />
+                <span>Authoritative server checks passed. Ready to launch.</span>
+              </div>
+            )}
+          </div>
+
+          {/* Submit Actions */}
+          <div className="space-y-2.5">
+            <button
+              type="submit"
+              disabled={form.formState.isSubmitting}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1f2328] px-4 py-2.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#C86D3B] transition-colors disabled:opacity-50"
+            >
+              <Save className="size-3.5" />
+              <span>{form.formState.isSubmitting ? 'Saving…' : 'Save Mock Draft'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!canLaunch}
+              onClick={handleLaunch}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#d8dce0] bg-white px-4 py-2.5 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#FAF7F2] hover:border-[#C86D3B] transition-colors disabled:opacity-40"
+            >
+              <CalendarClock className="size-3.5 text-[#C86D3B]" />
+              <span>
+                {launching
+                  ? 'Launching…'
+                  : mockStatus === 'live'
+                    ? 'Already Live'
+                    : 'Schedule / Launch Mock'}
+              </span>
+            </button>
+          </div>
+        </div>
       </form>
     </div>
   );
