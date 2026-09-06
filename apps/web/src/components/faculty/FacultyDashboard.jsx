@@ -7,37 +7,41 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock3,
+  FileText,
   Inbox,
   PenLine,
+  Sparkles,
   Trophy,
 } from 'lucide-react';
 import { getFacultyOverview } from '@/lib/auth-client';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import { cn } from '@/lib/cn';
 
 const CRITERIA = [
   {
     code: 'TA / TR',
-    title: 'Task Achievement',
-    detail: 'Part 1 covers the data. Part 2 answers the question fully.',
+    title: 'Task Achievement / Response',
+    detail: 'Part 1 covers all key trends and figures. Part 2 addresses all parts of the prompt with clear position.',
+    color: 'border-l-[#1967d2]',
   },
   {
     code: 'CC',
-    title: 'Coherence & cohesion',
-    detail: 'Clear paragraphing, logical flow, and linking.',
+    title: 'Coherence & Cohesion',
+    detail: 'Logical progression of ideas, clear paragraphing, and seamless linking devices throughout.',
+    color: 'border-l-[#137333]',
   },
   {
     code: 'LR',
-    title: 'Lexical resource',
-    detail: 'Range and precision of vocabulary, including collocation.',
+    title: 'Lexical Resource',
+    detail: 'Wide range of vocabulary with natural collocation, rare minor errors, and sophisticated phrasing.',
+    color: 'border-l-[#7e22ce]',
   },
   {
     code: 'GRA',
-    title: 'Grammar range & accuracy',
-    detail: 'Sentence variety with controlled error rate.',
+    title: 'Grammar Range & Accuracy',
+    detail: 'Variety of complex sentence structures with high level of accuracy and controlled punctuation.',
+    color: 'border-l-[#b06000]',
   },
 ];
 
@@ -49,7 +53,7 @@ function firstName(fullName) {
 }
 
 function taskLabel(taskType) {
-  return taskType === 'task2' ? 'Part 2' : 'Part 1';
+  return taskType === 'task2' ? 'Task 2 (Essay)' : 'Task 1 (Report)';
 }
 
 function formatBand(value) {
@@ -74,19 +78,6 @@ function waitLabel(value) {
   const hours = Math.round(minutes / 60);
   if (hours < 48) return `${hours}h waiting`;
   return `${Math.round(hours / 24)}d waiting`;
-}
-
-function statusVariant(status) {
-  if (status === 'pending') return 'warning';
-  if (status === 'in_review') return 'neutral';
-  if (status === 'reviewed') return 'success';
-  return 'outline';
-}
-
-function statusLabel(status) {
-  if (status === 'in_review') return 'In review';
-  if (status === 'reviewed') return 'Reviewed';
-  return 'Pending';
 }
 
 export default function FacultyDashboard() {
@@ -120,304 +111,360 @@ export default function FacultyDashboard() {
   const workloadTotal = Math.max(openCount + reviewed, 1);
   const oldestWait = waitLabel(data?.oldestPendingAt);
 
-  const metrics = [
-    {
-      key: 'pending',
-      label: 'Pending',
-      value: pending,
-      hint: oldestWait || 'Ready to claim and score',
-      icon: Clock3,
-    },
-    {
-      key: 'inReview',
-      label: 'In review',
-      value: inReview,
-      hint: inReview ? 'Claimed by you — finish scoring' : 'Nothing in progress',
-      icon: PenLine,
-    },
-    {
-      key: 'reviewed',
-      label: 'Reviewed',
-      value: reviewed,
-      hint:
-        data?.releasedThisWeek != null
-          ? `${data.releasedThisWeek} band${data.releasedThisWeek === 1 ? '' : 's'} this week`
-          : 'Bands already released',
-      icon: CheckCircle2,
-    },
-    {
-      key: 'unassigned',
-      label: 'Unassigned',
-      value: unassigned,
-      hint: unassigned ? 'Not yet claimed by faculty' : 'Queue is assigned',
-      icon: Inbox,
-    },
-  ];
-
-  const mix = [
-    { key: 'pending', label: 'Pending', value: pending, className: 'bg-amber-400' },
-    { key: 'inReview', label: 'In review', value: inReview, className: 'bg-sky-500' },
-    { key: 'reviewed', label: 'Reviewed', value: reviewed, className: 'bg-emerald-500' },
-  ];
-
   if (loading) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-24" />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
+        <Skeleton className="h-12 rounded-xl bg-[#f0f1f2]" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Skeleton className="h-24 rounded-xl bg-[#f0f1f2]" />
+          <Skeleton className="h-24 rounded-xl bg-[#f0f1f2]" />
+          <Skeleton className="h-24 rounded-xl bg-[#f0f1f2]" />
+          <Skeleton className="h-24 rounded-xl bg-[#f0f1f2]" />
         </div>
-        <Skeleton className="h-72" />
+        <Skeleton className="h-24 rounded-xl bg-[#f0f1f2]" />
+        <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+          <Skeleton className="h-72 rounded-xl bg-[#f0f1f2]" />
+          <Skeleton className="h-72 rounded-xl bg-[#f0f1f2]" />
+        </div>
       </div>
     );
   }
 
+  const mix = [
+    { key: 'pending', label: 'Pending Marking', value: pending, className: 'bg-[#f59e0b]' },
+    { key: 'inReview', label: 'In Progress', value: inReview, className: 'bg-[#1967d2]' },
+    { key: 'reviewed', label: 'Completed', value: reviewed, className: 'bg-[#137333]' },
+  ];
+
   return (
-    <div className="space-y-7">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+    <div className="space-y-6">
+      {/* ── High-Level Enterprise Page Header ── */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e7eb] pb-5">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-            Scoring desk
-          </p>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">
-            Welcome back, {firstName(data?.facultyName)}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Score Writing Part 1 and Part 2 on the four IELTS criteria. Students are notified
-            as soon as a band is released.
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-semibold text-[#1f2328] tracking-tight">
+              Faculty Scoring Desk
+            </h1>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#ceead6] bg-[#e6f4ea] px-2.5 py-0.5 text-[11px] font-semibold text-[#137333]">
+              <span className="size-1.5 rounded-full bg-[#137333]" />
+              Reviewer: {firstName(data?.facultyName)}
+            </span>
+          </div>
+          <p className="text-xs text-[#565b61] mt-0.5">
+            Evaluate IELTS Writing Task 1 and Task 2 submissions with official 4-criterion grading.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="secondary">
-            <Link href="/faculty/results">
-              <Trophy /> Student bands
-            </Link>
-          </Button>
-          <Button asChild>
-            <Link href="/faculty/reviews">
-              <ClipboardList />
-              {openCount ? `Open queue (${openCount})` : 'Open writing queue'}
-            </Link>
-          </Button>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href="/faculty/results"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#dadce0] bg-white px-3.5 text-xs font-medium text-[#3c4043] shadow-2xs hover:bg-[#f8f9fa] hover:text-[#1f2328] transition-colors"
+          >
+            <Trophy className="size-3.5 text-[#5f6368]" />
+            <span>Student Bands</span>
+          </Link>
+
+          <Link
+            href="/faculty/reviews"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#c2e7ff] bg-[#e8f0fe] px-4 text-xs font-semibold text-[#1967d2] shadow-2xs hover:bg-[#d3e3fd] transition-colors"
+          >
+            <ClipboardList className="size-3.5 text-[#1967d2]" />
+            <span>{openCount ? `Review Queue (${openCount})` : 'Writing Queue'}</span>
+          </Link>
         </div>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Faculty metrics">
-        {metrics.map((card) => {
-          const Icon = card.icon;
-          return (
-            <article
-              key={card.key}
-              className="rounded-xl border border-border bg-white p-5 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                    {card.label}
-                  </p>
-                  <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">
-                    {card.value}
-                  </p>
-                </div>
-                <span className="grid size-9 place-items-center rounded-lg bg-secondary text-muted-foreground">
-                  <Icon className="size-4" />
-                </span>
-              </div>
-              <p className="mt-3 text-xs text-muted-foreground">{card.hint}</p>
-            </article>
-          );
-        })}
-      </section>
+      {/* ── 4 Executive KPI Metric Cards (Refined Light Theme) ── */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Card 1: Pending Marking */}
+        <div className="rounded-xl border border-[#feefc3] bg-[#fffdf7] p-4 shadow-2xs hover:border-[#fdd663] transition-all">
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#b06000]">
+              Pending Marking
+            </p>
+            <span className="grid size-6 place-items-center rounded-md bg-[#fef7e0] text-[#b06000]">
+              <Clock3 className="size-3.5" />
+            </span>
+          </div>
+          <p className="mt-1 text-2xl font-bold text-[#b06000]">
+            {pending}
+          </p>
+          <p className="mt-1 text-[11px] text-[#b06000]/80">
+            {oldestWait || 'Ready to claim and evaluate'}
+          </p>
+        </div>
 
-      <section className="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
-        <div className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+        {/* Card 2: In Review */}
+        <div className="rounded-xl border border-[#d2e3fc] bg-[#f8fbff] p-4 shadow-2xs hover:border-[#adc9f9] transition-all">
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1967d2]">
+              Claimed by You
+            </p>
+            <span className="grid size-6 place-items-center rounded-md bg-[#e8f0fe] text-[#1967d2]">
+              <PenLine className="size-3.5" />
+            </span>
+          </div>
+          <p className="mt-1 text-2xl font-bold text-[#1967d2]">
+            {inReview}
+          </p>
+          <p className="mt-1 text-[11px] text-[#1967d2]/80">
+            {inReview ? 'Draft saved — finish marking' : 'No active drafts in progress'}
+          </p>
+        </div>
+
+        {/* Card 3: Completed Bands */}
+        <div className="rounded-xl border border-[#ceead6] bg-[#f6fcf8] p-4 shadow-2xs hover:border-[#a8dab5] transition-all">
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#137333]">
+              Bands Released
+            </p>
+            <span className="grid size-6 place-items-center rounded-md bg-[#e6f4ea] text-[#137333]">
+              <CheckCircle2 className="size-3.5" />
+            </span>
+          </div>
+          <p className="mt-1 text-2xl font-bold text-[#137333]">
+            {reviewed}
+          </p>
+          <p className="mt-1 text-[11px] text-[#137333]/80">
+            {data?.releasedThisWeek != null
+              ? `${data.releasedThisWeek} script${data.releasedThisWeek === 1 ? '' : 's'} graded this week`
+              : 'Official scores published'}
+          </p>
+        </div>
+
+        {/* Card 4: Average Released Band */}
+        <div className="rounded-xl border border-[#e9d5ff] bg-[#faf5ff] p-4 shadow-2xs hover:border-[#d8b4fe] transition-all">
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7e22ce]">
+              Avg Released Band
+            </p>
+            <span className="grid size-6 place-items-center rounded-md bg-[#f3e8ff] text-[#7e22ce]">
+              <Trophy className="size-3.5" />
+            </span>
+          </div>
+          <p className="mt-1 text-2xl font-bold text-[#7e22ce]">
+            {formatBand(data?.averageReleasedBand)}
+          </p>
+          <p className="mt-1 text-[11px] text-[#7e22ce]/80">
+            {unassigned ? `${unassigned} unassigned in pool` : 'Examiner rating standard'}
+          </p>
+        </div>
+      </div>
+
+      {/* ── Workload Breakdown Bar ── */}
+      <div className="rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
           <div>
-            <h2 className="text-base font-semibold">Workload mix</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h2 className="text-xs font-semibold text-[#1f2328]">Review Pipeline Workload</h2>
+            <p className="text-[11px] text-[#565b61]">
               {openCount
-                ? `${openCount} script${openCount === 1 ? '' : 's'} still need a band.`
-                : 'No open scripts. New submissions appear here after students submit Writing.'}
+                ? `${openCount} script${openCount === 1 ? '' : 's'} awaiting grading.`
+                : 'All submissions marked and up to date.'}
               {data?.mocksAwaitingWriting
-                ? ` ${data.mocksAwaitingWriting} mock sitting${data.mocksAwaitingWriting === 1 ? '' : 's'} waiting on Writing.`
+                ? ` ${data.mocksAwaitingWriting} mock exam${data.mocksAwaitingWriting === 1 ? '' : 's'} waiting on Writing.`
                 : ''}
             </p>
           </div>
-          <p className="text-sm tabular-nums text-muted-foreground">
-            Avg released band{' '}
-            <span className="font-semibold text-foreground">
-              {formatBand(data?.averageReleasedBand)}
+          <span className="text-xs font-semibold text-[#1f2328] tabular-nums">
+            Total Handled: {openCount + reviewed}
+          </span>
+        </div>
+
+        <div className="flex h-2 overflow-hidden rounded-full bg-[#f1f3f4]">
+          {mix.map((item) =>
+            item.value ? (
+              <span
+                key={item.key}
+                className={item.className}
+                style={{ width: `${(item.value / workloadTotal) * 100}%` }}
+                title={`${item.label}: ${item.value}`}
+              />
+            ) : null,
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-4 text-xs text-[#565b61]">
+          {mix.map((item) => (
+            <span key={item.key} className="inline-flex items-center gap-1.5">
+              <span className={`size-2 rounded-full ${item.className}`} />
+              {item.label}: <span className="font-semibold text-[#1f2328]">{item.value}</span>
             </span>
-          </p>
+          ))}
         </div>
-        <div className="px-5 pb-5">
-          <div className="flex h-2.5 overflow-hidden rounded-full bg-secondary">
-            {mix.map((item) =>
-              item.value ? (
-                <span
-                  key={item.key}
-                  className={item.className}
-                  style={{ width: `${(item.value / workloadTotal) * 100}%` }}
-                  title={`${item.label}: ${item.value}`}
-                />
-              ) : null,
-            )}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
-            {mix.map((item) => (
-              <span key={item.key} className="inline-flex items-center gap-1.5">
-                <span className={`size-2 rounded-full ${item.className}`} />
-                {item.label} · {item.value}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
-        <Card className="rounded-xl shadow-sm">
-          <CardHeader>
-            <div>
-              <h2 className="font-semibold">Next to score</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Oldest open scripts first. Claim from the queue, then mark the four criteria.
-              </p>
-            </div>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/faculty/reviews">
-                Full queue <ArrowRight />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="p-0">
-            {(data?.queue ?? []).length === 0 ? (
-              <p className="px-5 pb-5 text-sm text-muted-foreground">
-                The writing queue is clear. You will see Part 1 and Part 2 here as soon as
-                students submit.
-              </p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {data.queue.map((row) => (
-                  <li key={row.id}>
-                    <Link
-                      href={`/faculty/reviews/${row.id}`}
-                      className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-secondary/50"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm font-semibold">
-                            {row.student?.fullName}
-                          </p>
-                          <Badge variant={statusVariant(row.status)}>
-                            {statusLabel(row.status)}
-                          </Badge>
-                        </div>
-                        <p className="mt-1 truncate text-xs text-muted-foreground">
-                          {taskLabel(row.taskType)} · {row.wordCount} words ·{' '}
-                          {row.paper?.title}
-                          {row.submittedAt ? ` · ${waitLabel(row.submittedAt)}` : ''}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-sm font-semibold text-primary">
-                        {row.status === 'reviewed' ? 'View' : 'Score'}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-xl shadow-sm">
-          <CardHeader>
-            <div>
-              <h2 className="font-semibold">How writing is scored</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Each criterion is 0–9 in 0.5 steps. The overall band is IELTS-rounded.
-              </p>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {CRITERIA.map((item) => (
-              <div
-                key={item.code}
-                className="rounded-lg border border-border px-4 py-3"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold">{item.title}</p>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {item.code}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.detail}</p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
       </div>
 
-      <Card className="rounded-xl shadow-sm">
-        <CardHeader>
-          <div>
-            <h2 className="font-semibold">Recently released bands</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Scripts you scored. Students see the band on Results as soon as it is saved.
-            </p>
-          </div>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/faculty/reviews?status=reviewed">
-              Reviewed <ArrowRight />
+      {/* ── 2-Column Section: Urgent Queue + Official Rubric Reference ── */}
+      <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+        {/* Urgent Queue Card */}
+        <div className="rounded-xl border border-[#e5e7eb] bg-white shadow-2xs overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#e5e7eb] px-4 py-3 bg-[#f8f9fa]">
+            <div>
+              <h2 className="text-xs font-semibold text-[#1f2328]">High-Priority Queue</h2>
+              <p className="text-[11px] text-[#565b61]">Oldest student submissions ready to score.</p>
+            </div>
+            <Link
+              href="/faculty/reviews"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1967d2] hover:underline"
+            >
+              Full queue <ArrowRight className="size-3" />
             </Link>
-          </Button>
-        </CardHeader>
-        <CardContent className="p-0">
-          {(data?.recentScores ?? []).length === 0 ? (
-            <p className="px-5 pb-5 text-sm text-muted-foreground">
-              No bands released yet. Score a script from the queue to populate this list.
-            </p>
+          </div>
+
+          {(data?.queue ?? []).length === 0 ? (
+            <div className="px-4 py-8 text-center text-xs text-[#565b61]">
+              <Inbox className="mx-auto size-6 text-[#8c8c8c] mb-1.5" />
+              Writing review queue is empty. Submissions will appear as students submit essays.
+            </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="border-y border-border bg-secondary/70 text-[11px] uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th className="px-5 py-3 font-semibold">Student</th>
-                    <th className="px-5 py-3 font-semibold">Paper</th>
-                    <th className="px-5 py-3 font-semibold">Part</th>
-                    <th className="px-5 py-3 font-semibold">Band</th>
-                    <th className="px-5 py-3 font-semibold">Released</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {data.recentScores.map((row) => (
-                    <tr key={row.id} className="hover:bg-secondary/40">
-                      <td className="px-5 py-3">
-                        <Link
-                          href={`/faculty/reviews/${row.id}`}
-                          className="font-semibold hover:underline"
-                        >
-                          {row.student?.fullName}
-                        </Link>
-                        <p className="text-xs text-muted-foreground">{row.student?.email}</p>
-                      </td>
-                      <td className="px-5 py-3 text-muted-foreground">{row.paper?.title}</td>
-                      <td className="px-5 py-3">{taskLabel(row.taskType)}</td>
-                      <td className="px-5 py-3 font-semibold tabular-nums">
-                        {formatBand(row.score?.bandScore)}
-                      </td>
-                      <td className="px-5 py-3 text-muted-foreground">
-                        {formatWhen(row.score?.reviewedAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="divide-y divide-[#f1f3f4]">
+              {data.queue.slice(0, 5).map((row) => (
+                <div
+                  key={row.id}
+                  className="flex items-center justify-between gap-3 p-3.5 hover:bg-[#f8f9fa] transition-colors"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-xs font-semibold text-[#1f2328]">
+                        {row.student?.fullName}
+                      </span>
+                      <span
+                        className={cn(
+                          'inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold border',
+                          row.status === 'pending'
+                            ? 'border-[#feefc3] bg-[#fffdf7] text-[#b06000]'
+                            : 'border-[#d2e3fc] bg-[#f8fbff] text-[#1967d2]',
+                        )}
+                      >
+                        {row.status === 'pending' ? 'Pending' : 'In Review'}
+                      </span>
+                      {row.submittedAt && waitLabel(row.submittedAt) && (
+                        <span className="text-[10.5px] text-[#8c8c8c]">
+                          · {waitLabel(row.submittedAt)}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-[#565b61]">
+                      {taskLabel(row.taskType)} · {row.wordCount} words · {row.paper?.title}
+                    </p>
+                  </div>
+
+                  <Link
+                    href={`/faculty/reviews/${row.id}`}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#c2e7ff] bg-[#e8f0fe] px-3 py-1 text-xs font-semibold text-[#1967d2] hover:bg-[#d3e3fd] transition-colors shadow-2xs"
+                  >
+                    <span>{row.status === 'reviewed' ? 'View' : 'Score'}</span>
+                    <ArrowRight className="size-3" />
+                  </Link>
+                </div>
+              ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+
+        {/* IELTS 4-Criterion Rubric Card */}
+        <div className="rounded-xl border border-[#e5e7eb] bg-white shadow-2xs p-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-3 border-b border-[#f0f1f2]">
+              <div>
+                <h2 className="text-xs font-semibold text-[#1f2328]">IELTS Band Rubric</h2>
+                <p className="text-[11px] text-[#565b61]">4 criteria (0.0–9.0 in 0.5 steps)</p>
+              </div>
+              <Sparkles className="size-3.5 text-[#1967d2]" />
+            </div>
+
+            <div className="mt-3 space-y-2.5">
+              {CRITERIA.map((item) => (
+                <div
+                  key={item.code}
+                  className={cn(
+                    'rounded-lg border border-[#e5e7eb] border-l-3 bg-[#fafafa] p-2.5 transition-colors',
+                    item.color,
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold text-[#1f2328]">{item.title}</p>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#565b61]">
+                      {item.code}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#565b61] leading-relaxed">{item.detail}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-3 rounded-lg border border-[#e5e7eb] bg-[#f8f9fa] p-2.5 text-[11px] text-[#565b61] text-center">
+            Final Overall Band uses official IELTS 0.25 / 0.75 rounding logic.
+          </div>
+        </div>
+      </div>
+
+      {/* ── Recently Released Bands Table ── */}
+      <div className="rounded-xl border border-[#e5e7eb] bg-white shadow-2xs overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[#e5e7eb] px-4 py-3 bg-[#f8f9fa]">
+          <div>
+            <h2 className="text-xs font-semibold text-[#1f2328]">Recently Released Scores</h2>
+            <p className="text-[11px] text-[#565b61]">Scripts you marked and published to candidates.</p>
+          </div>
+          <Link
+            href="/faculty/reviews?status=reviewed"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1967d2] hover:underline"
+          >
+            All reviewed <ArrowRight className="size-3" />
+          </Link>
+        </div>
+
+        {(data?.recentScores ?? []).length === 0 ? (
+          <div className="px-4 py-8 text-center text-xs text-[#565b61]">
+            No scores released yet. Mark a submission from the review queue to populate this table.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#e5e7eb] bg-[#f8f9fa] text-[11px] font-semibold text-[#5f6368]">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold">Student</th>
+                  <th className="px-4 py-2.5 font-semibold">Paper Title</th>
+                  <th className="px-4 py-2.5 font-semibold">Task</th>
+                  <th className="px-4 py-2.5 font-semibold">Band Score</th>
+                  <th className="px-4 py-2.5 font-semibold">Released Date</th>
+                  <th className="px-4 py-2.5 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f1f3f4]">
+                {data.recentScores.map((row) => (
+                  <tr key={row.id} className="hover:bg-[#f8f9fa] transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#1f2328]">{row.student?.fullName}</p>
+                      <p className="text-[11px] text-[#8c8c8c]">{row.student?.email}</p>
+                    </td>
+                    <td className="px-4 py-3 text-[#565b61]">{row.paper?.title}</td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex rounded-full border border-[#e2e4e7] bg-[#f8f9fa] px-2 py-0.5 text-[10px] font-semibold text-[#383d45]">
+                        {row.taskType === 'task2' ? 'Part 2' : 'Part 1'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-bold text-[#137333]">
+                      Band {formatBand(row.score?.bandScore)}
+                    </td>
+                    <td className="px-4 py-3 text-[#5f6368]">
+                      {formatWhen(row.score?.reviewedAt)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={`/faculty/reviews/${row.id}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#dadce0] bg-white px-3 py-1 text-xs font-semibold text-[#1967d2] hover:bg-[#f8f9fa] transition-colors shadow-2xs"
+                      >
+                        View <ArrowRight className="size-3" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,39 +1,52 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import SiteLogo from '@/components/ui/SiteLogo';
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (window.scrollY > 20) {
+        setScrolled(true);
+      } else {
+        setScrolled(false);
+      }
+    };
+
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   return (
     <>
-      {/* Spacer for banner height */}
-      <div style={{ height: 'calc(60px + var(--banner-height))' }} aria-hidden="true" />
+      {/* Spacer for banner and header height */}
+      <div style={{ height: 'calc(64px + var(--banner-height))' }} aria-hidden="true" />
 
-      {/* Fixed Navbar matching Copperlane */}
+      {/* Fixed Navbar Container */}
       <div
-        className="fixed right-0 left-0 z-50 flex justify-center px-4"
+        className="fixed right-0 left-0 z-50 flex justify-center px-4 transition-all duration-300"
         style={{ top: 'var(--banner-height)' }}
       >
         <nav
-          className="transition-all duration-300 ease-out bg-[#FAF7F2]/90 backdrop-blur-sm"
+          className={`transition-all duration-300 ease-out ${
+            scrolled || mobileMenuOpen
+              ? 'bg-[#FAF7F2]/80 backdrop-blur-md border border-[#2C2B29]/10 shadow-[0_8px_30px_rgb(0,0,0,0.06)] rounded-2xl mt-2 py-3 px-6'
+              : 'bg-transparent border border-transparent shadow-none rounded-none mt-0 py-4 px-6'
+          }`}
           style={{
             width: '100%',
             maxWidth: 'var(--max-width)',
-            marginTop: 0,
-            padding: '16px 24px',
-            borderRadius: 0,
-            borderWidth: '1px',
-            borderStyle: 'solid',
-            borderColor: 'transparent',
           }}
         >
           <div className="flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr]">
             <Link className="flex items-center" aria-label="PrepPath home" href="/">
-              <SiteLogo height={38} priority />
+              <SiteLogo height={36} priority />
             </Link>
 
             <div className="hidden items-center transition-all duration-300 lg:flex" style={{ gap: '32px' }}>
@@ -90,7 +103,7 @@ export default function Header() {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="text-ink hover:text-accent focus-visible:outline-accent flex size-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
+                className="text-ink hover:text-accent focus-visible:outline-accent flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
                 aria-label="Open menu"
                 aria-expanded={mobileMenuOpen}
               >
@@ -114,23 +127,23 @@ export default function Header() {
 
           {/* Mobile dropdown */}
           {mobileMenuOpen && (
-            <div className="border-charcoal/10 flex flex-col border-t pt-4 lg:hidden">
+            <div className="border-charcoal/10 mt-3 flex flex-col border-t pt-4 lg:hidden">
               <a
-                className="text-ink hover:text-accent focus-visible:outline-accent py-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="text-ink hover:text-accent focus-visible:outline-accent py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                 href="#features"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Features
               </a>
               <a
-                className="text-ink hover:text-accent focus-visible:outline-accent py-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="text-ink hover:text-accent focus-visible:outline-accent py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                 href="#features"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 CBT Engine
               </a>
               <a
-                className="text-ink hover:text-accent focus-visible:outline-accent py-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="text-ink hover:text-accent focus-visible:outline-accent py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                 href="#contact"
                 onClick={() => setMobileMenuOpen(false)}
               >
@@ -139,7 +152,7 @@ export default function Header() {
               <Link
                 href="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="bg-charcoal text-paper hover:bg-accent focus-visible:outline-accent mt-3 inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-base font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="bg-charcoal text-paper hover:bg-accent focus-visible:outline-accent mt-3 inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 Launch Free Test
                 <svg

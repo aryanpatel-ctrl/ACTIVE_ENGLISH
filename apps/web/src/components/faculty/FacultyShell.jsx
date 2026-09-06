@@ -7,13 +7,17 @@ import {
   Bell,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Key,
+  LayoutDashboard,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  PenLine,
   Search,
   Settings,
+  UserRound,
   X,
 } from 'lucide-react';
 import { UserRole } from '@ielts/shared';
@@ -24,8 +28,25 @@ import SiteLogo from '@/components/ui/SiteLogo';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSessionGuard } from '@/hooks/useSessionGuard';
 
+const navSections = [
+  {
+    title: 'FACULTY WORKSPACE',
+    items: [
+      { href: '/faculty', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+      { href: '/faculty/reviews', label: 'Writing Queue', icon: ClipboardList, exact: false },
+      { href: '/faculty/results', label: 'Student Bands', icon: PenLine, exact: false },
+    ],
+  },
+  {
+    title: 'ACCOUNT',
+    items: [
+      { href: '/faculty/profile', label: 'Profile Settings', icon: UserRound, exact: true },
+    ],
+  },
+];
+
 function navIsActive(item, pathname) {
-  if (item.exact || item.href === '/admin' || item.href === '/student' || item.href === '/faculty') {
+  if (item.exact || item.href === '/faculty' || item.href === '/faculty/profile') {
     return pathname === item.href;
   }
   return pathname.startsWith(item.href);
@@ -66,13 +87,13 @@ export default function FacultyShell({ children }) {
     };
   }, [router]);
 
-  const current = useMemo(
-    () =>
-      [...facultyNavigation]
-        .reverse()
-        .find((item) => navIsActive(item, pathname)),
-    [pathname],
-  );
+  const current = useMemo(() => {
+    for (const section of navSections) {
+      const match = section.items.find((item) => navIsActive(item, pathname));
+      if (match) return match;
+    }
+    return null;
+  }, [pathname]);
 
   const handleLogout = async () => {
     await logoutRequest();
@@ -99,7 +120,7 @@ export default function FacultyShell({ children }) {
       {/* ── Top Section (Back Link / Collapse Toggle + Nav Links) ── */}
       <div className="overflow-y-auto overflow-x-hidden">
         {/* Top Back Link matching Student shell */}
-        <div className={cn('pt-3 px-2.5 pb-1 flex items-center justify-between', collapsed && 'px-1.5 justify-center')}>
+        <div className={cn('pt-3 px-2.5 pb-1', collapsed && 'px-1.5 flex justify-center')}>
           {collapsed ? (
             <button
               type="button"
@@ -112,62 +133,55 @@ export default function FacultyShell({ children }) {
           ) : (
             <Link
               href="/faculty"
-              className="flex items-center gap-2 rounded-lg px-2 py-1 text-[13.5px] font-normal text-[#383d45] hover:bg-[#eaebeb] transition-colors"
+              className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13.5px] font-normal text-[#383d45] hover:bg-[#eaebeb] transition-colors"
             >
               <ChevronLeft className="size-4 text-[#565b61] shrink-0" />
-              <span className="truncate">Faculty Dashboard</span>
+              <span className="truncate">Faculty Desk</span>
             </Link>
-          )}
-
-          {!collapsed && (
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed(true)}
-              className="hidden md:flex size-8 items-center justify-center rounded-lg text-[#565b61] hover:bg-[#eaebeb] transition-colors"
-              title="Collapse sidebar"
-            >
-              <PanelLeftClose className="size-3.5" />
-            </button>
           )}
         </div>
 
-        {/* ── Navigation Items ── */}
-        <div className={cn('space-y-1 px-2 py-2', collapsed && 'px-1.5 space-y-2')}>
-          {!collapsed && (
-            <p className="px-3 pb-0.5 pt-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#71767d] truncate">
-              FACULTY DESK
-            </p>
-          )}
-          {facultyNavigation.map((item) => {
-            const Icon = item.icon;
-            const active = navIsActive(item, pathname);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                title={collapsed ? item.label : undefined}
-                className={cn(
-                  'group flex items-center rounded-xl text-[13.5px] transition-colors',
-                  collapsed
-                    ? 'size-9 mx-auto justify-center'
-                    : 'h-[38px] gap-3 px-3',
-                  active
-                    ? 'bg-[#e8eaeb] text-[#1f2328] font-medium shadow-2xs'
-                    : 'text-[#383d45] font-normal hover:bg-[#eaebec] hover:text-[#1f2328]',
-                )}
-              >
-                <Icon
-                  className={cn(
-                    'size-4 shrink-0',
-                    active ? 'text-[#1f2328]' : 'text-[#4a4f57] group-hover:text-[#1f2328]',
-                  )}
-                  strokeWidth={1.8}
-                />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </Link>
-            );
-          })}
+        {/* ── Navigation Sections ── */}
+        <div className={cn('space-y-3 px-2 py-1', collapsed && 'px-1.5 space-y-2')}>
+          {navSections.map((sec) => (
+            <div key={sec.title} className="space-y-0.5">
+              {!collapsed && (
+                <p className="px-3 pb-0.5 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-[#71767d] truncate">
+                  {sec.title}
+                </p>
+              )}
+              {sec.items.map((item) => {
+                const Icon = item.icon;
+                const active = navIsActive(item, pathname);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    title={collapsed ? item.label : undefined}
+                    className={cn(
+                      'group flex items-center rounded-xl text-[13.5px] transition-colors',
+                      collapsed
+                        ? 'size-9 mx-auto justify-center'
+                        : 'h-[38px] gap-3 px-3',
+                      active
+                        ? 'bg-[#e8eaeb] text-[#1f2328] font-medium shadow-2xs'
+                        : 'text-[#383d45] font-normal hover:bg-[#eaebec] hover:text-[#1f2328]',
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        'size-4 shrink-0',
+                        active ? 'text-[#1f2328]' : 'text-[#4a4f57] group-hover:text-[#1f2328]',
+                      )}
+                      strokeWidth={1.8}
+                    />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
 
@@ -229,38 +243,34 @@ export default function FacultyShell({ children }) {
         {/* User Account Pill */}
         {collapsed ? (
           <span
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-[#1f2328] text-xs font-semibold text-white shadow-2xs"
-            title={`${user.fullName} (Faculty Member)`}
+            className="grid size-7 place-items-center rounded-full bg-[#1f2328] text-[10px] font-bold text-white shadow-2xs ring-2 ring-[#1f2328]/20 cursor-pointer"
+            title={`${user.fullName} (Faculty Reviewer)`}
           >
             {user.fullName
               .split(/\s+/)
-              .slice(0, 2)
+              .slice(0, 1)
               .map((part) => part[0])
               .join('')
               .toUpperCase()}
           </span>
         ) : (
-          <div className="flex items-center gap-2.5 rounded-xl border border-[#d8dce0] bg-white px-3 py-2 shadow-2xs">
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#1f2328] text-xs font-semibold text-white">
-              {user.fullName
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((part) => part[0])
-                .join('')
-                .toUpperCase()}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-[#1f2328]">{user.fullName}</p>
-              <p className="truncate text-[10.5px] text-[#71767d]">Faculty Reviewer</p>
+          <div className="flex h-11 items-center justify-between rounded-xl border border-[#d8dce0] bg-white px-2.5 shadow-2xs">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#1f2328] text-[10px] font-bold text-white shadow-2xs ring-2 ring-[#1f2328]/20">
+                {user.fullName
+                  .split(/\s+/)
+                  .slice(0, 1)
+                  .map((part) => part[0])
+                  .join('')
+                  .toUpperCase()}
+              </span>
+              <span className="truncate text-[12.5px] font-normal text-[#1f2328]">
+                {user.fullName}
+              </span>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="text-[#71767d] hover:text-rose-600 transition-colors"
-              title="Log out"
-            >
-              <LogOut className="size-3.5" />
-            </button>
+            <span className="ml-1 shrink-0 text-[11px] font-medium text-[#565b61]">
+              FACULTY
+            </span>
           </div>
         )}
       </div>
@@ -268,88 +278,83 @@ export default function FacultyShell({ children }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-[#1f2328]">
-      {/* Desktop Fixed Sidebar */}
+    <div className="min-h-screen bg-white text-[#1f2328]">
+      {/* ── Desktop Sidebar (Dynamic Width: 220px expanded, 56px collapsed) ── */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 hidden border-r border-[#e5e7eb] bg-[#f8f9fa] transition-[width] duration-200 ease-in-out md:block overflow-hidden',
-          sidebarCollapsed ? 'w-[56px]' : 'w-[230px]',
+          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-[#e2e4e7] bg-[#f8f9fa] overflow-hidden transition-all duration-200 md:flex',
+          sidebarCollapsed ? 'w-[56px]' : 'w-[220px]',
         )}
       >
         {renderSidebar(sidebarCollapsed)}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* ── Mobile Sidebar Overlay ── */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <button
             type="button"
-            className="absolute inset-0 bg-black/30 backdrop-blur-xs"
+            className="absolute inset-0 bg-black/40 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
-            aria-label="Close navigation"
+            aria-label="Close menu"
           />
-          <aside className="relative flex h-full w-[min(86vw,260px)] flex-col bg-[#f8f9fa] shadow-2xl">
+          <aside className="relative flex h-full w-[240px] flex-col border-r border-[#e2e4e7] bg-[#f8f9fa] shadow-xl overflow-hidden">
             {renderSidebar(false)}
           </aside>
         </div>
       )}
 
-      {/* Main Canvas Area */}
+      {/* ── Main Content Area (Dynamic Left Padding: 220px vs 56px) ── */}
       <div
         className={cn(
-          'transition-[padding] duration-200 ease-in-out',
-          sidebarCollapsed ? 'md:pl-[56px]' : 'md:pl-[230px]',
+          'transition-all duration-200',
+          sidebarCollapsed ? 'md:pl-[56px]' : 'md:pl-[220px]',
         )}
       >
-        {/* Top Header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#e5e7eb] bg-white/95 px-4 backdrop-blur md:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        {/* ── Header Bar ── */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#e2e4e7] bg-white px-4 md:px-8">
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
-              className="flex size-8 items-center justify-center rounded-lg text-[#565b61] hover:bg-[#eaebeb] md:hidden"
-              aria-label="Open navigation"
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                  setMobileOpen(true);
+                } else {
+                  setSidebarCollapsed((prev) => !prev);
+                }
+              }}
+              className="flex size-8 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
+              title="Toggle sidebar"
             >
-              <Menu className="size-5" />
+              <Menu className="size-4" />
             </button>
 
-            {sidebarCollapsed && (
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed(false)}
-                className="hidden md:flex size-8 items-center justify-center rounded-lg text-[#565b61] hover:bg-[#eaebeb] transition-colors"
-                title="Expand sidebar"
-              >
-                <PanelLeftOpen className="size-4" />
-              </button>
-            )}
-
-            <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="hidden text-[#71767d] sm:inline">Faculty</span>
-              <ChevronRight className="hidden size-3.5 text-[#a8adb3] sm:block" />
+            <div className="flex min-w-0 items-center gap-2 text-xs">
+              <span className="hidden text-[#71767d] sm:inline">Faculty Desk</span>
+              <ChevronRight className="hidden size-3 text-[#a8adb3] sm:block" />
               <span className="truncate font-semibold text-[#1f2328]">
                 {current?.label ?? 'Dashboard'}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 sm:inline-flex">
-              <span className="size-1.5 rounded-full bg-emerald-500" />
-              Reviewer active
+          <div className="flex items-center gap-2.5">
+            <span className="hidden items-center gap-1.5 rounded-full border border-[#d1fae5] bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-semibold text-[#065f46] sm:inline-flex">
+              <span className="size-1.5 animate-pulse rounded-full bg-[#10b981]" />
+              Official Examiner Desk
             </span>
-            <button
-              type="button"
-              className="flex size-8 items-center justify-center rounded-xl border border-[#d8dce0] bg-white text-[#4a4f57] hover:bg-[#f3f4f6] hover:text-[#1f2328] transition-colors shadow-2xs"
-              title="Notifications"
+            <Link
+              href="/faculty/reviews"
+              className="hidden items-center gap-1 rounded-full border border-[#dadce0] bg-white px-3 py-1 text-xs font-medium text-[#3c4043] shadow-2xs hover:bg-[#f8f9fa] transition-colors sm:inline-flex"
             >
-              <Bell className="size-4" />
-            </button>
+              <Search className="size-3 text-[#5f6368]" />
+              <span>Reviews</span>
+            </Link>
           </div>
         </header>
 
-        {/* Page Content Container */}
-        <main className="mx-auto w-full max-w-7xl p-4 md:p-8">{children}</main>
+        {/* ── Body Canvas ── */}
+        <main className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8">{children}</main>
       </div>
     </div>
   );

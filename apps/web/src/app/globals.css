@@ -54,7 +54,7 @@
 :root {
   --max-width-content: 72rem;
   --max-width: 72rem;
-  --banner-height: 40px;
+  --banner-height: 10px;
   --color-sand: #FAF7F2;
   --color-paper: #FFFFFF;
   --color-cream: #EAE4DC;
@@ -122,4 +122,13 @@ a,
 .container {
   width: min(1060px, calc(100% - 48px));
   margin: 0 auto;
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
 }
