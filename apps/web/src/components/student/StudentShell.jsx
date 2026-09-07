@@ -23,6 +23,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
+import { UserRole } from '@ielts/shared';
 import { fetchMe, getStoredAuth, logoutRequest } from '@/lib/auth-client';
 import { cn } from '@/lib/cn';
 import { Skeleton } from '@/components/ui/skeleton';
