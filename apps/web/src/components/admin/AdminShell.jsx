@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { UserRole } from '@ielts/shared';
 import { adminNavGroups, adminNavigation } from '@/config/admin-navigation';
-import { fetchMe, logoutRequest } from '@/lib/auth-client';
+import { fetchMe, getStoredAuth, logoutRequest } from '@/lib/auth-client';
 import { cn } from '@/lib/cn';
 import SiteLogo from '@/components/ui/SiteLogo';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -34,8 +34,16 @@ function navIsActive(item, pathname) {
 export default function AdminShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState(null);
-  const [ready, setReady] = useState(false);
+  const [user, setUser] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const stored = getStoredAuth();
+    return stored?.user && stored.user.role === UserRole.ADMIN ? stored.user : null;
+  });
+  const [ready, setReady] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const stored = getStoredAuth();
+    return Boolean(stored?.user && stored.user.role === UserRole.ADMIN);
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -54,9 +62,13 @@ export default function AdminShell({ children }) {
         }
         setUser(me);
         setReady(true);
-      } catch {
-        await logoutRequest();
-        if (!cancelled) router.replace('/login');
+      } catch (err) {
+        if (cancelled) return;
+        const stored = getStoredAuth();
+        if (!stored?.user || stored.user.role !== UserRole.ADMIN) {
+          await logoutRequest();
+          if (!cancelled) router.replace('/login');
+        }
       }
     }
 

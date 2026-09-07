@@ -75,11 +75,12 @@ function withCsrfHeaders(headers = {}, csrfToken) {
 }
 
 export async function loginRequest(email, password) {
+  const normalizedEmail = (email || '').trim().toLowerCase();
   const response = await fetch(`${getApiBaseUrl()}/api/auth/login`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email: normalizedEmail, password }),
   });
 
   const data = await response.json().catch(() => ({}));

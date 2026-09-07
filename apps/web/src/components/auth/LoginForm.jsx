@@ -19,15 +19,17 @@ export default function LoginForm() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (pending) return;
     setPending(true);
 
     try {
       const result = await loginRequest(email, password);
       storeAuth(result);
-      router.replace(portalPathForRole(result.user.role));
+      const targetUrl = portalPathForRole(result.user.role);
+      // Hard navigation ensures clean cookie context and avoids client-side router race conditions
+      window.location.href = targetUrl;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Login failed');
-    } finally {
       setPending(false);
     }
   };
