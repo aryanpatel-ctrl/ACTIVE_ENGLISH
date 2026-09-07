@@ -1,17 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Clock, FileText, Play } from 'lucide-react';
+import { ArrowRight, Clock, FileText, LayoutGrid, List, Play } from 'lucide-react';
 import { listStudentAssignments } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import { cn } from '@/lib/cn';
+import DataTable from '@/components/ui/DataTable';
 import { formatBand, getMockWindow, mockBadge } from './student-utils';
 
 export default function StudentMocks() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
+  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -39,16 +42,134 @@ export default function StudentMocks() {
     };
   }, []);
 
+  const columns = useMemo(
+    () => [
+      {
+        key: 'title',
+        header: 'Test Name',
+        render: (row) => {
+          const windowState = getMockWindow(row.mockTest, now);
+          return (
+            <div>
+              <Link
+                href={`/student/mocks/${row.id}`}
+                className="font-semibold text-[#1967d2] hover:underline"
+              >
+                {row.mockTest?.title || 'Mock Test'}
+              </Link>
+              <p className="mt-0.5 text-[11px] text-[#5f6368]">
+                Status: {row.mockTest?.status || 'Active'}
+                {windowState.opensAt
+                  ? ` · Opens ${new Date(windowState.opensAt).toLocaleDateString()}`
+                  : ''}
+              </p>
+            </div>
+          );
+        },
+      },
+      {
+        key: 'scores',
+        header: 'Scores (R / L / W)',
+        render: (row) => (
+          <span className="text-[#383d45]">
+            R: {formatBand(row.readingBandScore)} · L: {formatBand(row.listeningBandScore)} · W: {formatBand(row.writingBandScore)}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        render: (row) => {
+          const badge = mockBadge(row, now);
+          return (
+            <span
+              className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badge.tone}`}
+            >
+              {badge.label}
+            </span>
+          );
+        },
+      },
+      {
+        key: 'overall',
+        header: 'Overall Band',
+        render: (row) =>
+          row.overallBandScore != null ? (
+            <span className="font-bold text-[#137333]">
+              Band {formatBand(row.overallBandScore)}
+            </span>
+          ) : (
+            <span className="text-[#8c8c8c]">—</span>
+          ),
+      },
+      {
+        key: 'action',
+        header: 'Action',
+        align: 'right',
+        render: (row) => (
+          <Link
+            href={`/student/mocks/${row.id}`}
+            className="inline-flex items-center gap-1 rounded-full border border-[#c2e7ff] bg-[#e8f0fe] px-3 py-1 text-xs font-semibold text-[#1967d2] hover:bg-[#d3e3fd] transition-colors shadow-2xs"
+          >
+            Enter Exam <ArrowRight className="size-3" />
+          </Link>
+        ),
+      },
+    ],
+    [now],
+  );
+
   return (
     <div className="space-y-6">
       {/* ── Page Header ── */}
-      <div className="border-b border-[#e5e7eb] pb-5">
-        <h1 className="text-xl font-semibold text-[#1f2328] tracking-tight">
-          Assigned Mock Exams
-        </h1>
-        <p className="text-xs text-[#565b61] mt-0.5">
-          Official Cambridge full-format exam assignments with Reading, Listening, and Writing modules.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e7eb] pb-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-semibold text-[#1f2328] tracking-tight">
+              Assigned Mock Exams
+            </h1>
+            <span className="rounded-full border border-[#d2e3fc] bg-[#e8f0fe] px-2.5 py-0.5 text-[11px] font-semibold text-[#1967d2]">
+              {items.length} {items.length === 1 ? 'Exam' : 'Exams'}
+            </span>
+          </div>
+          <p className="text-xs text-[#565b61] mt-0.5">
+            Official Cambridge full-format exam assignments with Reading, Listening, and Writing modules.
+          </p>
+        </div>
+
+        {/* View Switcher Toggle */}
+        {items.length > 0 && (
+          <div className="flex items-center gap-1 rounded-lg border border-[#dadce0] bg-[#f8f9fa] p-0.5 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={cn(
+                'flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+                viewMode === 'cards'
+                  ? 'bg-white text-[#1967d2] font-semibold shadow-2xs border border-[#dadce0]'
+                  : 'text-[#5f6368] hover:text-[#1f2328]',
+              )}
+              title="Cards view"
+            >
+              <LayoutGrid className="size-3.5" />
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={cn(
+                'flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+                viewMode === 'table'
+                  ? 'bg-white text-[#1967d2] font-semibold shadow-2xs border border-[#dadce0]'
+                  : 'text-[#5f6368] hover:text-[#1f2328]',
+              )}
+              title="Table view"
+            >
+              <List className="size-3.5" />
+              <span>Table</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {loading ? (
@@ -76,7 +197,7 @@ export default function StudentMocks() {
         </div>
       ) : null}
 
-      {!loading && items.length > 0 ? (
+      {!loading && items.length > 0 && viewMode === 'cards' && (
         <div className="space-y-3">
           {items.map((row) => {
             const windowState = getMockWindow(row.mockTest, now);
@@ -92,10 +213,10 @@ export default function StudentMocks() {
                       href={`/student/mocks/${row.id}`}
                       className="text-sm font-semibold text-[#2563eb] hover:underline"
                     >
-                      {row.mockTest.title}
+                      {row.mockTest?.title || 'Mock Test'}
                     </Link>
                     <p className="mt-0.5 text-xs text-[#6b7280]">
-                      Status: {row.mockTest.status}
+                      Status: {row.mockTest?.status || 'Active'}
                       {windowState.opensAt
                         ? ` · Opens ${new Date(windowState.opensAt).toLocaleString()}`
                         : ''}
@@ -145,7 +266,15 @@ export default function StudentMocks() {
             );
           })}
         </div>
-      ) : null}
+      )}
+
+      {!loading && items.length > 0 && viewMode === 'table' && (
+        <DataTable
+          columns={columns}
+          data={items}
+          pagination={{ pageSize: 10, pageSizeOptions: [5, 10, 20] }}
+        />
+      )}
     </div>
   );
 }
