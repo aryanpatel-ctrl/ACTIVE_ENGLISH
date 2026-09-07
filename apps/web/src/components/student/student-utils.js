@@ -142,3 +142,109 @@ export function getMockWindow(mockTest, now = Date.now()) {
 
   return { canStart: true, opensAt, closesAt, reason: null };
 }
+
+/**
+ * Extract volume number and test number for Cambridge and other IELTS series
+ * to enable descending chronological sorting (Cam 21 -> 20 -> 19 -> ... -> 1).
+ */
+export function parsePaperSortKey(title = '') {
+  const t = (title || '').trim().toLowerCase();
+
+  // 1. Cambridge IELTS {volume} ... Test {test}
+  const camMatch =
+    t.match(/cambridge\s*(?:ielts)?\s*(\d+).*?test\s*(\d+)/i) ||
+    t.match(/cam\s*(\d+).*?test\s*(\d+)/i) ||
+    t.match(/cambridge\s*(?:ielts)?\s*(\d+)/i);
+
+  if (camMatch) {
+    const volume = parseInt(camMatch[1], 10) || 0;
+    const test = camMatch[2] ? parseInt(camMatch[2], 10) : 0;
+    return {
+      seriesPriority: 1,
+      volume,
+      test,
+      title: t,
+    };
+  }
+
+  // 2. IELTS Practice Plus {volume} ... Test {test}
+  const plusMatch =
+    t.match(/plus\s*(\d+).*?test\s*(\d+)/i) ||
+    t.match(/plus\s*(\d+)/i);
+
+  if (plusMatch) {
+    const volume = parseInt(plusMatch[1], 10) || 0;
+    const test = plusMatch[2] ? parseInt(plusMatch[2], 10) : 0;
+    return {
+      seriesPriority: 2,
+      volume,
+      test,
+      title: t,
+    };
+  }
+
+  // 3. Fallback: extract any numbers in title
+  const numMatch = t.match(/(\d+)/);
+  const num = numMatch ? parseInt(numMatch[1], 10) : 0;
+  return {
+    seriesPriority: 3,
+    volume: num,
+    test: 0,
+    title: t,
+  };
+}
+
+export function comparePapers(a, b) {
+  const keyA = parsePaperSortKey(a?.title || '');
+  const keyB = parsePaperSortKey(b?.title || '');
+
+  // 1. Series priority (Cambridge first, then Plus, then others)
+  if (keyA.seriesPriority !== keyB.seriesPriority) {
+    return keyA.seriesPriority - keyB.seriesPriority;
+  }
+
+  // 2. Volume in DESCENDING order (e.g. Cambridge 21 before 20 before 19)
+  if (keyA.volume !== keyB.volume) {
+    return keyB.volume - keyA.volume;
+  }
+
+  // 3. Test number in ASCENDING order (Test 1 before Test 2 within same volume)
+  if (keyA.test !== keyB.test) {
+    return keyA.test - keyB.test;
+  }
+
+  // 4. Fallback alphabetical
+  return (a?.title || '').localeCompare(b?.title || '');
+}
+
+export function sortPapers(papers = []) {
+  return [...papers].sort(comparePapers);
+}
+
+export function extractSeries(title = '') {
+  if (!title) return 'Practice Paper';
+  if (title.toLowerCase().includes('plus 3')) return 'Plus 3';
+  if (title.toLowerCase().includes('plus 2')) return 'Plus 2';
+  if (title.toLowerCase().includes('plus 1')) return 'Plus 1';
+  if (title.toLowerCase().includes('cambridge')) {
+    const match = title.match(/cambridge\s*(?:ielts)?\s*(\d+)/i);
+    return match ? `Cam ${match[1]}` : 'Cambridge';
+  }
+  return 'Cambridge';
+}
+
+export function sortSeriesList(seriesArray = []) {
+  return [...seriesArray].sort((a, b) => {
+    const numA = parseInt(a.match(/\d+/)?.[0] || '0', 10);
+    const numB = parseInt(b.match(/\d+/)?.[0] || '0', 10);
+    const isCamA = a.toLowerCase().includes('cam');
+    const isCamB = b.toLowerCase().includes('cam');
+
+    if (isCamA && isCamB) {
+      return numB - numA; // Cam 21 before Cam 20
+    }
+    if (isCamA) return -1;
+    if (isCamB) return 1;
+    return numB - numA;
+  });
+}

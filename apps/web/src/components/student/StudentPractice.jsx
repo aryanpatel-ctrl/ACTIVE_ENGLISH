@@ -25,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import DataTable from '@/components/ui/DataTable';
-import { formatBand } from './student-utils';
+import { extractSeries, formatBand, sortPapers, sortSeriesList } from './student-utils';
 
 const STATUS_FILTERS = [
   { id: 'all', label: 'All Papers' },
@@ -68,18 +68,6 @@ function formatWhen(value) {
   }).format(new Date(value));
 }
 
-function extractSeries(title) {
-  if (!title) return 'Practice Paper';
-  if (title.toLowerCase().includes('plus 3')) return 'Plus 3';
-  if (title.toLowerCase().includes('plus 2')) return 'Plus 2';
-  if (title.toLowerCase().includes('plus 1')) return 'Plus 1';
-  if (title.toLowerCase().includes('cambridge')) {
-    const match = title.match(/cambridge\s*(\d+)/i);
-    return match ? `Cam ${match[1]}` : 'Cambridge';
-  }
-  return 'Cambridge';
-}
-
 export default function StudentPractice({ skill = 'reading' }) {
   const router = useRouter();
   const listening = skill === 'listening';
@@ -97,7 +85,7 @@ export default function StudentPractice({ skill = 'reading' }) {
       setLoading(true);
       try {
         const data = await listStudentPracticePapers(skill);
-        if (!cancelled) setItems(data.items ?? []);
+        if (!cancelled) setItems(sortPapers(data.items ?? []));
       } catch (err) {
         if (!cancelled) {
           toast.error(err instanceof Error ? err.message : 'Failed to load practice papers');
@@ -127,12 +115,12 @@ export default function StudentPractice({ skill = 'reading' }) {
   const seriesList = useMemo(() => {
     const set = new Set();
     items.forEach((p) => set.add(extractSeries(p.title)));
-    return Array.from(set);
+    return sortSeriesList(Array.from(set));
   }, [items]);
 
   // Filtered items
   const visible = useMemo(() => {
-    return items.filter((paper) => {
+    const filtered = items.filter((paper) => {
       const state = paperState(paper);
       const matchesStatus = statusFilter === 'all' || state.key === statusFilter;
       const matchesSeries = seriesFilter === 'all' || extractSeries(paper.title) === seriesFilter;
@@ -143,6 +131,7 @@ export default function StudentPractice({ skill = 'reading' }) {
           .includes(query.trim().toLowerCase());
       return matchesStatus && matchesSeries && matchesQuery;
     });
+    return sortPapers(filtered);
   }, [items, statusFilter, seriesFilter, query]);
 
   const columns = useMemo(

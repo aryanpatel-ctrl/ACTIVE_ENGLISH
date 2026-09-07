@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import DataTable from '@/components/ui/DataTable';
-import { formatBand } from './student-utils';
+import { extractSeries, formatBand, sortPapers } from './student-utils';
 
 const STATUS_FILTERS = [
   { id: 'all', label: 'All Papers' },
@@ -76,18 +76,6 @@ function formatWhen(value) {
   }).format(new Date(value));
 }
 
-function extractSeries(title) {
-  if (!title) return 'Practice Paper';
-  if (title.toLowerCase().includes('plus 3')) return 'Plus 3';
-  if (title.toLowerCase().includes('plus 2')) return 'Plus 2';
-  if (title.toLowerCase().includes('plus 1')) return 'Plus 1';
-  if (title.toLowerCase().includes('cambridge')) {
-    const match = title.match(/cambridge\s*(\d+)/i);
-    return match ? `Cam ${match[1]}` : 'Cambridge';
-  }
-  return 'Cambridge';
-}
-
 export default function StudentWritingPractice() {
   const router = useRouter();
   const [items, setItems] = useState([]);
@@ -103,7 +91,7 @@ export default function StudentWritingPractice() {
       setLoading(true);
       try {
         const data = await listStudentPracticePapers('writing');
-        if (!cancelled) setItems(data.items ?? []);
+        if (!cancelled) setItems(sortPapers(data.items ?? []));
       } catch (err) {
         if (!cancelled) {
           toast.error(err instanceof Error ? err.message : 'Failed to load writing papers');
@@ -120,12 +108,13 @@ export default function StudentWritingPractice() {
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return items.filter((paper) => {
+    const filtered = items.filter((paper) => {
       const state = paperState(paper);
       if (statusFilter !== 'all' && state.key !== statusFilter) return false;
       if (!needle) return true;
       return String(paper.title || '').toLowerCase().includes(needle);
     });
+    return sortPapers(filtered);
   }, [items, statusFilter, query]);
 
   const columns = useMemo(
