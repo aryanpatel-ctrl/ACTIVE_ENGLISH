@@ -7,44 +7,15 @@ import { portalPathForRole } from '@ielts/shared';
 import { loginRequest, storeAuth } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import SiteLogo from '@/components/ui/SiteLogo';
-import { ArrowLeft, Check, Eye, EyeOff, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
-import { cn } from '@/lib/cn';
-
-const DEMO_ACCOUNTS = [
-  {
-    id: 'student',
-    label: 'Student',
-    email: 'student@preppath.in',
-    password: 'Student123!',
-  },
-  {
-    id: 'admin',
-    label: 'Admin',
-    email: 'admin@preppath.in',
-    password: 'Admin123!',
-  },
-  {
-    id: 'faculty',
-    label: 'Faculty',
-    email: 'faculty@preppath.in',
-    password: 'Faculty123!',
-  },
-];
+import { ArrowLeft, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
 export default function LoginForm() {
   const router = useRouter();
-  const [demoRole, setDemoRole] = useState('student');
-  const [email, setEmail] = useState(DEMO_ACCOUNTS[0].email);
-  const [password, setPassword] = useState(DEMO_ACCOUNTS[0].password);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [pending, setPending] = useState(false);
-
-  const selectDemoRole = (account) => {
-    setDemoRole(account.id);
-    setEmail(account.email);
-    setPassword(account.password);
-  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -92,36 +63,8 @@ export default function LoginForm() {
             Sign in to your portal.
           </h1>
           <p className="mt-1 text-xs text-[#6E6A63]">
-            Welcome back! Select a demo role or enter your credentials.
+            Welcome back! Please enter your credentials to access your dashboard.
           </p>
-        </div>
-
-        {/* Demo Role Switcher Pills */}
-        <div className="mb-5 space-y-1.5">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-[#6E6A63]">
-            Quick Demo Accounts
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            {DEMO_ACCOUNTS.map((account) => {
-              const selected = demoRole === account.id;
-              return (
-                <button
-                  key={account.id}
-                  type="button"
-                  onClick={() => selectDemoRole(account)}
-                  className={cn(
-                    'flex items-center justify-center gap-1 rounded-full py-1.5 text-xs font-medium transition-all border',
-                    selected
-                      ? 'bg-[#2C2B29] text-white border-[#2C2B29] shadow-xs'
-                      : 'bg-[#FAF7F2] text-[#2C2B29] border-[#EAE4DC] hover:bg-[#EAE4DC]',
-                  )}
-                >
-                  {selected && <Check className="size-3" />}
-                  <span>{account.label}</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Form */}

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ChevronLeft, ChevronRight, FileText, Trophy } from 'lucide-react';
+import { ArrowRight, FileText, Trophy } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -18,9 +18,8 @@ import { getStudentProgress, listStudentAssignments } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import DataTable from '@/components/ui/DataTable';
 import { formatBand, mockBadge } from './student-utils';
-
-const HISTORY_PAGE_SIZE = 8;
 
 function skillLabel(skill) {
   if (skill === 'listening') return 'Listening';
@@ -32,7 +31,6 @@ export default function StudentResults() {
   const [progress, setProgress] = useState(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [historyPage, setHistoryPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,16 +84,71 @@ export default function StudentResults() {
 
   const trendChart = progress?.charts?.overallTrend ?? [];
   const history = progress?.history ?? [];
-  const historyPageCount = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE));
-  const pagedHistory = useMemo(() => {
-    const page = Math.min(historyPage, historyPageCount);
-    const start = (page - 1) * HISTORY_PAGE_SIZE;
-    return history.slice(start, start + HISTORY_PAGE_SIZE);
-  }, [history, historyPage, historyPageCount]);
 
-  useEffect(() => {
-    setHistoryPage((page) => Math.min(page, historyPageCount));
-  }, [historyPageCount]);
+  const historyColumns = useMemo(
+    () => [
+      {
+        key: 'paperTitle',
+        header: 'Test Name',
+        render: (row) => (
+          <span className="font-semibold text-[#1f2328]">
+            {row.paperTitle}
+          </span>
+        ),
+      },
+      {
+        key: 'skill',
+        header: 'Module',
+        render: (row) => (
+          <span className="text-[#565b61]">
+            {skillLabel(row.skill)}
+          </span>
+        ),
+      },
+      {
+        key: 'submittedAt',
+        header: 'Submitted',
+        render: (row) => (
+          <span className="text-[#5f6368]">
+            {row.submittedAt
+              ? new Date(row.submittedAt).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })
+              : '—'}
+          </span>
+        ),
+      },
+      {
+        key: 'bandScore',
+        header: 'Band Score',
+        render: (row) => (
+          <span className="font-bold text-[#137333]">
+            {row.bandScore != null ? `Band ${formatBand(row.bandScore)}` : 'Under Review'}
+          </span>
+        ),
+      },
+      {
+        key: 'action',
+        header: 'Action',
+        align: 'right',
+        render: (row) => (
+          <Link
+            href={
+              row.skill === 'writing'
+                ? '/student/results'
+                : `/student/attempts/${row.id || row.attemptId}`
+            }
+            className="inline-flex items-center gap-1 rounded-full border border-[#dadce0] bg-white px-3 py-1 text-xs font-semibold text-[#1967d2] hover:bg-[#f8f9fa] transition-colors shadow-2xs"
+          >
+            Breakdown <ArrowRight className="size-3" />
+          </Link>
+        ),
+      },
+    ],
+    [],
+  );
 
   if (loading) {
     return (
@@ -256,79 +309,12 @@ export default function StudentResults() {
       {/* ── Recent Attempts Table ── */}
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-[#1f2328]">Recent Practice Attempts</h2>
-        {history.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#d8dce0] bg-[#f8f9fa] px-6 py-8 text-center text-xs text-[#6b7280]">
-            Practice or mock submissions will show here.
-          </div>
-        ) : (
-          <div className="overflow-hidden rounded-xl border border-[#e5e7eb] bg-white shadow-2xs">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#e5e7eb] bg-[#f8f9fa] text-[11px] font-medium text-[#71767d]">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Test Name</th>
-                  <th className="px-4 py-2.5 font-medium">Module</th>
-                  <th className="px-4 py-2.5 font-medium">Submitted</th>
-                  <th className="px-4 py-2.5 font-medium">Band Score</th>
-                  <th className="px-4 py-2.5 font-medium text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#f0f1f2]">
-                {pagedHistory.map((row) => (
-                  <tr key={row.id || row.attemptId} className="hover:bg-[#f8f9fa] transition-colors">
-                    <td className="px-4 py-3 font-medium text-[#1f2328]">
-                      {row.paperTitle}
-                    </td>
-                    <td className="px-4 py-3 text-[#565b61]">
-                      {skillLabel(row.skill)}
-                    </td>
-                    <td className="px-4 py-3 text-[#6b7280]">
-                      {row.submittedAt ? new Date(row.submittedAt).toLocaleDateString() : '—'}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-[#1f2328]">
-                      {row.bandScore != null ? `Band ${formatBand(row.bandScore)}` : 'Under Review'}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={row.skill === 'writing' ? '/student/results' : `/student/attempts/${row.id || row.attemptId}`}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#2563eb] hover:underline"
-                      >
-                        Breakdown <ArrowRight className="size-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {/* Pagination Controls */}
-            <div className="flex items-center justify-between border-t border-[#e5e7eb] px-4 py-2.5 bg-[#f8f9fa] text-xs text-[#6b7280]">
-              <span>
-                {history.length} attempt{history.length === 1 ? '' : 's'} total
-              </span>
-              <div className="flex items-center gap-2">
-                <span>
-                  Page {Math.min(historyPage, historyPageCount)} of {historyPageCount}
-                </span>
-                <button
-                  type="button"
-                  disabled={historyPage <= 1}
-                  onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
-                  className="size-7 rounded-md border border-[#d8dce0] bg-white flex items-center justify-center text-[#1f2328] disabled:opacity-40 hover:bg-[#f3f4f6]"
-                >
-                  <ChevronLeft className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={historyPage >= historyPageCount}
-                  onClick={() => setHistoryPage((p) => Math.min(historyPageCount, p + 1))}
-                  className="size-7 rounded-md border border-[#d8dce0] bg-white flex items-center justify-center text-[#1f2328] disabled:opacity-40 hover:bg-[#f3f4f6]"
-                >
-                  <ChevronRight className="size-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <DataTable
+          columns={historyColumns}
+          data={history}
+          emptyMessage="Practice or mock submissions will show here."
+          pagination={{ pageSize: 8, pageSizeOptions: [5, 8, 15, 25] }}
+        />
       </div>
     </div>
   );

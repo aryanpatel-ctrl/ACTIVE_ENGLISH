@@ -41,6 +41,7 @@ import { getStudentProgress } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
+import DataTable from '@/components/ui/DataTable';
 import { formatBand, mockBadge } from './student-utils';
 
 export default function StudentDashboard() {
@@ -84,6 +85,139 @@ export default function StudentDashboard() {
   );
 
   const trendChart = useMemo(() => data?.charts?.overallTrend ?? [], [data]);
+
+  const mockColumns = useMemo(
+    () => [
+      {
+        key: 'title',
+        header: 'Test Name',
+        render: (row) => (
+          <div>
+            <Link
+              href={`/student/mocks/${row.id}`}
+              className="font-semibold text-[#1967d2] hover:underline"
+            >
+              {row.mockTest?.title || 'Mock Test'}
+            </Link>
+            <p className="mt-0.5 text-[11px] text-[#8c8c8c]">
+              ID: {row.id ? `${row.id.slice(0, 10)}...` : '—'}
+            </p>
+          </div>
+        ),
+      },
+      {
+        key: 'breakdown',
+        header: 'Skill Breakdown',
+        render: (row) => (
+          <span className="text-[#383d45]">
+            R: {formatBand(row.readingBandScore)} · L: {formatBand(row.listeningBandScore)} · W: {formatBand(row.writingBandScore)}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        render: (row) => (
+          <span
+            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${mockBadge(row).tone}`}
+          >
+            {mockBadge(row).label}
+          </span>
+        ),
+      },
+      {
+        key: 'score',
+        header: 'Overall Band',
+        render: (row) =>
+          row.overallBandScore != null ? (
+            <span className="font-bold text-[#137333]">
+              Band {formatBand(row.overallBandScore)}
+            </span>
+          ) : (
+            <span className="text-[#8c8c8c]">—</span>
+          ),
+      },
+      {
+        key: 'action',
+        header: 'Action',
+        align: 'right',
+        render: (row) => (
+          <Link
+            href={`/student/mocks/${row.id}`}
+            className="inline-flex items-center gap-1 rounded-full border border-[#c2e7ff] bg-[#e8f0fe] px-3 py-1 text-xs font-semibold text-[#1967d2] hover:bg-[#d3e3fd] transition-colors shadow-2xs"
+          >
+            Open <ArrowRight className="size-3" />
+          </Link>
+        ),
+      },
+    ],
+    [],
+  );
+
+  const historyColumns = useMemo(
+    () => [
+      {
+        key: 'paperTitle',
+        header: 'Paper Name',
+        render: (row) => (
+          <span className="font-semibold text-[#1f2328]">
+            {row.paperTitle}
+          </span>
+        ),
+      },
+      {
+        key: 'skill',
+        header: 'Module',
+        render: (row) => (
+          <span className="text-[#565b61] capitalize">
+            {row.skill}
+          </span>
+        ),
+      },
+      {
+        key: 'submittedAt',
+        header: 'Date',
+        render: (row) => (
+          <span className="text-[#5f6368]">
+            {row.submittedAt
+              ? new Date(row.submittedAt).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })
+              : '—'}
+          </span>
+        ),
+      },
+      {
+        key: 'bandScore',
+        header: 'Band Score',
+        render: (row) => (
+          <span className="font-bold text-[#137333]">
+            {row.bandScore != null ? `Band ${formatBand(row.bandScore)}` : 'Under Review'}
+          </span>
+        ),
+      },
+      {
+        key: 'action',
+        header: 'Report',
+        align: 'right',
+        render: (row) => (
+          <Link
+            href={
+              row.skill === 'writing'
+                ? '/student/results'
+                : `/student/attempts/${row.id || row.attemptId}`
+            }
+            className="inline-flex items-center gap-1 rounded-full border border-[#dadce0] bg-white px-3 py-1 text-xs font-semibold text-[#1967d2] hover:bg-[#f8f9fa] transition-colors shadow-2xs"
+          >
+            View <ArrowRight className="size-3" />
+          </Link>
+        ),
+      },
+    ],
+    [],
+  );
 
   if (loading) {
     return (
@@ -419,131 +553,22 @@ export default function StudentDashboard() {
 
       {/* ── Table 1: Assigned Mock Tests Table ── */}
       {activeTab === 'all' && (
-        <div className="overflow-hidden rounded-xl border border-[#e5e7eb] bg-white shadow-2xs">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#e5e7eb] bg-[#f8f9fa] text-[11px] font-semibold text-[#5f6368]">
-              <tr>
-                <th className="px-4 py-2.5 font-semibold">Test Name</th>
-                <th className="px-4 py-2.5 font-semibold">Skill Breakdown</th>
-                <th className="px-4 py-2.5 font-semibold">Status</th>
-                <th className="px-4 py-2.5 font-semibold">Overall Band</th>
-                <th className="px-4 py-2.5 font-semibold text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#f1f3f4]">
-              {mockRows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#5f6368]">
-                    No mock tests assigned yet. Practice tests are available anytime.
-                  </td>
-                </tr>
-              ) : (
-                mockRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-[#f8f9fa] transition-colors">
-                    {/* Test Title */}
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/student/mocks/${row.id}`}
-                        className="font-semibold text-[#1967d2] hover:underline"
-                      >
-                        {row.mockTest.title}
-                      </Link>
-                      <p className="mt-0.5 text-[11px] text-[#8c8c8c]">
-                        ID: {row.id.slice(0, 10)}...
-                      </p>
-                    </td>
-
-                    {/* Breakdown */}
-                    <td className="px-4 py-3 text-[#383d45]">
-                      R: {formatBand(row.readingBandScore)} · L: {formatBand(row.listeningBandScore)} · W: {formatBand(row.writingBandScore)}
-                    </td>
-
-                    {/* Status */}
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${mockBadge(row).tone}`}
-                      >
-                        {mockBadge(row).label}
-                      </span>
-                    </td>
-
-                    {/* Score */}
-                    <td className="px-4 py-3">
-                      {row.overallBandScore != null ? (
-                        <span className="font-bold text-[#137333]">
-                          Band {formatBand(row.overallBandScore)}
-                        </span>
-                      ) : (
-                        <span className="text-[#8c8c8c]">—</span>
-                      )}
-                    </td>
-
-                    {/* Action */}
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/student/mocks/${row.id}`}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#c2e7ff] bg-[#e8f0fe] px-3 py-1 text-xs font-semibold text-[#1967d2] hover:bg-[#d3e3fd] transition-colors shadow-2xs"
-                      >
-                        Open <ArrowRight className="size-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={mockColumns}
+          data={mockRows}
+          emptyMessage="No mock tests assigned yet. Practice tests are available anytime."
+          pagination={{ pageSize: 5, pageSizeOptions: [5, 10, 20] }}
+        />
       )}
 
       {/* ── Table 2: Recent Practice Activity Table ── */}
       {activeTab === 'practice' && (
-        <div className="overflow-hidden rounded-xl border border-[#e5e7eb] bg-white shadow-2xs">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#e5e7eb] bg-[#f8f9fa] text-[11px] font-semibold text-[#5f6368]">
-              <tr>
-                <th className="px-4 py-2.5 font-semibold">Paper Name</th>
-                <th className="px-4 py-2.5 font-semibold">Module</th>
-                <th className="px-4 py-2.5 font-semibold">Date</th>
-                <th className="px-4 py-2.5 font-semibold">Band Score</th>
-                <th className="px-4 py-2.5 font-semibold text-right">Report</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#f1f3f4]">
-              {historyRows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-xs text-[#5f6368]">
-                    No practice submissions yet.
-                  </td>
-                </tr>
-              ) : (
-                historyRows.map((row) => (
-                  <tr key={row.id || row.attemptId} className="hover:bg-[#f8f9fa] transition-colors">
-                    <td className="px-4 py-3 font-semibold text-[#1f2328]">
-                      {row.paperTitle}
-                    </td>
-                    <td className="px-4 py-3 text-[#565b61] capitalize">
-                      {row.skill}
-                    </td>
-                    <td className="px-4 py-3 text-[#5f6368]">
-                      {row.submittedAt ? new Date(row.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
-                    </td>
-                    <td className="px-4 py-3 font-bold text-[#137333]">
-                      {row.bandScore != null ? `Band ${formatBand(row.bandScore)}` : 'Under Review'}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={row.skill === 'writing' ? '/student/results' : `/student/attempts/${row.id || row.attemptId}`}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#dadce0] bg-white px-3 py-1 text-xs font-semibold text-[#1967d2] hover:bg-[#f8f9fa] transition-colors shadow-2xs"
-                      >
-                        View <ArrowRight className="size-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={historyColumns}
+          data={historyRows}
+          emptyMessage="No practice submissions yet."
+          pagination={{ pageSize: 5, pageSizeOptions: [5, 10, 20] }}
+        />
       )}
 
       {/* ── Bottom Callout Box (Google AI Studio Refined Style) ── */}
