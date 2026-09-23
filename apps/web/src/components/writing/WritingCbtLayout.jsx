@@ -11,6 +11,7 @@ import '@/components/reading/shell/styles/ielts-cbt.css';
 import '@/components/reading/shell/styles/ielts-cbt-app.css';
 import '@/components/reading/shell/styles/accessibility.css';
 import './WritingCbtLayout.css';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 function formatTimer(totalSeconds) {
   const s = Math.max(0, totalSeconds);
@@ -355,7 +356,7 @@ export default function WritingCbtLayout({
                       {paperTitle}
                     </h2>
                   ) : null}
-                  <div className="ielts-passage-content" dangerouslySetInnerHTML={{ __html: htmlContent }} />
+                  <div className="ielts-passage-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlContent) }} />
                   {(task?.cmsWritingTask?.chartImageUrl || task?.chartImageUrl) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img

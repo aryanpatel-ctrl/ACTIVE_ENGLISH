@@ -40,6 +40,7 @@ import { toast } from 'sonner';
 import ReadingBuilderForms from './ReadingBuilderForms';
 import CmsBlockPreview from './CmsBlockPreview';
 import 'react-quill-new/dist/quill.snow.css';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 const QUILL_MODULES = {
@@ -558,7 +559,7 @@ export default function ReadingBuilder() {
                 <h2 className="mb-6 text-2xl font-bold">{passageTitle || 'Untitled passage'}</h2>
                 <div
                   className="ielts-passage-content prose max-w-none"
-                  dangerouslySetInnerHTML={{ __html: renderPreviewHtml() }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderPreviewHtml()) }}
                 />
               </div>
               <div className="w-1/2 overflow-y-auto bg-secondary/30 p-8">

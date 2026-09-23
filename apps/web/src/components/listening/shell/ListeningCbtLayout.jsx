@@ -15,6 +15,7 @@ import SubmitConfirmDialog from '@/components/reading/shell/SubmitConfirmDialog'
 import '@/components/reading/shell/styles/ielts-cbt.css';
 import '@/components/reading/shell/styles/ielts-cbt-app.css';
 import '@/components/reading/shell/styles/accessibility.css';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 function passageToHtml(text) {
   const raw = String(text ?? '').trim();
@@ -660,7 +661,7 @@ export default function ListeningCbtLayout({
                       </h2>
                     ) : null}
                     {html ? (
-                      <div dangerouslySetInnerHTML={{ __html: html }} />
+                      <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />
                     ) : (
                       <p>No passage text for this part.</p>
                     )}
