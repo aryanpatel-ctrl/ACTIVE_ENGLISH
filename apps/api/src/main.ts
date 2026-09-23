@@ -8,13 +8,32 @@ loadEnv({ path: resolve(process.cwd(), '.env'), override: isDev });
 loadEnv({ path: resolve(__dirname, '../.env'), override: isDev });
 
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { flushSentry, initSentry } from './observability/sentry';
 import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Before Nest, so a crash during module construction is still reported.
+  initSentry();
+
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Give queued events a chance to leave before the container is torn down.
+  app.enableShutdownHooks();
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      void flushSentry().finally(() => process.exit(0));
+    });
+  }
+
+  // One hop: the Container Apps / Caddy ingress in front of us. Without this
+  // every request appears to come from the proxy, so any IP-based rate limit
+  // becomes a single global bucket. Trusting exactly one hop means we read the
+  // client address the ingress reports without accepting a spoofed chain.
+  app.set('trust proxy', 1);
 
   app.use(cookieParser());
 
