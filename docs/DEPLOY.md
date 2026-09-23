@@ -74,8 +74,83 @@ Browser calls this origin with `credentials: include`. CORS on the API must list
    - Forgot-password sends a mail
 7. Confirm cookies: `ielts_access` / `ielts_refresh` are HttpOnly; `ielts_csrf` is not
 8. Confirm CORS does not use `*`
-9. Backups: automated Postgres snapshots; Redis is disposable
+9. Backups: automated Postgres snapshots; Redis is disposable. Verify restore with `scripts/backup-restore-drill.sh` — see `docs/BACKUP_RESTORE.md` for measured RTO and the mid-exam procedure
 10. TLS everywhere; Cloudinary signed uploads only from the API
+
+## Environments
+
+Production deploys through `deploy-azure-container-apps.yml`. A staging
+environment can be added without touching that workflow — see `docs/STAGING.md`.
+Staging jobs are skipped until its repository variables exist, and the
+production approval gate is opt-in from GitHub Settings -> Environments.
+
+## Release gate
+
+Both deploy workflows call `ci.yml` as a reusable workflow and depend on it, so
+nothing is built or shipped unless typecheck, tests and build pass:
+
+```
+ci  ->  build-api + build-web  ->  deploy      (Container Apps, on push to main)
+ci  ->  build-images           ->  deploy      (VM, manual dispatch)
+```
+
+`ci.yml` itself runs on pull requests and on that call. It intentionally has no
+push-to-main trigger: every main push that can reach production already runs it
+through the deploy workflow, and keeping both would collide on the shared
+concurrency group and cancel the deploy's own run.
+
+The `lint` job is `continue-on-error` until the 33 pre-existing react-hooks
+errors are cleared, so it reports without blocking a release.
+
+## Capacity
+
+`docs/LOAD_TESTING.md` covers the mock-launch herd: what was measured, the
+per-student rate limiting that makes a simultaneous launch possible at all, and
+what is still unmeasured (login at scale, Redis under load, `max_connections`
+headroom when scaling API replicas).
+
+## Monitoring
+
+### Error tracking (Sentry)
+
+Set `SENTRY_DSN` in the API environment. Unset it and reporting is simply off —
+the same pattern as SMTP and Cloudinary, so local and CI need no extra config.
+
+- Only **5xx** is reported. A 4xx is the API correctly refusing something
+  (deadline passed, not assigned to a mock) and would drown the signal.
+- Every event carries the `request_id` that is also in the response header and
+  the log line, so a student's report maps to one exact request.
+- **PII is stripped before sending**: request bodies (essay autosave posts the
+  whole essay), cookies and auth headers, query strings (password-reset tokens),
+  and any user field except the opaque id. Enforced in
+  `apps/api/src/observability/sentry.ts`, covered by `test/sentry-scrub.spec.ts`.
+
+Optional: `SENTRY_RELEASE` (recommended — set it to the image tag so errors map
+to a deploy) and `SENTRY_TRACES_SAMPLE_RATE` (defaults to `0`, i.e. errors only).
+
+### Uptime and alerting
+
+`GET /api/health` returns `ok: false` when Postgres is unreachable, and reports
+Redis separately. It is throttle-exempt and excluded from request logs, so it is
+safe to poll frequently.
+
+```json
+{ "ok": true, "checks": { "database": "up", "redis": "up" },
+  "metrics": { "activeAttempts": 12, "pendingWritingReviews": 3 } }
+```
+
+Alert on, at minimum:
+
+| Condition | Why it matters |
+|---|---|
+| `/api/health` non-200 or `ok: false` for 2 consecutive checks | API or database down |
+| Sentry new-issue in production | a failure students are hitting now |
+| Sentry error rate above baseline | a bad deploy |
+| `checks.redis` = `down` while `activeAttempts` > 0 | auto-submit may not fire for live exams |
+| p95 latency rising during a mock window | students losing exam time |
+
+The last two matter most during a scheduled mock: `activeAttempts` tells you
+whether anyone is mid-exam, which decides whether an incident can wait.
 
 ## Ops notes
 
