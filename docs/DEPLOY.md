@@ -77,6 +77,44 @@ Browser calls this origin with `credentials: include`. CORS on the API must list
 9. Backups: automated Postgres snapshots; Redis is disposable. Verify restore with `scripts/backup-restore-drill.sh` — see `docs/BACKUP_RESTORE.md` for measured RTO and the mid-exam procedure
 10. TLS everywhere; Cloudinary signed uploads only from the API
 
+## Azure OIDC and GitHub Environments
+
+The deploy job declares `environment: production`, and that **changes the OIDC
+subject claim** GitHub presents to Azure:
+
+```
+without an environment:  repo:<owner>/<repo>:ref:refs/heads/main
+with one:                repo:<owner>/<repo>:environment:production
+```
+
+Azure matches federated credentials on the exact subject, so adding an
+environment to a job breaks its login until a matching credential exists. The
+failure is `AADSTS700213: No matching federated identity record found`, and it
+happens at the login step, before anything is deployed.
+
+Credentials on app `ielts-student-github-actions`:
+
+```
+github-main                       repo:.../ACTIVE_ENGLISH:ref:refs/heads/main
+github-main-id-subject            same, id-based form
+github-env-production             repo:.../ACTIVE_ENGLISH:environment:production
+github-env-production-id-subject  same, id-based form
+```
+
+Both forms are registered because GitHub may present either. Adding a
+credential for a new environment:
+
+```bash
+az ad app federated-credential create --id <APP_ID> --parameters '{
+  "name": "github-env-staging",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:<owner>/<repo>:environment:staging",
+  "audiences": ["api://AzureADTokenExchange"]
+}'
+```
+
+**Do this before pointing a job at a new environment**, staging included.
+
 ## Environments
 
 Production deploys through `deploy-azure-container-apps.yml`. A staging
