@@ -1,10 +1,13 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  # Called by the deploy workflow so a release cannot ship without these checks
+  # passing. The push-to-main trigger is deliberately absent: every main push
+  # that can reach production runs this via that call, and keeping both would
+  # collide on the concurrency group below and cancel the deploy's own run.
+  workflow_call:
 
 permissions:
   contents: read
@@ -16,7 +19,28 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+
+    # The attempts suite runs real SQL against a real schema, because the bugs
+    # worth catching there live in how the service interacts with its
+    # constraints. Postgres 18 matches docker-compose.yml and Neon.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ielts
+          POSTGRES_PASSWORD: ielts
+          POSTGRES_DB: ielts_cbt_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ielts -d ielts_cbt_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql://ielts:ielts@localhost:5432/ielts_cbt_test?schema=public
 
     steps:
       - name: Check out source
@@ -31,8 +55,44 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run shared tests
-        run: npm test
+      # tsc and the integration tests both need the generated client; the
+      # workspace postinstall does not reliably find the schema from the root.
+      - name: Generate Prisma client
+        run: npm run db:generate
 
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Build before tests: the e2e spec boots the compiled server from
+      # apps/api/dist, which is the artifact that actually ships.
       - name: Build all workspaces
         run: npm run build
+
+      - name: Run tests
+        run: npm test
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Reporting only for now: the web app carries 33 pre-existing
+    # react-hooks errors from React 19's stricter compiler-aware rules. Fixing
+    # them touches exam-shell behaviour, so they are being burned down
+    # separately. Flip continue-on-error off once the count reaches zero, so
+    # new violations start blocking.
+    continue-on-error: true
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint

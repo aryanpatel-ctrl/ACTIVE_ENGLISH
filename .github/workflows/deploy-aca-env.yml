@@ -1,0 +1,138 @@
+# Deploys one already-built image pair to one Azure Container Apps environment.
+# Called twice by deploy-azure-container-apps.yml (staging, then production) so
+# both environments run the identical sequence: migrate, roll both apps, verify.
+name: Deploy to a Container Apps environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment name — this is where an approval gate attaches.
+        required: true
+        type: string
+      resource_group:
+        required: true
+        type: string
+      acr_name:
+        required: true
+        type: string
+      api_app:
+        required: true
+        type: string
+      web_app:
+        required: true
+        type: string
+      migration_job:
+        required: true
+        type: string
+      api_image_tag:
+        required: true
+        type: string
+      web_image_tag:
+        description: Separate from the API tag because NEXT_PUBLIC_API_URL is baked in at build time.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+
+    env:
+      RESOURCE_GROUP: ${{ inputs.resource_group }}
+      ACR_NAME: ${{ inputs.acr_name }}
+      ACA_API_NAME: ${{ inputs.api_app }}
+      ACA_WEB_NAME: ${{ inputs.web_app }}
+      ACA_MIGRATION_JOB: ${{ inputs.migration_job }}
+      IMAGE_TAG: ${{ inputs.api_image_tag }}
+      WEB_IMAGE_TAG: ${{ inputs.web_image_tag }}
+
+    steps:
+      - name: Log in to Azure with OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install Container Apps CLI extension
+        run: az extension add --name containerapp --yes
+
+      - name: Resolve registry hostname
+        run: echo "ACR_LOGIN_SERVER=$(az acr show --name "$ACR_NAME" --query loginServer --output tsv)" >> "$GITHUB_ENV"
+
+      - name: Update migration job image & run database migrations
+        run: |
+          az containerapp job update \
+            --name "$ACA_MIGRATION_JOB" \
+            --resource-group "$RESOURCE_GROUP" \
+            --image "$ACR_LOGIN_SERVER/ielts-api:$IMAGE_TAG"
+
+          az containerapp job start \
+            --name "$ACA_MIGRATION_JOB" \
+            --resource-group "$RESOURCE_GROUP"
+
+          for attempt in {1..20}; do
+            status="$(az containerapp job execution list \
+              --name "$ACA_MIGRATION_JOB" \
+              --resource-group "$RESOURCE_GROUP" \
+              --query "[0].properties.status" \
+              --output tsv)"
+
+            echo "Migration status: ${status:-starting}"
+            case "$status" in
+              Succeeded)
+                exit 0
+                ;;
+              Failed|Stopped|Degraded)
+                echo "Database migration failed." >&2
+                exit 1
+                ;;
+            esac
+            sleep 5
+          done
+
+      - name: Deploy API and Web revisions concurrently
+        run: |
+          az containerapp update \
+            --name "$ACA_API_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --image "$ACR_LOGIN_SERVER/ielts-api:$IMAGE_TAG" &
+
+          az containerapp update \
+            --name "$ACA_WEB_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --image "$ACR_LOGIN_SERVER/ielts-web:$WEB_IMAGE_TAG" &
+
+          wait
+
+      - name: Verify API health
+        run: |
+          API_FQDN="$(az containerapp show \
+            --name "$ACA_API_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --query "properties.configuration.ingress.fqdn" \
+            --output tsv)"
+          curl --fail --retry 10 --retry-delay 3 "https://${API_FQDN}/api/health"
+
+      - name: Smoke test — database reachable and schema migrated
+        run: |
+          API_FQDN="$(az containerapp show \
+            --name "$ACA_API_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --query "properties.configuration.ingress.fqdn" \
+            --output tsv)"
+
+          body="$(curl --fail --silent "https://${API_FQDN}/api/health")"
+          echo "$body"
+
+          # health reports ok:false when Postgres is unreachable, and the
+          # activeAttempts metric only resolves if the schema is actually there.
+          echo "$body" | grep -q '"ok":true' || { echo "API reports unhealthy" >&2; exit 1; }
+          echo "$body" | grep -q '"database":"up"' || { echo "Database down" >&2; exit 1; }
+          echo "$body" | grep -q '"activeAttempts"' || { echo "Schema query failed" >&2; exit 1; }
