@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { cmsBlocksToQuestions } from '@ielts/shared';
 import QuestionRenderer from '@/components/reading/shell/QuestionRenderer';
 import Instructions from '@/components/reading/shared/Instructions';
@@ -19,10 +19,6 @@ function CmsDndPreview({ block }) {
   const templates = block.config?.templates || [];
   const options = block.config?.options || [];
   const hasBlank = templates.join('\n').includes('{{');
-
-  useEffect(() => {
-    setAnswers({});
-  }, [block.id]);
 
   if (!hasBlank || options.length < 1) {
     return (
@@ -56,7 +52,9 @@ export default function CmsBlockPreview({ block }) {
   if (!block) return null;
 
   if (block.type === 'DragAndDropSummary') {
-    return <CmsDndPreview block={block} />;
+    // key resets the preview's answers when a different block is shown,
+    // which is what the effect inside it used to do.
+    return <CmsDndPreview key={block.id} block={block} />;
   }
 
   let mapped = [];

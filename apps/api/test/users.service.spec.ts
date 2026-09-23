@@ -1,0 +1,256 @@
+import * as argon2 from 'argon2';
+import { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { UsersService } from '../src/users/users.service';
+import { truncateAll } from './fixtures';
+import { resolveTestDatabaseUrl } from './test-db';
+
+const url = resolveTestDatabaseUrl();
+const prisma = new PrismaClient({ datasources: { db: { url } } });
+
+const forcedLogouts: string[] = [];
+const sessionEvents = {
+  forceLogout: async (userId: string) => {
+    forcedLogouts.push(userId);
+  },
+} as never;
+
+const service = new UsersService(prisma as never, sessionEvents);
+
+async function seedUser(role: 'admin' | 'faculty' | 'student', over: Record<string, unknown> = {}) {
+  return prisma.user.create({
+    data: {
+      email: `${role}-${randomUUID()}@test.local`,
+      passwordHash: await argon2.hash('Seeded1!'),
+      fullName: `Seeded ${role}`,
+      role,
+      status: 'active',
+      ...over,
+    },
+  });
+}
+
+beforeAll(async () => {
+  await prisma.$connect();
+});
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+beforeEach(async () => {
+  await truncateAll(prisma as never);
+  forcedLogouts.length = 0;
+});
+
+describe('UsersService.create', () => {
+  it('provisions a user, hashes the password and never returns it', async () => {
+    const admin = await seedUser('admin');
+
+    const created = await service.create(
+      {
+        email: 'New.Student@Test.Local',
+        fullName: 'New Student',
+        role: 'student',
+        password: 'Provision1!',
+      } as never,
+      admin.id,
+    );
+
+    expect(created.email).toBe('new.student@test.local'); // normalised
+    expect(JSON.stringify(created)).not.toContain('Provision1!');
+    expect(JSON.stringify(created)).not.toContain('passwordHash');
+
+    const row = await prisma.user.findUniqueOrThrow({
+      where: { email: 'new.student@test.local' },
+    });
+    expect(row.passwordHash).not.toBe('Provision1!');
+    expect(await argon2.verify(row.passwordHash, 'Provision1!')).toBe(true);
+  });
+
+  it('records who provisioned the account', async () => {
+    const admin = await seedUser('admin');
+    const created = await service.create(
+      { email: 'audited@test.local', fullName: 'Audited', role: 'student', password: 'Provision1!' } as never,
+      admin.id,
+    );
+
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { action: 'user.create' } });
+    expect(log.actorId).toBe(admin.id);
+    expect(log.target).toBe(created.id);
+  });
+
+  it('rejects a duplicate address regardless of case', async () => {
+    const admin = await seedUser('admin');
+    await service.create(
+      { email: 'dupe@test.local', fullName: 'First', role: 'student', password: 'Provision1!' } as never,
+      admin.id,
+    );
+
+    await expect(
+      service.create(
+        { email: 'DUPE@test.local', fullName: 'Second', role: 'student', password: 'Provision1!' } as never,
+        admin.id,
+      ),
+    ).rejects.toThrow(/already in use/);
+  });
+});
+
+describe('UsersService.updateStatus', () => {
+  it('deactivating revokes sessions and kicks open tabs', async () => {
+    const admin = await seedUser('admin');
+    const student = await seedUser('student');
+
+    await prisma.refreshToken.createMany({
+      data: [
+        { userId: student.id, tokenHash: 'a'.repeat(64), expiresAt: new Date(Date.now() + 86_400_000) },
+        { userId: student.id, tokenHash: 'b'.repeat(64), expiresAt: new Date(Date.now() + 86_400_000) },
+      ],
+    });
+
+    await service.updateStatus(student.id, { status: 'inactive' } as never, admin.id);
+
+    const live = await prisma.refreshToken.count({
+      where: { userId: student.id, revokedAt: null },
+    });
+    expect(live).toBe(0);
+    // Revoking alone would leave an open tab working until its access token
+    // expired; the push is what actually ends the session.
+    expect(forcedLogouts).toEqual([student.id]);
+  });
+
+  it('reactivating does not revoke anything', async () => {
+    const admin = await seedUser('admin');
+    const student = await seedUser('student', { status: 'inactive' });
+
+    await service.updateStatus(student.id, { status: 'active' } as never, admin.id);
+
+    expect(forcedLogouts).toEqual([]);
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: student.id } });
+    expect(row.status).toBe('active');
+  });
+
+  it('refuses to let an admin lock themselves out', async () => {
+    const admin = await seedUser('admin');
+    await expect(
+      service.updateStatus(admin.id, { status: 'inactive' } as never, admin.id),
+    ).rejects.toThrow(/your own status/);
+  });
+
+  it('refuses to deactivate another admin here', async () => {
+    const admin = await seedUser('admin');
+    const other = await seedUser('admin');
+    await expect(
+      service.updateStatus(other.id, { status: 'inactive' } as never, admin.id),
+    ).rejects.toThrow(/Admin accounts cannot be deactivated/);
+  });
+
+  it('404s on an unknown user', async () => {
+    const admin = await seedUser('admin');
+    await expect(
+      service.updateStatus(randomUUID(), { status: 'inactive' } as never, admin.id),
+    ).rejects.toThrow(/not found/i);
+  });
+});
+
+describe('UsersService.bulkImportStudents', () => {
+  it('creates new students and skips ones that already exist', async () => {
+    const admin = await seedUser('admin');
+    await service.create(
+      { email: 'taken@test.local', fullName: 'Taken', role: 'student', password: 'Provision1!' } as never,
+      admin.id,
+    );
+
+    const out = await service.bulkImportStudents(
+      {
+        students: [
+          { email: '  Fresh@Test.Local ', fullName: '  Fresh Student  ', password: 'Import1!' },
+          { email: 'taken@test.local', fullName: 'Duplicate', password: 'Import1!' },
+        ],
+      } as never,
+      admin.id,
+    );
+
+    expect(out.created).toHaveLength(1);
+    expect(out.created[0].email).toBe('fresh@test.local');
+    expect(out.created[0].fullName).toBe('Fresh Student'); // trimmed
+    expect(out.skipped).toEqual([
+      { email: 'taken@test.local', reason: 'Email already exists' },
+    ]);
+  });
+
+  it('always imports as student, never a privileged role', async () => {
+    const admin = await seedUser('admin');
+    await service.bulkImportStudents(
+      {
+        students: [
+          // A role smuggled into the payload must be ignored.
+          { email: 'sneaky@test.local', fullName: 'Sneaky', password: 'Import1!', role: 'admin' },
+        ],
+      } as never,
+      admin.id,
+    );
+
+    const row = await prisma.user.findUniqueOrThrow({ where: { email: 'sneaky@test.local' } });
+    expect(row.role).toBe('student');
+  });
+
+  it('one bad row does not abort the rest of the import', async () => {
+    const admin = await seedUser('admin');
+    await service.create(
+      { email: 'exists@test.local', fullName: 'Exists', role: 'student', password: 'Provision1!' } as never,
+      admin.id,
+    );
+
+    const out = await service.bulkImportStudents(
+      {
+        students: [
+          { email: 'one@test.local', fullName: 'One', password: 'Import1!' },
+          { email: 'exists@test.local', fullName: 'Clash', password: 'Import1!' },
+          { email: 'two@test.local', fullName: 'Two', password: 'Import1!' },
+        ],
+      } as never,
+      admin.id,
+    );
+
+    expect(out.created.map((c) => c.email)).toEqual(['one@test.local', 'two@test.local']);
+    expect(out.skipped).toHaveLength(1);
+  });
+});
+
+describe('UsersService.list', () => {
+  it('filters by role and never leaks password hashes', async () => {
+    await seedUser('admin');
+    await seedUser('faculty');
+    await seedUser('student');
+
+    const out = await service.list({
+      role: 'student',
+      page: 1,
+      pageSize: 20,
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    } as never);
+
+    const serialised = JSON.stringify(out);
+    expect(serialised).not.toContain('passwordHash');
+    expect(serialised).not.toContain('$argon2');
+  });
+
+  it('paginates', async () => {
+    for (let i = 0; i < 5; i++) await seedUser('student');
+
+    const page1 = await service.list({
+      role: 'student', page: 1, pageSize: 2, sortBy: 'createdAt', sortOrder: 'asc',
+    } as never);
+    const page2 = await service.list({
+      role: 'student', page: 2, pageSize: 2, sortBy: 'createdAt', sortOrder: 'asc',
+    } as never);
+
+    const ids1 = (page1 as { items: Array<{ id: string }> }).items.map((u) => u.id);
+    const ids2 = (page2 as { items: Array<{ id: string }> }).items.map((u) => u.id);
+
+    expect(ids1).toHaveLength(2);
+    expect(ids2).toHaveLength(2);
+    expect(ids1.some((id) => ids2.includes(id))).toBe(false);
+  });
+});

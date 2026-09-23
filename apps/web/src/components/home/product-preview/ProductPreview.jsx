@@ -53,6 +53,7 @@ export default function ProductPreview() {
           <div className="bg-ink relative overflow-hidden p-4 sm:p-6 lg:p-8">
             {/* Background Trees / Gradient Effect */}
             <div className="absolute inset-0">
+              {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary and remote assets are served directly, not through next/image */}
               <img
                 alt=""
                 className="object-cover opacity-30 w-full h-full"

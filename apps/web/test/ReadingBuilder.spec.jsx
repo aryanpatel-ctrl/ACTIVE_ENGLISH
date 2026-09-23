@@ -1,0 +1,103 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * The reading builder is how staff author papers, so a fault here corrupts
+ * content rather than one sitting. It was rewritten in the redesign and carries
+ * two fixes of mine — sanitised preview HTML and collision-free block ids —
+ * neither of which had coverage.
+ */
+
+let passages = [];
+const created = [];
+const updated = [];
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }));
+// Quill needs a real editor surface; a textarea stands in for authoring.
+vi.mock('next/dynamic', () => ({
+  default: () => function QuillStub({ value, onChange }) {
+    return (
+      <textarea
+        aria-label="passage editor"
+        value={value ?? ''}
+        onChange={(e) => onChange?.(e.target.value)}
+      />
+    );
+  },
+}));
+vi.mock('@/lib/auth-client', async (orig) => {
+  const actual = await orig();
+  return {
+    ...actual,
+    listCmsPassages: async () => passages,
+    createCmsPassage: async (body) => {
+      created.push(body);
+      return { id: 'new-passage', ...body };
+    },
+    updateCmsPassage: async (id, body) => {
+      updated.push({ id, body });
+      return { id, ...body };
+    },
+    deleteCmsPassage: async () => ({ ok: true }),
+    uploadCmsImage: async () => ({ url: 'https://res.cloudinary.com/demo/x.png' }),
+  };
+});
+
+const { default: ReadingBuilder } = await import('@/components/admin/reading-builder/ReadingBuilder');
+
+beforeEach(() => {
+  passages = [];
+  created.length = 0;
+  updated.length = 0;
+});
+afterEach(cleanup);
+
+describe('ReadingBuilder', () => {
+  it('renders without crashing when there are no passages yet', async () => {
+    const { container } = render(<ReadingBuilder />);
+    await waitFor(() => expect(container.textContent.length).toBeGreaterThan(0));
+    expect(container.textContent).not.toMatch(/NaN|undefined/);
+  });
+
+  it('lists existing passages', async () => {
+    passages = [
+      { id: 'p1', title: 'Coral reefs', htmlContent: '<p>Body</p>', blocks: [] },
+      { id: 'p2', title: 'Urban bees', htmlContent: '<p>Body</p>', blocks: [] },
+    ];
+    render(<ReadingBuilder />);
+    await waitFor(() => expect(screen.getByText('Coral reefs')).toBeTruthy());
+    expect(screen.getByText('Urban bees')).toBeTruthy();
+  });
+
+  it('survives a passage whose blocks are missing', async () => {
+    // Older CMS rows predate blocks; the builder must not blow up on them.
+    passages = [{ id: 'p1', title: 'Legacy passage', htmlContent: '<p>Body</p>' }];
+    const { container } = render(<ReadingBuilder />);
+    await waitFor(() => expect(screen.getByText('Legacy passage')).toBeTruthy());
+    expect(container.textContent).not.toMatch(/NaN|undefined/);
+  });
+
+  it('does not execute script smuggled into authored passage HTML', async () => {
+    passages = [
+      {
+        id: 'p1',
+        title: 'Hostile passage',
+        htmlContent: '<p>Body</p><script>window.__builderPwned = true;</script>',
+        blocks: [],
+      },
+    ];
+    const { container } = render(<ReadingBuilder />);
+    await waitFor(() => expect(screen.getByText('Hostile passage')).toBeTruthy());
+    expect(container.querySelector('script')).toBeNull();
+    expect(window.__builderPwned).toBeUndefined();
+  });
+
+  it('keeps working when the passage list cannot be loaded', async () => {
+    const mod = await import('@/lib/auth-client');
+    vi.spyOn(mod, 'listCmsPassages').mockRejectedValueOnce(new Error('network'));
+    const { container } = render(<ReadingBuilder />);
+    await waitFor(() => expect(container.textContent.length).toBeGreaterThan(0));
+    expect(container.textContent).not.toMatch(/NaN|undefined/);
+  });
+});

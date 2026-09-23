@@ -64,6 +64,24 @@ docker run --rm --network host -v "$PWD:/out" postgres:18-alpine \
   --dbname='postgresql://ielts:ielts@127.0.0.1:5435/ielts_cbt' /out/neon.dump
 ```
 
+## Tests
+
+```bash
+# unit (grading, band scores, CMS conversion)
+npm run test:shared
+
+# integration (attempts service against a real Postgres)
+docker compose up -d
+npm run test:api          # uses ielts_cbt_test, created on first run
+
+# everything CI runs
+npm run typecheck && npm test && npm run build
+```
+
+`test:api` refuses to run unless the target database name contains `test`, so it
+can never be pointed at the Neon database by accident. Override the target with
+`TEST_DATABASE_URL` if you need a different throwaway database.
+
 ## Admin workspace
 
 The authenticated `/admin` workspace includes:

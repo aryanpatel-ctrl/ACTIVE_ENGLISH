@@ -5,11 +5,12 @@ import BlankInput from '../shared/BlankInput';
 import Instructions from '../shared/Instructions';
 import QuestionNumber from '../shared/QuestionNumber';
 import { splitTemplateByBlankIds } from '../shared/primitiveUtils';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 function withBlanks(text, blankIds, blanks, disabled, onChangeValue) {
   return splitTemplateByBlankIds(text, blankIds).map((part, idx) =>
     part.type === 'text' ? (
-      <span key={`t-${idx}`} style={{ whiteSpace: 'pre-wrap' }} dangerouslySetInnerHTML={{ __html: part.value }} />
+      <span key={`t-${idx}`} style={{ whiteSpace: 'pre-wrap' }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(part.value) }} />
     ) : (
       <BlankInput
         key={`b-${part.id}-${idx}`}

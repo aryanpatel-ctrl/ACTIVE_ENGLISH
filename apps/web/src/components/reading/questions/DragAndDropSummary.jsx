@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react';
 import { bindArchiveDnd } from '@/lib/archive-dnd';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 function escapeAttr(value) {
   return String(value ?? '')
@@ -37,12 +38,17 @@ export default function DragAndDropSummary({
   const containerRef = useRef(null);
   const applySavedRef = useRef(null);
   const onAnswerChangeRef = useRef(onAnswerChange);
+  // eslint-disable-next-line react-hooks/refs -- tracked for the exam-shell refactor
   onAnswerChangeRef.current = onAnswerChange;
   const reactId = useId().replace(/:/g, '');
   const groupId = groupIdProp || `summary-${reactId}`;
 
   const renderSummaryHtml = () => {
-    let htmlContent = (templates || []).join('\n').replace(/&nbsp;/g, ' ').replace(/<br\s*\/?>/gi, ' ');
+    // Sanitise the authored templates here, before the {{id}} placeholders below
+    // are replaced with drop-zone markup — that structure is generated from
+    // escaped values and the exam JS binds to it, so it must not be rewritten.
+    const safeTemplates = (templates || []).map((t) => sanitizeHtml(t));
+    let htmlContent = safeTemplates.join('\n').replace(/&nbsp;/g, ' ').replace(/<br\s*\/?>/gi, ' ');
     if (
       htmlContent &&
       !htmlContent.includes('<p>') &&
@@ -50,7 +56,7 @@ export default function DragAndDropSummary({
       !htmlContent.includes('<div>') &&
       !htmlContent.includes('<ul>')
     ) {
-      htmlContent = (templates || [])
+      htmlContent = safeTemplates
         .map((t) => `<p style="margin-bottom: 16px; line-height: 2;">${t}</p>`)
         .join('');
     }

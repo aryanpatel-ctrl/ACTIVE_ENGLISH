@@ -1,8 +1,13 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
+import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { LoggingInterceptor } from './common/logging.interceptor';
+import { RequestIdMiddleware } from './common/request-id.middleware';
+import { UserThrottlerGuard } from './common/user-throttler.guard';
+import { validateEnv } from './config/env.validation';
 import { CsrfGuard } from './auth/guards/csrf.guard';
 import { HealthController } from './health.controller';
 import { PapersModule } from './papers/papers.module';
@@ -25,6 +30,7 @@ import { AiEvalModule } from './ai-eval/ai-eval.module';
       envFilePath: ['.env', '../../.env'],
       // Prefer file values over inherited shell Neon URLs during local dev.
       ignoreEnvVars: false,
+      validate: validateEnv,
     }),
     ThrottlerModule.forRoot([
       {
@@ -50,8 +56,16 @@ import { AiEvalModule } from './ai-eval/ai-eval.module';
   controllers: [HealthController],
   providers: [
     {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: LoggingInterceptor,
+    },
+    {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: UserThrottlerGuard,
     },
     {
       provide: APP_GUARD,
@@ -59,4 +73,10 @@ import { AiEvalModule } from './ai-eval/ai-eval.module';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    // path-to-regexp v8 (Express 5) needs a named wildcard; a bare '*' still
+    // works but logs a LegacyRouteConverter deprecation on every boot.
+    consumer.apply(RequestIdMiddleware).forRoutes('{*path}');
+  }
+}

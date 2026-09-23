@@ -7,6 +7,7 @@ export default function LoginPreview() {
     <div className="hidden lg:flex flex-col justify-between rounded-2xl border border-[#2C2B29]/15 bg-[#141312] p-8 text-white shadow-xl relative overflow-hidden">
       {/* Background Image / Glow */}
       <div className="absolute inset-0">
+        {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary and remote assets are served directly, not through next/image */}
         <img
           alt=""
           className="object-cover opacity-20 w-full h-full"

@@ -249,6 +249,7 @@ export default function StudentPractice({ skill = 'reading' }) {
         },
       },
     ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate: rebinding here would reset in-progress state
     [listening, startingId],
   );
 

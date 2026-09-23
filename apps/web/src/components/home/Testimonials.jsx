@@ -62,6 +62,7 @@ export default function Testimonials() {
                   </span>
                 </div>
                 {item.avatar && (
+                  // eslint-disable-next-line @next/next/no-img-element -- Cloudinary and remote assets are served directly, not through next/image
                   <img
                     src={item.avatar}
                     alt={item.name}

@@ -188,6 +188,7 @@ export default function WritingAssembler() {
               {selectedTask1 ? (
                 <div className="flex items-center gap-3">
                   {selectedTask1.chartImageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element -- Cloudinary and remote assets are served directly, not through next/image
                     <img
                       src={selectedTask1.chartImageUrl}
                       alt=""

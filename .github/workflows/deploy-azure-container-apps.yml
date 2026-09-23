@@ -20,17 +20,21 @@ concurrency:
   group: production-container-apps
   cancel-in-progress: true
 
+# Only what the build jobs need. The per-environment names are passed as inputs
+# to deploy-aca-env.yml instead — a called workflow does not inherit this env.
 env:
   ACR_NAME: ${{ vars.AZURE_ACR_NAME }}
-  RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-  ACA_API_NAME: ${{ vars.AZURE_ACA_API_NAME }}
-  ACA_WEB_NAME: ${{ vars.AZURE_ACA_WEB_NAME }}
-  ACA_MIGRATION_JOB: ${{ vars.AZURE_ACA_MIGRATION_JOB }}
   NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
   IMAGE_TAG: ${{ github.sha }}
 
 jobs:
+  # Nothing reaches students unless typecheck, tests and build pass. Reuses
+  # ci.yml rather than duplicating it, so there is one definition of "green".
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   build-api:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -66,6 +70,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=ielts-aca-api
 
   build-web:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -102,12 +107,19 @@ jobs:
           cache-from: type=gha,scope=ielts-aca-web
           cache-to: type=gha,mode=max,scope=ielts-aca-web
 
-  deploy:
-    needs: [build-api, build-web]
+  # A second web image, because NEXT_PUBLIC_API_URL is a build arg — the
+  # production web image cannot be promoted to staging unchanged. The API image
+  # has no build-time configuration and is promoted as-is to both.
+  build-web-staging:
+    needs: ci
+    if: vars.AZURE_ACA_API_NAME_STAGING != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
       - name: Log in to Azure with OIDC
         uses: azure/login@v2
         with:
@@ -115,62 +127,66 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Install Container Apps CLI extension
-        run: az extension add --name containerapp --yes
-
       - name: Resolve registry hostname
-        run: echo "ACR_LOGIN_SERVER=$(az acr show --name "$ACR_NAME" --query loginServer --output tsv)" >> "$GITHUB_ENV"
+        id: registry
+        run: echo "login_server=$(az acr show --name "$ACR_NAME" --query loginServer --output tsv)" >> "$GITHUB_OUTPUT"
 
-      - name: Update migration job image & run database migrations
-        run: |
-          az containerapp job update \
-            --name "$ACA_MIGRATION_JOB" \
-            --resource-group "$RESOURCE_GROUP" \
-            --image "$ACR_LOGIN_SERVER/ielts-api:$IMAGE_TAG"
+      - name: Log in to Azure Container Registry
+        run: az acr login --name "$ACR_NAME"
 
-          az containerapp job start \
-            --name "$ACA_MIGRATION_JOB" \
-            --resource-group "$RESOURCE_GROUP"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-          for attempt in {1..20}; do
-            status="$(az containerapp job execution list \
-              --name "$ACA_MIGRATION_JOB" \
-              --resource-group "$RESOURCE_GROUP" \
-              --query "[0].properties.status" \
-              --output tsv)"
+      - name: Build and push staging Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.web
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL_STAGING }}
+          tags: ${{ steps.registry.outputs.login_server }}/ielts-web:${{ github.sha }}-staging
+          cache-from: type=gha,scope=ielts-aca-web
+          cache-to: type=gha,mode=max,scope=ielts-aca-web-staging
 
-            echo "Migration status: ${status:-starting}"
-            case "$status" in
-              Succeeded)
-                exit 0
-                ;;
-              Failed|Stopped|Degraded)
-                echo "Database migration failed." >&2
-                exit 1
-                ;;
-            esac
-            sleep 5
-          done
+  # Staging runs only once its repository variables exist. Until then it is
+  # skipped and production behaves exactly as it did before staging was added.
+  deploy-staging:
+    needs: [build-api, build-web-staging]
+    if: vars.AZURE_ACA_API_NAME_STAGING != ''
+    uses: ./.github/workflows/deploy-aca-env.yml
+    secrets: inherit
+    with:
+      environment: staging
+      resource_group: ${{ vars.AZURE_RESOURCE_GROUP_STAGING || vars.AZURE_RESOURCE_GROUP }}
+      acr_name: ${{ vars.AZURE_ACR_NAME }}
+      api_app: ${{ vars.AZURE_ACA_API_NAME_STAGING }}
+      web_app: ${{ vars.AZURE_ACA_WEB_NAME_STAGING }}
+      migration_job: ${{ vars.AZURE_ACA_MIGRATION_JOB_STAGING }}
+      api_image_tag: ${{ github.sha }}
+      web_image_tag: ${{ github.sha }}-staging
 
-      - name: Deploy API and Web revisions concurrently
-        run: |
-          az containerapp update \
-            --name "$ACA_API_NAME" \
-            --resource-group "$RESOURCE_GROUP" \
-            --image "$ACR_LOGIN_SERVER/ielts-api:$IMAGE_TAG" &
-
-          az containerapp update \
-            --name "$ACA_WEB_NAME" \
-            --resource-group "$RESOURCE_GROUP" \
-            --image "$ACR_LOGIN_SERVER/ielts-web:$IMAGE_TAG" &
-
-          wait
-
-      - name: Verify API health
-        run: |
-          API_FQDN="$(az containerapp show \
-            --name "$ACA_API_NAME" \
-            --resource-group "$RESOURCE_GROUP" \
-            --query "properties.configuration.ingress.fqdn" \
-            --output tsv)"
-          curl --fail --retry 10 --retry-delay 3 "https://${API_FQDN}/api/health"
+  # Gate point. With no reviewers on the "production" GitHub Environment this
+  # runs straight through, exactly as before; adding reviewers in
+  # Settings -> Environments turns on approval with no change to this file.
+  #
+  # The deploy-staging condition tolerates "skipped" so production still ships
+  # while staging does not exist yet.
+  deploy-production:
+    needs: [build-api, build-web, deploy-staging]
+    if: >
+      !cancelled() &&
+      needs.build-api.result == 'success' &&
+      needs.build-web.result == 'success' &&
+      (needs.deploy-staging.result == 'success' || needs.deploy-staging.result == 'skipped')
+    uses: ./.github/workflows/deploy-aca-env.yml
+    secrets: inherit
+    with:
+      environment: production
+      resource_group: ${{ vars.AZURE_RESOURCE_GROUP }}
+      acr_name: ${{ vars.AZURE_ACR_NAME }}
+      api_app: ${{ vars.AZURE_ACA_API_NAME }}
+      web_app: ${{ vars.AZURE_ACA_WEB_NAME }}
+      migration_job: ${{ vars.AZURE_ACA_MIGRATION_JOB }}
+      api_image_tag: ${{ github.sha }}
+      web_image_tag: ${{ github.sha }}

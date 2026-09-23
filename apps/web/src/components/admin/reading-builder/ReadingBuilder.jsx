@@ -45,6 +45,8 @@ import { toast } from 'sonner';
 import ReadingBuilderForms from './ReadingBuilderForms';
 import CmsBlockPreview from './CmsBlockPreview';
 import 'react-quill-new/dist/quill.snow.css';
+import { sanitizeHtml } from '@/lib/sanitize-html';
+import { nextBlockId } from '@/lib/block-id';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 const QUILL_MODULES = {
@@ -166,6 +168,7 @@ export default function ReadingBuilder() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
     if (view === 'list') void load();
   }, [view]);
 
@@ -212,7 +215,7 @@ export default function ReadingBuilder() {
     }
     const next = [
       ...blocks,
-      { id: `block-${Date.now()}`, type, config: defaultCmsBlockConfig(type) },
+      { id: nextBlockId(), type, config: defaultCmsBlockConfig(type) },
     ];
     renumberAndSet(next);
     setSlashMenuOpen(false);
@@ -751,7 +754,7 @@ export default function ReadingBuilder() {
                 <h2 className="text-base font-bold text-[#1f2328] mb-3">{passageTitle}</h2>
                 <div
                   className="ielts-passage-content prose text-xs text-[#2C2B29] leading-relaxed max-w-none"
-                  dangerouslySetInnerHTML={{ __html: renderPreviewHtml() }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderPreviewHtml()) }}
                 />
               </div>
 

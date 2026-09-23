@@ -63,7 +63,7 @@ export default function DataTable({
   const [internalPage, setInternalPage] = React.useState(1);
   const [internalPageSize, setInternalPageSize] = React.useState(defaultPageSize);
 
-  const currentPage = controlledPage !== undefined ? controlledPage : internalPage;
+  const rawPage = controlledPage !== undefined ? controlledPage : internalPage;
   const currentPageSize = controlledPageSize !== undefined ? controlledPageSize : internalPageSize;
 
   const handlePageChange = (newPage) => {
@@ -86,6 +86,12 @@ export default function DataTable({
   // Compute total items and page count
   const totalRecords = controlledTotalItems !== undefined ? controlledTotalItems : data.length;
   const totalPages = Math.max(1, Math.ceil(totalRecords / currentPageSize));
+  // When the data shrinks the stored page can fall out of range. Clamp on read
+  // instead of writing the correction back from an effect: every reader below
+  // uses currentPage, so there is nothing left to synchronise.
+  const currentPage = controlledTotalItems === undefined
+    ? Math.min(rawPage, totalPages)
+    : rawPage;
 
   // Sliced data for client-side pagination (when totalItems is not externally controlled)
   const displayData = React.useMemo(() => {
@@ -95,13 +101,6 @@ export default function DataTable({
     const start = (currentPage - 1) * currentPageSize;
     return data.slice(start, start + currentPageSize);
   }, [data, pagination, controlledTotalItems, currentPage, currentPageSize]);
-
-  // Reset page to 1 if data length shrinks
-  React.useEffect(() => {
-    if (controlledTotalItems === undefined && currentPage > totalPages) {
-      handlePageChange(1);
-    }
-  }, [data.length, totalPages]);
 
   return (
     <div

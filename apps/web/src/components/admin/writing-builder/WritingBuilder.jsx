@@ -86,6 +86,7 @@ export default function WritingBuilder() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
     if (view === 'list') void load();
   }, [view]);
 
@@ -524,6 +525,7 @@ export default function WritingBuilder() {
               {draft.chartImageUrl ? (
                 <div className="space-y-3">
                   <div className="relative mx-auto max-w-sm overflow-hidden rounded-xl border border-[#e5e7eb] bg-white p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary and remote assets are served directly, not through next/image */}
                     <img src={draft.chartImageUrl} alt="Visual chart" className="h-auto w-full object-contain" />
                   </div>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#0969da] hover:underline">

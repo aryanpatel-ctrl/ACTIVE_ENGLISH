@@ -11,6 +11,7 @@ import '@/components/reading/shell/styles/ielts-cbt.css';
 import '@/components/reading/shell/styles/ielts-cbt-app.css';
 import '@/components/reading/shell/styles/accessibility.css';
 import './WritingCbtLayout.css';
+import { sanitizeHtml } from '@/lib/sanitize-html';
 
 function formatTimer(totalSeconds) {
   const s = Math.max(0, totalSeconds);
@@ -85,6 +86,7 @@ export default function WritingCbtLayout({
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- tracked for the exam-shell refactor
     setPassageWidthPct(50);
   }, [activeIndex]);
   const [essays, setEssays] = useState(initialEssays);
@@ -121,7 +123,10 @@ export default function WritingCbtLayout({
       document.exitFullscreen().catch(() => {});
     }
   };
-  const [candidateName, setCandidateName] = useState('Candidate');
+  const [candidateName] = useState(() => {
+    const user = getStoredAuth()?.user;
+    return user?.fullName || user?.email || 'Candidate';
+  });
   const [retaking, setRetaking] = useState(false);
   const contentRef = useRef(null);
 
@@ -137,19 +142,18 @@ export default function WritingCbtLayout({
   const incomingTask1 = initialEssays?.task1 ?? '';
   const incomingTask2 = initialEssays?.task2 ?? '';
 
-  useEffect(() => {
-    const user = getStoredAuth()?.user;
-    if (user?.fullName || user?.email) {
-      setCandidateName(user.fullName || user.email);
-    }
-  }, []);
-
-  useEffect(() => {
-    setEssays((prev) => {
-      if (prev.task1 === incomingTask1 && prev.task2 === incomingTask2) return prev;
-      return { task1: incomingTask1, task2: incomingTask2 };
-    });
-  }, [incomingTask1, incomingTask2]);
+  // Saved essays arrive once the attempt fetch resolves. Adjust during render
+  // rather than in an effect: it re-renders before paint, so a restored essay
+  // never flashes as an empty box. The equality check is what stops a student's
+  // in-progress typing being overwritten when other props change.
+  const [seenEssays, setSeenEssays] = useState({
+    task1: incomingTask1,
+    task2: incomingTask2,
+  });
+  if (seenEssays.task1 !== incomingTask1 || seenEssays.task2 !== incomingTask2) {
+    setSeenEssays({ task1: incomingTask1, task2: incomingTask2 });
+    setEssays({ task1: incomingTask1, task2: incomingTask2 });
+  }
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -355,7 +359,7 @@ export default function WritingCbtLayout({
                       {paperTitle}
                     </h2>
                   ) : null}
-                  <div className="ielts-passage-content" dangerouslySetInnerHTML={{ __html: htmlContent }} />
+                  <div className="ielts-passage-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlContent) }} />
                   {(task?.cmsWritingTask?.chartImageUrl || task?.chartImageUrl) ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img

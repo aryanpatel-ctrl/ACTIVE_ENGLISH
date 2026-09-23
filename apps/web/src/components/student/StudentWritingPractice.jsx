@@ -231,6 +231,7 @@ export default function StudentWritingPractice() {
         },
       },
     ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate: rebinding here would reset in-progress state
     [startingId],
   );
 

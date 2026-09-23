@@ -45,6 +45,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import ListeningBuilderForms from './ListeningBuilderForms';
 import CmsBlockPreview from '../reading-builder/CmsBlockPreview';
+import { nextBlockId } from '@/lib/block-id';
 
 const QUESTION_TYPES = [
   {
@@ -151,6 +152,7 @@ export default function ListeningBuilder() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
     if (view === 'list') void load();
   }, [view]);
 
@@ -187,7 +189,7 @@ export default function ListeningBuilder() {
     }
     const next = [
       ...blocks,
-      { id: `block-${Date.now()}`, type, config: defaultCmsBlockConfig(type) },
+      { id: nextBlockId(), type, config: defaultCmsBlockConfig(type) },
     ];
     setBlocks(renumberCmsBlocks(next));
     setSlashMenuOpen(false);

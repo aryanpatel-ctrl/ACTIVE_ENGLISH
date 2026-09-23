@@ -211,12 +211,18 @@ export class AttemptsService implements OnModuleInit {
       await this.assertMockAccess(studentId, dto.mockTestId, paper.id);
     }
 
+    // `test_attempts_one_active_per_paper` (partial unique index, added in
+    // 20260825143000_add_test_attempts) permits exactly one live attempt per
+    // student+paper, whether or not it belongs to a mock. Scope this lookup the
+    // same way. Filtering on mockTestId used to miss a live practice attempt on
+    // the same paper, so starting a mock that reused that paper hit the index
+    // and surfaced as a 500 — locking the student out of a scheduled mock until
+    // the practice attempt went stale.
     const existing = await this.prisma.testAttempt.findFirst({
       where: {
         studentId,
         paperId: paper.id,
         status: AttemptStatus.in_progress,
-        mockTestId: dto.mockTestId ?? null,
       },
     });
     if (existing) {
@@ -233,18 +239,33 @@ export class AttemptsService implements OnModuleInit {
     const startedAt = new Date();
     const serverDeadline = new Date(startedAt.getTime() + durationSeconds * 1000);
 
-    const attempt = await this.prisma.testAttempt.create({
-      data: {
-        studentId,
-        paperId: paper.id,
-        mockTestId: dto.mockTestId ?? null,
-        startedAt,
-        durationSeconds,
-        serverDeadline,
-        status: AttemptStatus.in_progress,
-        lastHeartbeatAt: startedAt,
-      },
-    });
+    const attempt = await this.prisma.testAttempt
+      .create({
+        data: {
+          studentId,
+          paperId: paper.id,
+          mockTestId: dto.mockTestId ?? null,
+          startedAt,
+          durationSeconds,
+          serverDeadline,
+          status: AttemptStatus.in_progress,
+          lastHeartbeatAt: startedAt,
+        },
+      })
+      .catch((error: unknown) => {
+        // Two starts raced (double-click, second tab, retried request). The
+        // unique index already kept the data correct; turn the raw Prisma
+        // error into something the CBT shell can show instead of a 500.
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          throw new BadRequestException(
+            'Another attempt for this paper is already starting. Please try again.',
+          );
+        }
+        throw error;
+      });
 
     if (dto.mockTestId) {
       await this.prisma.mockTestAssignment.updateMany({
