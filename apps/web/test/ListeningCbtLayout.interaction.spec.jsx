@@ -181,8 +181,9 @@ describe('timer', () => {
         serverDeadline={new Date(Date.now() + 45 * 60_000).toISOString()}
       />,
     );
-    // Listening spells out minutes AND seconds; reading states whole minutes.
-    // A merge must keep each skill's wording, not unify it by accident.
+    // Same rule as reading: seconds appear at five minutes or less. Listening
+    // reads short here because the audio has not loaded, so the duration is
+    // still the placeholder rather than the combined recording length.
     expect(container.textContent).toMatch(/\d+\s*minutes?\s*\d+\s*seconds?/);
   });
 });
