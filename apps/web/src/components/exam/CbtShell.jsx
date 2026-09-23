@@ -191,10 +191,19 @@ export default function CbtShell({
     }
   }, [isTesting, gracePeriodStart, graceRemaining, submitted, submitting, onSubmitAttempt, answers]);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [candidateName] = useState(() => {
+  // Deliberately an effect, not a lazy initialiser. getStoredAuth() reads
+  // localStorage, which does not exist during SSR, so reading it while
+  // rendering makes the server emit "Candidate" and the client emit the real
+  // name — a hydration mismatch. Rendering the placeholder on both sides and
+  // filling it in after mount is the correct shape here.
+  const [candidateName, setCandidateName] = useState('Candidate');
+  useEffect(() => {
     const user = getStoredAuth()?.user;
-    return user?.fullName || user?.email || 'Candidate';
-  });
+    if (user?.fullName || user?.email) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value; see above
+      setCandidateName(user.fullName || user.email);
+    }
+  }, []);
   const contentRef = useRef(null);
   const transcriptsRef = useRef(null);
   const questionsPaneRef = useRef(null);
