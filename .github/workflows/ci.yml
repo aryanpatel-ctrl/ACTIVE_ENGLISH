@@ -68,6 +68,7 @@ jobs:
       - name: Build all workspaces
         run: npm run build
 
+      # Root `npm test` covers shared, api and web.
       - name: Run tests
         run: npm test
 
