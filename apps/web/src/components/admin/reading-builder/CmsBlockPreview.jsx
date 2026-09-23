@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { cmsBlocksToQuestions } from '@ielts/shared';
-import QuestionRenderer from '@/components/reading/shell/QuestionRenderer';
-import Instructions from '@/components/reading/shared/Instructions';
-import DragAndDropSummary from '@/components/reading/questions/DragAndDropSummary';
-import '@/components/reading/shell/styles/ielts-cbt.css';
-import '@/components/reading/shell/styles/ielts-cbt-app.css';
+import QuestionRenderer from '@/components/exam/shell/QuestionRenderer';
+import Instructions from '@/components/exam/shared/Instructions';
+import DragAndDropSummary from '@/components/exam/questions/DragAndDropSummary';
+import '@/components/exam/shell/styles/ielts-cbt.css';
+import '@/components/exam/shell/styles/ielts-cbt-app.css';
 
 function slotNumbers(mapped) {
   return mapped.flatMap((item) =>

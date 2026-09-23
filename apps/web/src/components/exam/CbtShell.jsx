@@ -4,17 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAnswerSheetSlots, cmsBlocksToQuestions } from '@ielts/shared';
 import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
 import { getStoredAuth } from '@/lib/auth-client';
-import QuestionRenderer from '@/components/reading/shell/QuestionRenderer';
-import Instructions from '@/components/reading/shared/Instructions';
+import QuestionRenderer from '@/components/exam/shell/QuestionRenderer';
+import Instructions from '@/components/exam/shared/Instructions';
 import PartAudioPlayer from '../listening/player/PartAudioPlayer';
-import OptionsOverlay from '@/components/reading/shell/OptionsOverlay';
-import SelectionPopover from '@/components/reading/shell/SelectionPopover';
-import ExamResultsOverlay from '@/components/reading/shell/ExamResultsOverlay';
-import ExamFooter from '@/components/reading/shell/ExamFooter';
-import SubmitConfirmDialog from '@/components/reading/shell/SubmitConfirmDialog';
-import '@/components/reading/shell/styles/ielts-cbt.css';
-import '@/components/reading/shell/styles/ielts-cbt-app.css';
-import '@/components/reading/shell/styles/accessibility.css';
+import OptionsOverlay from '@/components/exam/shell/OptionsOverlay';
+import SelectionPopover from '@/components/exam/shell/SelectionPopover';
+import ExamResultsOverlay from '@/components/exam/shell/ExamResultsOverlay';
+import ExamFooter from '@/components/exam/shell/ExamFooter';
+import SubmitConfirmDialog from '@/components/exam/shell/SubmitConfirmDialog';
+import '@/components/exam/shell/styles/ielts-cbt.css';
+import '@/components/exam/shell/styles/ielts-cbt-app.css';
+import '@/components/exam/shell/styles/accessibility.css';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import {
   passageToHtml,

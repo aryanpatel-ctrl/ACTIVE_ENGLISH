@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
 import { getStoredAuth, logAttemptIntegrityEvent } from '@/lib/auth-client';
 import { toast } from 'sonner';
-import ExamFooter from '@/components/reading/shell/ExamFooter';
-import OptionsOverlay from '@/components/reading/shell/OptionsOverlay';
-import SubmitConfirmDialog from '@/components/reading/shell/SubmitConfirmDialog';
-import '@/components/reading/shell/styles/ielts-cbt.css';
-import '@/components/reading/shell/styles/ielts-cbt-app.css';
-import '@/components/reading/shell/styles/accessibility.css';
+import ExamFooter from '@/components/exam/shell/ExamFooter';
+import OptionsOverlay from '@/components/exam/shell/OptionsOverlay';
+import SubmitConfirmDialog from '@/components/exam/shell/SubmitConfirmDialog';
+import '@/components/exam/shell/styles/ielts-cbt.css';
+import '@/components/exam/shell/styles/ielts-cbt-app.css';
+import '@/components/exam/shell/styles/accessibility.css';
 import './WritingCbtLayout.css';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 
