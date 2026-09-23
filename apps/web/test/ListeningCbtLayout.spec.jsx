@@ -8,6 +8,7 @@ import ListeningCbtLayout from '@/components/listening/shell/ListeningCbtLayout'
  * what a student sees.
  */
 
+const SKILL = 'listening';
 const sections = [
   { id: 's1', orderIndex: 1, title: 'Passage One', passageText: '<p>The bridge opened in 1901.</p>', audioUrl: 'https://cdn.test/part1.mp3' },
 ];
@@ -40,7 +41,7 @@ afterEach(cleanup);
 
 describe('ListeningCbtLayout candidate name', () => {
   it('falls back to "Candidate" when nobody is signed in', () => {
-    render(<ListeningCbtLayout sections={sections} questions={questions} />);
+    render(<ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} />);
     expect(screen.getAllByText(/Candidate/i).length).toBeGreaterThan(0);
   });
 
@@ -49,7 +50,7 @@ describe('ListeningCbtLayout candidate name', () => {
       'ielts_auth_user',
       JSON.stringify({ fullName: 'Asha Patel', email: 'asha@test.local' }),
     );
-    render(<ListeningCbtLayout sections={sections} questions={questions} />);
+    render(<ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} />);
     expect(screen.getAllByText(/Asha Patel/).length).toBeGreaterThan(0);
   });
 
@@ -58,13 +59,13 @@ describe('ListeningCbtLayout candidate name', () => {
       'ielts_auth_user',
       JSON.stringify({ email: 'noname@test.local' }),
     );
-    render(<ListeningCbtLayout sections={sections} questions={questions} />);
+    render(<ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} />);
     expect(screen.getAllByText(/noname@test.local/).length).toBeGreaterThan(0);
   });
 
   it('survives corrupt stored auth without crashing the exam', () => {
     localStorage.setItem('ielts_auth_user', 'not-json{{{');
-    render(<ListeningCbtLayout sections={sections} questions={questions} />);
+    render(<ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} />);
     expect(screen.getAllByText(/Candidate/i).length).toBeGreaterThan(0);
   });
 });
@@ -72,7 +73,7 @@ describe('ListeningCbtLayout candidate name', () => {
 describe('ListeningCbtLayout restoring a saved attempt', () => {
   it('starts blank when there are no saved answers', () => {
     const { container } = render(
-      <ListeningCbtLayout sections={sections} questions={questions} />,
+      <ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} />,
     );
     const checked = container.querySelectorAll('input[type="radio"]:checked');
     expect(checked).toHaveLength(0);
@@ -92,14 +93,14 @@ describe('ListeningCbtLayout restoring a saved attempt', () => {
 
   it('ignores a null initialAnswers instead of wiping state', () => {
     const { container } = render(
-      <ListeningCbtLayout sections={sections} questions={questions} initialAnswers={null} />,
+      <ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} initialAnswers={null} />,
     );
     expect(container.querySelectorAll('input[type="radio"]:checked')).toHaveLength(0);
   });
 
   it('picks up answers that arrive after the first render', () => {
     const { container, rerender } = render(
-      <ListeningCbtLayout sections={sections} questions={questions} initialAnswers={null} />,
+      <ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} initialAnswers={null} />,
     );
     expect(container.querySelectorAll('input[type="radio"]:checked')).toHaveLength(0);
 
@@ -120,33 +121,33 @@ describe('ListeningCbtLayout result mode', () => {
 
   it('is not in review mode while the attempt is live', () => {
     const { container } = render(
-      <ListeningCbtLayout sections={sections} questions={questions} />,
+      <ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} />,
     );
     expect(container.textContent).not.toMatch(/Band\s*9/i);
   });
 
   it('switches to review once a result is present', () => {
     const { container } = render(
-      <ListeningCbtLayout sections={sections} questions={questions} result={result} />,
+      <ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} result={result} />,
     );
     expect(container.textContent).toMatch(/9/);
   });
 
   it('switches to review when the result arrives after submit', () => {
     const { container, rerender } = render(
-      <ListeningCbtLayout sections={sections} questions={questions} />,
+      <ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} />,
     );
     const before = container.textContent;
 
     rerender(
-      <ListeningCbtLayout sections={sections} questions={questions} result={result} />,
+      <ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} result={result} />,
     );
     expect(container.textContent).not.toBe(before);
   });
 
   it('disables inputs when read only', () => {
     const { container } = render(
-      <ListeningCbtLayout sections={sections} questions={questions} readOnly result={result} />,
+      <ListeningCbtLayout skill={SKILL} sections={sections} questions={questions} readOnly result={result} />,
     );
     const inputs = [...container.querySelectorAll('input[type="radio"]')];
     expect(inputs.length).toBeGreaterThan(0);
