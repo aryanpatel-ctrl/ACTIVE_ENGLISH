@@ -8,7 +8,7 @@ let counter = 0;
  * fixes a real collision: `block-${Date.now()}` repeats when two blocks are
  * added within the same millisecond, which gives two blocks the same React key.
  */
-export function nextBlockId() {
+export function nextBlockId(): string {
   counter += 1;
   return `block-${Date.now()}-${counter}`;
 }

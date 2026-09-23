@@ -1,4 +1,5 @@
 import DOMPurify from 'isomorphic-dompurify';
+import type { Config } from 'dompurify';
 
 // CMS rich text (Quill) is authored by admin/faculty and rendered into the exam
 // shell with dangerouslySetInnerHTML. Without sanitising, any authoring account
@@ -12,7 +13,7 @@ import DOMPurify from 'isomorphic-dompurify';
 // We stay on those defaults rather than hand-rolling an allowlist that would
 // quietly drop formatting existing papers rely on, and close the two gaps the
 // defaults leave open for this particular page.
-const CONFIG = {
+const CONFIG: Config = {
   ADD_ATTR: ['target'],
   ALLOW_DATA_ATTR: true,
   // A passage never needs a form, and inside an exam page one pointing at an
@@ -27,7 +28,7 @@ const CONFIG = {
 // drop the attribute only when it carries one, so ordinary styling survives.
 const UNSAFE_CSS = /javascript:|vbscript:|expression\s*\(/i;
 
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+DOMPurify.addHook('afterSanitizeAttributes', (node: Element) => {
   const style = node.getAttribute?.('style');
   if (style && UNSAFE_CSS.test(style)) {
     node.removeAttribute('style');
@@ -40,10 +41,8 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
  * (drop zones, hidden inputs) — that markup is built from escaped values
  * already and the exam JS binds to it.
  *
- * @param {unknown} html
- * @returns {string} safe HTML, or '' when there is nothing to render
  */
-export function sanitizeHtml(html) {
+export function sanitizeHtml(html: unknown): string {
   if (html == null) return '';
   const input = String(html);
   if (!input) return '';

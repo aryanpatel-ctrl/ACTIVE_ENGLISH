@@ -51,3 +51,27 @@ Living status for the current product. Tick only what is **done and verified**.
 - Unique “one live attempt per student+paper+mock” index
 
 See `docs/DEPLOY.md` for production env (RDS, Redis, Cloudinary, CORS, cookies, SMTP).
+
+---
+
+## TypeScript migration (apps/web)
+
+The web app is being converted file by file rather than in one unreviewable
+change. `tsconfig.json` runs `strict` with `allowJs: true` and `checkJs: false`,
+so untouched `.jsx` files keep working exactly as before and a converted file is
+type-checked properly from the moment it lands.
+
+`npm run typecheck` covers shared, api **and** web, and CI runs it as a blocking
+step, so a type error in a converted file fails the build.
+
+Converted so far:
+
+- `lib/cn.ts`
+- `lib/initials.ts`
+- `lib/block-id.ts`
+- `lib/sanitize-html.ts`
+
+Suggested order for the rest: the remaining `lib/` utilities (pure, no JSX),
+then `components/student/student-utils`, then leaf components, then the shells.
+Convert a file only when it has tests, for the same reason the exam-shell merge
+waited for them.
