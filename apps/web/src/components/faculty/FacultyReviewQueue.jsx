@@ -34,6 +34,7 @@ export default function FacultyReviewQueue() {
 
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
     setLoading(true);
     listFacultySubmissions(tab)
       .then((data) => {

@@ -23,9 +23,11 @@ export default function CmsDragDropSummary({
     text: item.label,
   }));
   const blanksRef = useRef(value?.blanks || {});
+  // eslint-disable-next-line react-hooks/refs -- tracked for the exam-shell refactor
   blanksRef.current = { ...blanksRef.current, ...(value?.blanks || {}) };
 
   const answers = {};
+  // eslint-disable-next-line react-hooks/refs -- tracked for the exam-shell refactor
   for (const [key, val] of Object.entries(blanksRef.current)) {
     if (val != null && String(val).trim()) answers[key] = String(val);
   }

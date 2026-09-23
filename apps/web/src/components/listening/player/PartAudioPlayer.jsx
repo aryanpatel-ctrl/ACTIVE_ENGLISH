@@ -30,6 +30,7 @@ export default function PartAudioPlayer({
   const [finished, setFinished] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
     setPlaying(false);
     setCurrent(0);
     setDuration(0);

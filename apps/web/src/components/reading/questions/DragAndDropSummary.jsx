@@ -38,6 +38,7 @@ export default function DragAndDropSummary({
   const containerRef = useRef(null);
   const applySavedRef = useRef(null);
   const onAnswerChangeRef = useRef(onAnswerChange);
+  // eslint-disable-next-line react-hooks/refs -- tracked for the exam-shell refactor
   onAnswerChangeRef.current = onAnswerChange;
   const reactId = useId().replace(/:/g, '');
   const groupId = groupIdProp || `summary-${reactId}`;

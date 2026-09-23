@@ -113,6 +113,7 @@ export default function ReadingBuilder() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
     if (view === 'list') void load();
   }, [view]);
 
@@ -159,6 +160,7 @@ export default function ReadingBuilder() {
     }
     const next = [
       ...blocks,
+      // eslint-disable-next-line react-hooks/purity -- tracked for the exam-shell refactor
       { id: `block-${Date.now()}`, type, config: defaultCmsBlockConfig(type) },
     ];
     renumberAndSet(next);

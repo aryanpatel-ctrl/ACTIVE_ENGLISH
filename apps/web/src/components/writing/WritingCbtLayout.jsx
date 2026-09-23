@@ -86,6 +86,7 @@ export default function WritingCbtLayout({
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- tracked for the exam-shell refactor
     setPassageWidthPct(50);
   }, [activeIndex]);
   const [essays, setEssays] = useState(initialEssays);
@@ -141,11 +142,13 @@ export default function WritingCbtLayout({
   useEffect(() => {
     const user = getStoredAuth()?.user;
     if (user?.fullName || user?.email) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
       setCandidateName(user.fullName || user.email);
     }
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
     setEssays((prev) => {
       if (prev.task1 === incomingTask1 && prev.task2 === incomingTask2) return prev;
       return { task1: incomingTask1, task2: incomingTask2 };

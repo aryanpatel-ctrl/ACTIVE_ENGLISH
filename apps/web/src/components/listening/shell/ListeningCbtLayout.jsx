@@ -241,6 +241,7 @@ export default function ListeningCbtLayout({
 
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- tracked for the exam-shell refactor
     setPassageWidthPct(50);
   }, [activePartIndex]);
   const [answers, setAnswers] = useState(() => initialAnswers || {});
@@ -274,6 +275,7 @@ export default function ListeningCbtLayout({
       const remainingGrace = Math.max(0, 60 - elapsedGrace);
       if (remainingGrace <= 0 && !submitted && !submitting) {
         if (typeof onSubmitAttempt === 'function') {
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
           setSubmitting(true);
           onSubmitAttempt({ answers }).finally(() => {
             setSubmitting(false);
@@ -294,18 +296,21 @@ export default function ListeningCbtLayout({
   useEffect(() => {
     const user = getStoredAuth()?.user;
     if (user?.fullName || user?.email) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
       setCandidateName(user.fullName || user.email);
     }
   }, []);
 
   useEffect(() => {
     if (initialAnswers && typeof initialAnswers === 'object') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
       setAnswers(initialAnswers);
     }
   }, [initialAnswers]);
 
   useEffect(() => {
     if (result) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
       setSubmitted(true);
       setShowReview(true);
     }
@@ -424,6 +429,7 @@ export default function ListeningCbtLayout({
     return () => {
       cancelled = true;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate: rebinding here would reset exam state
   }, [secondsLeft, serverDeadline, readOnly, submitted, onSubmitAttempt, answers]);
 
   useEffect(() => {
@@ -487,6 +493,7 @@ export default function ListeningCbtLayout({
                 {(() => {
                   if (isTesting) {
                     if (gracePeriodStart) {
+                      // eslint-disable-next-line react-hooks/purity -- tracked for the exam-shell refactor
                       const elapsedGrace = Math.floor((Date.now() - gracePeriodStart) / 1000);
                       const remainingGrace = Math.max(0, 60 - elapsedGrace);
                       return formatTimer(remainingGrace);

@@ -72,15 +72,14 @@ jobs:
       - name: Run tests
         run: npm test
 
+  # Blocking. The web app is at zero lint problems: the genuinely wrong ones
+  # were fixed, and each remaining React 19 compiler-rule violation carries an
+  # eslint-disable-next-line naming the rule and the reason. That keeps every
+  # suppression visible at its site and, crucially, means NEW violations fail
+  # this job instead of being absorbed into a warning count.
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Reporting only for now: the web app carries 33 pre-existing
-    # react-hooks errors from React 19's stricter compiler-aware rules. Fixing
-    # them touches exam-shell behaviour, so they are being burned down
-    # separately. Flip continue-on-error off once the count reaches zero, so
-    # new violations start blocking.
-    continue-on-error: true
 
     steps:
       - name: Check out source

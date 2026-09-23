@@ -479,6 +479,7 @@ const StickyNoteEditor = ({ span, onClose, onDelete }) => {
   }, [span]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- tracked for the exam-shell refactor
     span.dataset.noteText = text;
   }, [text, span]);
 

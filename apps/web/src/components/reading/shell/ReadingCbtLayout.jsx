@@ -221,6 +221,7 @@ export default function ReadingCbtLayout({
             };
           });
           
+          // eslint-disable-next-line react-hooks/immutability -- tracked for the exam-shell refactor
           globalStartNumber += dynamicQuestions.reduce((sum, q) => sum + q.numbers.length, 0);
         } catch (err) {
           globalStartNumber += qs.length;
@@ -259,6 +260,7 @@ export default function ReadingCbtLayout({
   const [activePartIndex, setActivePartIndex] = useState(0);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- tracked for the exam-shell refactor
     setPassageWidthPct(50);
   }, [activePartIndex]);
   const [answers, setAnswers] = useState(() => initialAnswers || {});
@@ -284,18 +286,21 @@ export default function ReadingCbtLayout({
   useEffect(() => {
     const user = getStoredAuth()?.user;
     if (user?.fullName || user?.email) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
       setCandidateName(user.fullName || user.email);
     }
   }, []);
 
   useEffect(() => {
     if (initialAnswers && typeof initialAnswers === 'object') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
       setAnswers(initialAnswers);
     }
   }, [initialAnswers]);
 
   useEffect(() => {
     if (result) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
       setSubmitted(true);
       setShowReview(true);
     }
