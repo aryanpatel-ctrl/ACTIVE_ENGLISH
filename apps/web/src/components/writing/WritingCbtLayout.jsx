@@ -123,7 +123,10 @@ export default function WritingCbtLayout({
       document.exitFullscreen().catch(() => {});
     }
   };
-  const [candidateName, setCandidateName] = useState('Candidate');
+  const [candidateName] = useState(() => {
+    const user = getStoredAuth()?.user;
+    return user?.fullName || user?.email || 'Candidate';
+  });
   const [retaking, setRetaking] = useState(false);
   const contentRef = useRef(null);
 
@@ -139,21 +142,18 @@ export default function WritingCbtLayout({
   const incomingTask1 = initialEssays?.task1 ?? '';
   const incomingTask2 = initialEssays?.task2 ?? '';
 
-  useEffect(() => {
-    const user = getStoredAuth()?.user;
-    if (user?.fullName || user?.email) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
-      setCandidateName(user.fullName || user.email);
-    }
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
-    setEssays((prev) => {
-      if (prev.task1 === incomingTask1 && prev.task2 === incomingTask2) return prev;
-      return { task1: incomingTask1, task2: incomingTask2 };
-    });
-  }, [incomingTask1, incomingTask2]);
+  // Saved essays arrive once the attempt fetch resolves. Adjust during render
+  // rather than in an effect: it re-renders before paint, so a restored essay
+  // never flashes as an empty box. The equality check is what stops a student's
+  // in-progress typing being overwritten when other props change.
+  const [seenEssays, setSeenEssays] = useState({
+    task1: incomingTask1,
+    task2: incomingTask2,
+  });
+  if (seenEssays.task1 !== incomingTask1 || seenEssays.task2 !== incomingTask2) {
+    setSeenEssays({ task1: incomingTask1, task2: incomingTask2 });
+    setEssays({ task1: incomingTask1, task2: incomingTask2 });
+  }
 
   useEffect(() => {
     const id = setInterval(() => {
