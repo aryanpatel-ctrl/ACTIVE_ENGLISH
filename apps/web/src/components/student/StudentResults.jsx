@@ -20,6 +20,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { formatBand, mockBadge } from './student-utils';
 
+/** Stable empty array: `?? []` would be a new reference on every render. */
+const NO_HISTORY = [];
+
 const HISTORY_PAGE_SIZE = 8;
 
 function skillLabel(skill) {
@@ -85,17 +88,17 @@ export default function StudentResults() {
   );
 
   const trendChart = progress?.charts?.overallTrend ?? [];
-  const history = progress?.history ?? [];
+  const history = progress?.history ?? NO_HISTORY;
   const historyPageCount = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE));
-  const pagedHistory = useMemo(() => {
-    const page = Math.min(historyPage, historyPageCount);
-    const start = (page - 1) * HISTORY_PAGE_SIZE;
-    return history.slice(start, start + HISTORY_PAGE_SIZE);
-  }, [history, historyPage, historyPageCount]);
+  // When the history shrinks the stored page can fall out of range. Clamp on
+  // read rather than writing the correction back from an effect: every reader
+  // below uses currentPage, so there is nothing left to synchronise.
+  const currentPage = Math.min(historyPage, historyPageCount);
 
-  useEffect(() => {
-    setHistoryPage((page) => Math.min(page, historyPageCount));
-  }, [historyPageCount]);
+  const pagedHistory = useMemo(() => {
+    const start = (currentPage - 1) * HISTORY_PAGE_SIZE;
+    return history.slice(start, start + HISTORY_PAGE_SIZE);
+  }, [history, currentPage]);
 
   if (loading) {
     return (
@@ -256,13 +259,13 @@ export default function StudentResults() {
               </p>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">
-                  Page {Math.min(historyPage, historyPageCount)} of {historyPageCount}
+                  Page {currentPage} of {historyPageCount}
                 </span>
                 <Button
                   variant="secondary"
                   size="icon"
-                  disabled={historyPage <= 1}
-                  onClick={() => setHistoryPage((page) => Math.max(1, page - 1))}
+                  disabled={currentPage <= 1}
+                  onClick={() => setHistoryPage(Math.max(1, currentPage - 1))}
                 >
                   <ChevronLeft />
                   <span className="sr-only">Previous page</span>
@@ -270,9 +273,9 @@ export default function StudentResults() {
                 <Button
                   variant="secondary"
                   size="icon"
-                  disabled={historyPage >= historyPageCount}
+                  disabled={currentPage >= historyPageCount}
                   onClick={() =>
-                    setHistoryPage((page) => Math.min(historyPageCount, page + 1))
+                    setHistoryPage(Math.min(historyPageCount, currentPage + 1))
                   }
                 >
                   <ChevronRight />

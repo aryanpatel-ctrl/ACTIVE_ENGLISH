@@ -561,7 +561,7 @@ export default function ReadingBuilderForms({ block, onChange, passageHtml }) {
         <div className="rounded-md border border-border bg-accent/30 p-3">
           <strong className="text-sm">Correct answers</strong>
           <p className="mt-1 mb-2 text-xs text-muted-foreground">
-            Type <code>{'{{q1}}'}</code>, <code>{'{{q2}}'}</code> directly in the "1. Reading passage" content above to create drop zones for these headings. They will appear below automatically.
+            Type <code>{'{{q1}}'}</code>, <code>{'{{q2}}'}</code> directly in the &quot;1. Reading passage&quot; content above to create drop zones for these headings. They will appear below automatically.
           </p>
           {blanks.length ? (
             <div className="grid gap-2">
