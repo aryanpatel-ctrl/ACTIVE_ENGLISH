@@ -135,6 +135,9 @@ function blockHeading(block) {
   return headingForPayload(items[0].question.payload, items[0].orderIndex);
 }
 
+/** IELTS listening allows a short window after the audio ends. */
+const GRACE_SECONDS = 60;
+
 export default function ListeningCbtLayout({
   paperTitle,
   sections = [],
@@ -233,7 +236,7 @@ export default function ListeningCbtLayout({
   const [audioDurations, setAudioDurations] = useState({});
   const [currentAudioTime, setCurrentAudioTime] = useState(0);
   const [gracePeriodStart, setGracePeriodStart] = useState(null);
-  const [graceTicker, setGraceTicker] = useState(0);
+  const [graceRemaining, setGraceRemaining] = useState(GRACE_SECONDS);
   
 
 
@@ -264,17 +267,22 @@ export default function ListeningCbtLayout({
   const isTesting = !readOnly && !submitted;
   const [submitting, setSubmitting] = useState(false);
 
+  // The interval owns the clock reading. Render then just displays state, which
+  // keeps it pure, and the value stays wall-clock accurate rather than drifting
+  // the way a plain decrement would.
   useEffect(() => {
-    if (gracePeriodStart && !submitted) {
-      const id = setInterval(() => setGraceTicker(t => t + 1), 1000);
-      return () => clearInterval(id);
-    }
+    if (!gracePeriodStart || submitted) return undefined;
+    const id = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - gracePeriodStart) / 1000);
+      setGraceRemaining(Math.max(0, GRACE_SECONDS - elapsed));
+    }, 1000);
+    return () => clearInterval(id);
   }, [gracePeriodStart, submitted]);
   
   useEffect(() => {
     if (isTesting && gracePeriodStart) {
       const elapsedGrace = Math.floor((Date.now() - gracePeriodStart) / 1000);
-      const remainingGrace = Math.max(0, 60 - elapsedGrace);
+      const remainingGrace = Math.max(0, GRACE_SECONDS - elapsedGrace);
       if (remainingGrace <= 0 && !submitted && !submitting) {
         if (typeof onSubmitAttempt === 'function') {
           // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
@@ -288,7 +296,7 @@ export default function ListeningCbtLayout({
         }
       }
     }
-  }, [isTesting, gracePeriodStart, graceTicker, submitted, submitting, onSubmitAttempt, answers]);
+  }, [isTesting, gracePeriodStart, graceRemaining, submitted, submitting, onSubmitAttempt, answers]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [candidateName] = useState(() => {
     const user = getStoredAuth()?.user;
@@ -484,10 +492,7 @@ export default function ListeningCbtLayout({
                 {(() => {
                   if (isTesting) {
                     if (gracePeriodStart) {
-                      // eslint-disable-next-line react-hooks/purity -- tracked for the exam-shell refactor
-                      const elapsedGrace = Math.floor((Date.now() - gracePeriodStart) / 1000);
-                      const remainingGrace = Math.max(0, 60 - elapsedGrace);
-                      return formatTimer(remainingGrace);
+                      return formatTimer(graceRemaining);
                     } else {
                       const totalAudioTime = parts.reduce((sum, _, idx) => sum + (audioDurations[idx] || 0), 0) + 60; // Include 60s grace
                       const previousAudioTime = parts.slice(0, playingAudioIndex).reduce((sum, _, idx) => sum + (audioDurations[idx] || 0), 0);

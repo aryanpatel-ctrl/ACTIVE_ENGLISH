@@ -41,6 +41,7 @@ import ReadingBuilderForms from './ReadingBuilderForms';
 import CmsBlockPreview from './CmsBlockPreview';
 import 'react-quill-new/dist/quill.snow.css';
 import { sanitizeHtml } from '@/lib/sanitize-html';
+import { nextBlockId } from '@/lib/block-id';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 const QUILL_MODULES = {
@@ -160,8 +161,7 @@ export default function ReadingBuilder() {
     }
     const next = [
       ...blocks,
-      // eslint-disable-next-line react-hooks/purity -- tracked for the exam-shell refactor
-      { id: `block-${Date.now()}`, type, config: defaultCmsBlockConfig(type) },
+      { id: nextBlockId(), type, config: defaultCmsBlockConfig(type) },
     ];
     renumberAndSet(next);
   };

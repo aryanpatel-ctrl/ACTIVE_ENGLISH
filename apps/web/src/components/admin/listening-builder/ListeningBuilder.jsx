@@ -40,6 +40,7 @@ import { toast } from 'sonner';
 import ListeningBuilderForms from './ListeningBuilderForms';
 import CmsBlockPreview from '../reading-builder/CmsBlockPreview';
 import 'react-quill-new/dist/quill.snow.css';
+import { nextBlockId } from '@/lib/block-id';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 
@@ -143,8 +144,7 @@ export default function ListeningBuilder() {
     }
     const next = [
       ...blocks,
-      // eslint-disable-next-line react-hooks/purity -- tracked for the exam-shell refactor
-      { id: `block-${Date.now()}`, type, config: defaultCmsBlockConfig(type) },
+      { id: nextBlockId(), type, config: defaultCmsBlockConfig(type) },
     ];
     setBlocks(renumberCmsBlocks(next));
   };
