@@ -3,11 +3,10 @@
 import dynamic from 'next/dynamic';
 import { Plus, Trash2, X } from 'lucide-react';
 import 'react-quill-new/dist/quill.snow.css';
+import { QUILL_MODULES } from '@/lib/quill-modules';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
-const QUILL_MODULES = {
-  toolbar: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }]],
-};
+
 
 function FieldLabel({ children, required = false }) {
   return (
