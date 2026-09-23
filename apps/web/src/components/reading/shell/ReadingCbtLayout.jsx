@@ -274,37 +274,31 @@ export default function ReadingCbtLayout({
     return durationMinutes * 60;
   });
   const [passageWidthPct, setPassageWidthPct] = useState(50);
-  const [showReview, setShowReview] = useState(false);
-  const [submitted, setSubmitted] = useState(Boolean(result));
+  const [locallySubmitted, setSubmitted] = useState(false);
+  // A result arriving after mount (the attempt fetch resolving) means the
+  // sitting is over. Derive it instead of syncing it back through an effect.
+  const submitted = locallySubmitted || Boolean(result);
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [candidateName, setCandidateName] = useState('Candidate');
+  const [candidateName] = useState(() => {
+    const user = getStoredAuth()?.user;
+    return user?.fullName || user?.email || 'Candidate';
+  });
   const contentRef = useRef(null);
   const transcriptsRef = useRef(null);
   const questionsPaneRef = useRef(null);
 
-  useEffect(() => {
-    const user = getStoredAuth()?.user;
-    if (user?.fullName || user?.email) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
-      setCandidateName(user.fullName || user.email);
-    }
-  }, []);
-
-  useEffect(() => {
+  // Saved answers arrive after mount, once the attempt fetch resolves. React's
+  // documented way to adjust state when a prop changes is to do it during
+  // render rather than in an effect: it re-renders before the browser paints,
+  // so the student never sees a frame of the blank paper.
+  const [seenInitialAnswers, setSeenInitialAnswers] = useState(initialAnswers);
+  if (initialAnswers !== seenInitialAnswers) {
+    setSeenInitialAnswers(initialAnswers);
     if (initialAnswers && typeof initialAnswers === 'object') {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
       setAnswers(initialAnswers);
     }
-  }, [initialAnswers]);
-
-  useEffect(() => {
-    if (result) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
-      setSubmitted(true);
-      setShowReview(true);
-    }
-  }, [result]);
+  }
 
   const activePart = parts[activePartIndex] || null;
   const canGoNextPart = activePartIndex < parts.length - 1;
@@ -368,7 +362,6 @@ export default function ReadingCbtLayout({
       try {
         await onSubmitAttempt(answers);
         setSubmitted(true);
-        setShowReview(true);
       } catch (err) {
         window.alert(err instanceof Error ? err.message : 'Submit failed');
       } finally {
@@ -406,7 +399,6 @@ export default function ReadingCbtLayout({
         if (!cancelled) await onSubmitAttempt(answers);
         if (!cancelled) {
           setSubmitted(true);
-          setShowReview(true);
         }
       } catch {
         // server auto-submit / poll will reconcile
@@ -848,7 +840,7 @@ export default function ReadingCbtLayout({
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => void confirmSubmit()}
       />
-      {result && showReview ? (
+      {result ? (
         <ExamResultsOverlay
           skill={skill}
           result={result}
