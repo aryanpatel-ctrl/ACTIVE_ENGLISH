@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getAnswerSheetSlots } from '@ielts/shared';
+import { getAnswerSheetSlots, cmsBlocksToQuestions } from '@ielts/shared';
 import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
 import { getStoredAuth } from '@/lib/auth-client';
 import QuestionRenderer from '@/components/reading/shell/QuestionRenderer';
@@ -85,6 +85,7 @@ export default function CbtShell({
   );
 
   const parts = useMemo(() => {
+    let globalStartNumber = 1;
     return orderedSections.map((section, idx) => {
       const partNumber = section.orderIndex || idx + 1;
       const partQuestions = orderedQuestions.filter((q) => q.sectionId === section.id);
@@ -96,7 +97,50 @@ export default function CbtShell({
                 Math.ceil(orderedQuestions.length / orderedSections.length) || 1;
               return Math.floor(i / third) === idx;
             });
-      return { section, partNumber, questions: qs };
+
+      // CMS-authored parts carry their questions as blocks, and the conversion
+      // is what turns {{q1}} placeholders in the passage into drop zones and a
+      // matching-headings block into a drag-and-drop bank. Without it the
+      // placeholders render as literal text and headings fall back to a static
+      // grid, so this must run for every skill, not just reading.
+      let liveQs = [...qs];
+      const liveBlocks = section.cmsPassage?.blocks || section.cmsListeningPart?.blocks;
+
+      if (Array.isArray(liveBlocks) && liveBlocks.length > 0) {
+        try {
+          const passageHtml =
+            section.cmsPassage?.htmlContent || section.cmsListeningPart?.transcript || '';
+          const dynamicQuestions = cmsBlocksToQuestions(liveBlocks, partNumber, {
+            startNumber: globalStartNumber,
+            renumber: true,
+            passageHtml,
+          });
+
+          // Map entirely from the dynamic questions so newly authored ones appear.
+          liveQs = dynamicQuestions.map((dq) => {
+            const existingQ = qs.find((q) => q.orderIndex === dq.number);
+            return {
+              questionId: existingQ ? existingQ.questionId : `fake-live-${dq.number}`,
+              orderIndex: dq.number,
+              sectionId: section.id,
+              question: {
+                ...(existingQ?.question || {}),
+                questionType: dq.questionType || existingQ?.question?.questionType,
+                payload: dq.payload,
+              },
+            };
+          });
+
+          // eslint-disable-next-line react-hooks/immutability -- running total across parts while numbering questions
+          globalStartNumber += dynamicQuestions.reduce((sum, q) => sum + q.numbers.length, 0);
+        } catch {
+          globalStartNumber += qs.length;
+        }
+      } else {
+        globalStartNumber += qs.length;
+      }
+
+      return { section, partNumber, questions: liveQs };
     });
   }, [orderedSections, orderedQuestions]);
 
@@ -551,7 +595,44 @@ export default function CbtShell({
                       .join('\n');
                   }
                 }
-                const html = htmlContent || passageToHtml(part.section.passageText);
+                let html = htmlContent || passageToHtml(part.section.passageText);
+                // Matching-headings turns {{qN}} in the passage into drop
+                // zones. Only the reading shell ever had this; it was lost
+                // when this component was based on the listening copy.
+                const headingsQuestion = part.questions?.find(q => q.question.questionType === 'matching_headings')?.question;
+                if (headingsQuestion && html) {
+                  const groupId = `cms-${(headingsQuestion.payload.blanks || []).map((b) => b.id).join('-') || 'summary'}`;
+                  
+                  let blankIndex = 0;
+                  html = html.replace(/\{\{([^}]+)\}\}/g, () => {
+                    const blank = headingsQuestion.payload.blanks?.[blankIndex++];
+                    if (!blank) return '____';
+                    const displayNum = blank.id;
+                    const qId = blank.id;
+                    
+                    const escapeHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const escapeAttr = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                    
+                    return `
+                      <span class="ielts-reading-question-item headings-drop-zone-wrapper" style="display:block; margin-bottom: 0px; margin-top: 16px; width: 100%;">
+                        <span class="options-drop-zone dnd-zone" data-dnd-group="${escapeAttr(groupId)}" style="width: 100%; display: flex; margin: 0; padding: 8px; box-sizing: border-box;">
+                          <strong id="ielts-reading-question-number-${escapeAttr(displayNum)}" class="ielts-reading-question-number">${escapeHtml(displayNum)}</strong>
+                          <span class="dnd-drop-placeholder" style="flex: 1;">Drop heading here</span>
+                          <span class="dnd-drop-value" style="display: none; flex: 1;"></span>
+                          <input type="hidden" name="ielts_reading_answer_${escapeAttr(qId)}" id="ielts_reading_answer_${escapeAttr(groupId)}_${escapeAttr(qId)}" value="" />
+                        </span>
+                      </span>
+                    `;
+                  });
+
+                  // If the headings drop zone is wrapped in a paragraph by Quill, strip the bottom margin
+                  // so that it sits flush with the actual paragraph text beneath it.
+                  html = html.replace(
+                    /<p>\s*(<span class="ielts-reading-question-item headings-drop-zone-wrapper"[\s\S]*?<\/span>)\s*<\/p>/gi,
+                    '<p style="margin-bottom: 0px;">$1</p>'
+                  );
+                }
+
                 const partSlots = paletteSlots.filter((s) => s.partNumber === part.partNumber);
                 return (
                   <div
