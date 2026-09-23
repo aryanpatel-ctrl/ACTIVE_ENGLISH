@@ -21,7 +21,10 @@
     "db:seed": "npm run prisma:seed -w @ielts/api",
     "db:setup": "npm run build -w @ielts/shared && npm run db:deploy && npm run db:seed",
     "qa:grading": "npm run build -w @ielts/shared && node scripts/qa-grading-aggressive.mjs",
-    "test": "npm run test -w @ielts/shared"
+    "test": "npm run test -w @ielts/shared && npm run test -w @ielts/api",
+    "test:shared": "npm run test -w @ielts/shared",
+    "test:api": "npm run test -w @ielts/api",
+    "typecheck": "npm run build -w @ielts/shared && tsc --noEmit -p apps/api/tsconfig.json"
   },
   "engines": {
     "node": ">=20"
