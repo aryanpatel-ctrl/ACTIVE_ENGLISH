@@ -5,11 +5,18 @@ import dynamic from 'next/dynamic';
 import {
   ChevronLeft,
   ChevronRight,
+  Eye,
   FileEdit,
+  ImageIcon,
   PenLine,
   Plus,
+  Save,
   Search,
   Trash2,
+  UploadCloud,
+  X,
+  FileText,
+  BarChart2,
 } from 'lucide-react';
 import {
   createCmsWritingTask,
@@ -18,9 +25,6 @@ import {
   updateCmsWritingTask,
   uploadCmsImage,
 } from '@/lib/auth-client';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import WritingTaskPreview from './WritingTaskPreview';
@@ -34,7 +38,11 @@ import 'react-quill-new/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 const QUILL_MODULES = {
-  toolbar: [['bold', 'italic'], [{ list: 'bullet' }, { list: 'ordered' }]],
+  toolbar: [
+    ['bold', 'italic', 'underline'],
+    [{ list: 'ordered' }, { list: 'bullet' }],
+    ['clean'],
+  ],
 };
 
 const EMPTY_HTML = '<p><br></p>';
@@ -63,6 +71,7 @@ export default function WritingBuilder() {
   const [draft, setDraft] = useState(defaultTask());
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -132,7 +141,7 @@ export default function WritingBuilder() {
     try {
       const uploaded = await uploadCmsImage(file);
       setDraft((prev) => ({ ...prev, chartImageUrl: uploaded.url }));
-      toast.success('Chart uploaded');
+      toast.success('Visual chart uploaded successfully');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not upload image');
     } finally {
@@ -142,7 +151,7 @@ export default function WritingBuilder() {
 
   const saveTask = async () => {
     if (!draft.title.trim()) {
-      toast.error('Give this task a title');
+      toast.error('Give this writing task a title');
       return;
     }
     setSaving(true);
@@ -158,10 +167,10 @@ export default function WritingBuilder() {
     try {
       if (editingId) {
         await updateCmsWritingTask(editingId, payload);
-        toast.success('Task saved');
+        toast.success('Writing task updated successfully');
       } else {
         await createCmsWritingTask(payload);
-        toast.success('Task created');
+        toast.success('Writing task created successfully');
       }
       setView('list');
     } catch (err) {
@@ -176,349 +185,412 @@ export default function WritingBuilder() {
     try {
       await deleteCmsWritingTask(id);
       setTasks((prev) => prev.filter((task) => task.id !== id));
-      toast.success('Task deleted');
+      toast.success('Writing task deleted');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not delete task');
     }
   };
 
+  // ── LIST VIEW ──
   if (view === 'list') {
     return (
       <div className="space-y-6">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        {/* ── Top Header ── */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Writing</p>
-            <h1 className="text-3xl font-semibold tracking-[-0.04em]">Builder</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Author reusable Task 1 visuals and Task 2 essays. Assemble one of each into a 60-minute
-              paper when they are ready.
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C86D3B]/20 bg-[#FAF7F2] px-2.5 py-0.5 text-[10.5px] font-bold text-[#C86D3B] mb-2">
+              <span>◆</span>
+              <span>Writing Prompt CMS</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-[#1f2328] sm:text-3xl">
+              Writing Builder
+            </h1>
+            <p className="mt-1 text-xs text-[#71767d]">
+              Author Task 1 (graphs, tables, process diagrams) and Task 2 discursive essays. Assemble one of each into a 60-min IELTS Writing test.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" onClick={() => startNew('task2')}>
-              <Plus /> Add Task 2
-            </Button>
-            <Button type="button" onClick={() => startNew('task1')}>
-              <Plus /> Add Task 1
-            </Button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => startNew('task1')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8dce0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#f8f9fa] transition-colors"
+            >
+              <BarChart2 className="size-3.5 text-[#565b61]" />
+              <span>Add Task 1 (Visual)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => startNew('task2')}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#1f2328] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#C86D3B] transition-colors"
+            >
+              <FileText className="size-3.5" />
+              <span>Add Task 2 (Essay)</span>
+            </button>
           </div>
         </div>
 
-        <Card className="overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-border p-4 md:flex-row md:items-center">
-            <div className="relative max-w-md flex-1">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-9"
-                placeholder="Search tasks…"
+        {/* ── Filter Bar & Table Card ── */}
+        <div className="overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-2xs">
+          <div className="flex flex-col gap-3 border-b border-[#f0f1f2] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#71767d]" />
+              <input
+                type="text"
+                placeholder="Search writing prompts…"
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setPage(1);
                 }}
+                className="h-9 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] pl-9 pr-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
               />
             </div>
-            <div className="flex gap-2">
+
+            <div className="inline-flex rounded-xl border border-[#d8dce0] bg-white p-1 shadow-2xs">
               {[
-                ['all', 'All'],
-                ['task1', 'Task 1'],
-                ['task2', 'Task 2'],
+                ['all', 'All Types'],
+                ['task1', 'Task 1 (Visual)'],
+                ['task2', 'Task 2 (Essay)'],
               ].map(([id, label]) => (
-                <Button
+                <button
                   key={id}
                   type="button"
-                  size="sm"
-                  variant={typeFilter === id ? 'default' : 'secondary'}
                   onClick={() => {
                     setTypeFilter(id);
                     setPage(1);
                   }}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                    typeFilter === id
+                      ? 'bg-[#1f2328] text-white shadow-2xs'
+                      : 'text-[#71767d] hover:text-[#1f2328]'
+                  }`}
                 >
                   {label}
-                </Button>
+                </button>
               ))}
             </div>
           </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="border-b border-border bg-secondary/70 text-[11px] uppercase tracking-wider text-muted-foreground">
+            <table className="w-full min-w-[760px] text-left text-xs">
+              <thead className="border-b border-[#f0f1f2] bg-[#f8f9fa] text-[10.5px] font-bold uppercase tracking-wider text-[#71767d]">
                 <tr>
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Visual / essay</th>
-                  <th className="px-4 py-3">Words</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-5 py-3.5">Prompt Title</th>
+                  <th className="px-5 py-3.5">Task Module</th>
+                  <th className="px-5 py-3.5">Format / Category</th>
+                  <th className="px-5 py-3.5">Word Requirement</th>
+                  <th className="px-5 py-3.5">Visual Asset</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-[#f0f1f2]">
                 {loading ? (
                   [1, 2, 3].map((row) => (
                     <tr key={row}>
-                      <td colSpan="5" className="px-4 py-3">
-                        <Skeleton className="h-11" />
+                      <td colSpan={6} className="px-5 py-4">
+                        <Skeleton className="h-10 rounded-xl bg-[#e5e7eb]" />
                       </td>
                     </tr>
                   ))
                 ) : paginated.length ? (
                   paginated.map((task) => (
-                    <tr key={task.id} className="hover:bg-secondary/35">
-                      <td className="px-4 py-3 font-semibold">{task.title}</td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {writingTaskLabel(task.taskType)}
+                    <tr key={task.id} className="hover:bg-[#f8f9fa]/70 transition-colors">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#f8f9fa] border border-[#e5e7eb] text-[#1f2328]">
+                            <PenLine className="size-4 text-[#565b61]" />
+                          </span>
+                          <span className="font-bold text-[#1f2328]">{task.title}</span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">
+                      <td className="px-5 py-3.5 font-semibold text-[#1f2328]">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                            task.taskType === 'task1'
+                              ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                              : 'bg-purple-50 text-purple-700 border border-purple-200'
+                          }`}
+                        >
+                          {writingTaskLabel(task.taskType)}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-[#71767d]">
                         {writingTypeLabel(task)}
-                        {task.taskType === 'task1' && !task.chartImageUrl ? ' · missing chart' : ''}
-                        {task._count?.writingPrompts ? ` · Used in ${task._count.writingPrompts} papers` : ''}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">{task.minWordCount}</td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex gap-1">
-                          <Button type="button" variant="ghost" size="icon" onClick={() => startEdit(task)}>
-                            <FileEdit />
-                            <span className="sr-only">Edit</span>
-                          </Button>
-                          <Button type="button" variant="ghost" size="icon" onClick={() => handleDelete(task.id)}>
-                            <Trash2 />
-                            <span className="sr-only">Delete</span>
-                          </Button>
+                      <td className="px-5 py-3.5 text-[#71767d] font-semibold">
+                        Min {task.minWordCount} words
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {task.taskType === 'task1' ? (
+                          task.chartImageUrl ? (
+                            <span className="text-emerald-700 font-semibold text-xs flex items-center gap-1">
+                              <ImageIcon className="size-3" />
+                              <span>Attached</span>
+                            </span>
+                          ) : (
+                            <span className="text-rose-600 font-semibold text-xs">Missing Chart</span>
+                          )
+                        ) : (
+                          <span className="text-[#71767d]">N/A (Essay)</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="inline-flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(task)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#d8dce0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1f2328] hover:bg-[#f8f9fa] transition-colors"
+                          >
+                            <FileEdit className="size-3 text-[#565b61]" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(task.id)}
+                            className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#71767d] hover:text-rose-600 hover:bg-[#f8f9fa] transition-colors"
+                            title="Delete"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="5" className="px-6 py-16 text-center text-muted-foreground">
-                      {searchQuery || typeFilter !== 'all'
-                        ? 'No tasks match these filters.'
-                        : 'No writing tasks yet. Add Task 1 or Task 2 to start.'}
+                    <td colSpan={6} className="px-6 py-16 text-center text-[#71767d]">
+                      <PenLine className="mx-auto mb-3 size-8 text-[#71767d]" />
+                      <p className="font-bold text-[#1f2328]">No writing prompts created yet</p>
+                      <p className="mt-1 text-xs">Create your first Task 1 or Task 2 prompt.</p>
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-border px-4 py-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span>Show</span>
-              <select
-                className="h-8 rounded-md border border-input bg-white px-2 text-sm"
-                value={rowsPerPage}
-                onChange={(e) => {
-                  setRowsPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
-              >
-                {[5, 10, 20, 50].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
+
+          {/* ── Pagination Footer ── */}
+          <div className="flex items-center justify-between border-t border-[#f0f1f2] px-5 py-3 text-xs text-[#71767d]">
+            <span>{filtered.length} total tasks</span>
             <div className="flex items-center gap-2">
-              <Button variant="secondary" size="icon" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>
-                <ChevronLeft />
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                {page} / {totalPages}
-              </span>
-              <Button
-                variant="secondary"
-                size="icon"
+              <span>Page {page} of {totalPages}</span>
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((v) => v - 1)}
+                className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#1f2328] disabled:opacity-40"
+              >
+                <ChevronLeft className="size-3.5" />
+              </button>
+              <button
+                type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((v) => v + 1)}
+                className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#1f2328] disabled:opacity-40"
               >
-                <ChevronRight />
-              </Button>
+                <ChevronRight className="size-3.5" />
+              </button>
             </div>
           </div>
-        </Card>
+        </div>
       </div>
     );
   }
 
-  const isTask2 = draft.taskType === 'task2';
-
+  // ── EDITOR VIEW ──
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      {/* ── Editor Top Header ── */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
             type="button"
-            className="mb-2 text-sm text-muted-foreground hover:text-foreground"
+            className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0969da] hover:underline"
             onClick={() => setView('list')}
           >
-            ← Back to tasks
+            <ChevronLeft className="size-3.5" />
+            <span>Back to Writing Tasks</span>
           </button>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">
-            {isTask2 ? 'Task 2 essay editor' : 'Task 1 visual editor'}
+          <h1 className="text-2xl font-bold tracking-tight text-[#1f2328] sm:text-3xl">
+            {editingId ? 'Edit Writing Task' : 'New Writing Task'}
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {isTask2
-              ? 'Write at least 250 words. Students spend about 40 minutes on this part.'
-              : 'Academic Task 1 needs a chart or diagram. Students spend about 20 minutes on this part.'}
+          <p className="mt-1 text-xs text-[#71767d]">
+            {draft.taskType === 'task1' ? 'Task 1: Visual data report (150 words minimum)' : 'Task 2: Discursive essay (250 words minimum)'}
           </p>
         </div>
-        <Button type="button" onClick={saveTask} disabled={saving}>
-          {saving ? 'Saving…' : editingId ? 'Save task' : 'Create task'}
-        </Button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPreview(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8dce0] bg-white px-3 py-2 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#f8f9fa] transition-colors"
+          >
+            <Eye className="size-3.5 text-[#565b61]" />
+            <span>Live CBT Preview</span>
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={saveTask}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1f2328] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#C86D3B] transition-colors disabled:opacity-50"
+          >
+            <Save className="size-3.5" />
+            <span>{saving ? 'Saving…' : 'Save Writing Task'}</span>
+          </button>
+        </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="p-5">
-          <div className="mb-4 flex items-center gap-2 font-semibold">
-            <PenLine className="size-4 text-primary" />
-            Task details
-          </div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Title
-          </label>
-          <Input
-            className="mb-4"
-            value={draft.title}
-            onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
-            placeholder={isTask2 ? 'e.g. Opinion: unpaid work' : 'e.g. Bar chart: UK visitors'}
-          />
-
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Task type
-          </label>
-          <div className="mb-4 flex gap-2">
-            <Button
+      {/* ── Task Configuration Card ── */}
+      <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-6">
+        {/* Module Type Selector */}
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-[#1f2328]">Task Format</label>
+          <div className="inline-flex rounded-xl border border-[#d8dce0] bg-[#fafafa] p-1">
+            <button
               type="button"
-              size="sm"
-              variant={!isTask2 ? 'default' : 'secondary'}
               onClick={() => setTaskType('task1')}
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+                draft.taskType === 'task1'
+                  ? 'bg-[#1f2328] text-white shadow-2xs'
+                  : 'text-[#71767d] hover:text-[#1f2328]'
+              }`}
             >
-              Task 1
-            </Button>
-            <Button
+              Task 1 (Visual Data / Chart)
+            </button>
+            <button
               type="button"
-              size="sm"
-              variant={isTask2 ? 'default' : 'secondary'}
               onClick={() => setTaskType('task2')}
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+                draft.taskType === 'task2'
+                  ? 'bg-[#1f2328] text-white shadow-2xs'
+                  : 'text-[#71767d] hover:text-[#1f2328]'
+              }`}
             >
-              Task 2
-            </Button>
+              Task 2 (Discursive Essay)
+            </button>
+          </div>
+        </div>
+
+        {/* Title & Category Row */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#1f2328]">Internal Title</label>
+            <input
+              type="text"
+              className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+              value={draft.title}
+              onChange={(e) => setDraft((prev) => ({ ...prev, title: e.target.value }))}
+              placeholder={draft.taskType === 'task1' ? 'e.g. Electricity Production by Source' : 'e.g. Remote Work vs Office Work'}
+            />
           </div>
 
-          {isTask2 ? (
-            <>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Essay type
-              </label>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#1f2328]">
+              {draft.taskType === 'task1' ? 'Visual Chart Type' : 'Essay Rubric Type'}
+            </label>
+            {draft.taskType === 'task1' ? (
               <select
-                className="mb-4 h-10 w-full rounded-md border border-input bg-white px-3 text-sm"
-                value={draft.essayType}
-                onChange={(e) => setDraft((prev) => ({ ...prev, essayType: e.target.value }))}
-              >
-                {WRITING_ESSAY_TYPES.map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Visual type
-              </label>
-              <select
-                className="mb-4 h-10 w-full rounded-md border border-input bg-white px-3 text-sm"
+                className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
                 value={draft.visualType}
                 onChange={(e) => setDraft((prev) => ({ ...prev, visualType: e.target.value }))}
               >
-                {WRITING_VISUAL_TYPES.map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
+                {WRITING_VISUAL_TYPES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
                   </option>
                 ))}
               </select>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Chart / diagram
-              </label>
-              <div className="mb-4">
-                <input
-                  id="writing-chart-file"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  className="hidden"
-                  onChange={handleChartFile}
-                  disabled={uploading}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={uploading}
-                    onClick={() => document.getElementById('writing-chart-file')?.click()}
-                  >
-                    {uploading ? 'Uploading…' : draft.chartImageUrl ? 'Replace image' : 'Upload from computer'}
-                  </Button>
-                  {draft.chartImageUrl ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setDraft((prev) => ({ ...prev, chartImageUrl: '' }))}
-                    >
-                      Remove
-                    </Button>
-                  ) : null}
+            ) : (
+              <select
+                className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                value={draft.essayType}
+                onChange={(e) => setDraft((prev) => ({ ...prev, essayType: e.target.value }))}
+              >
+                {WRITING_ESSAY_TYPES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+
+        {/* Task 1 Visual Chart Upload Zone */}
+        {draft.taskType === 'task1' && (
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-[#1f2328]">Visual Chart Image</label>
+            <div className="rounded-2xl border-2 border-dashed border-[#d8dce0] bg-[#fafafa] p-6 text-center">
+              {draft.chartImageUrl ? (
+                <div className="space-y-3">
+                  <div className="relative mx-auto max-w-sm overflow-hidden rounded-xl border border-[#e5e7eb] bg-white p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary and remote assets are served directly, not through next/image */}
+                    <img src={draft.chartImageUrl} alt="Visual chart" className="h-auto w-full object-contain" />
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#0969da] hover:underline">
+                    <span>Replace Chart Image</span>
+                    <input type="file" accept="image/*" onChange={handleChartFile} className="hidden" />
+                  </label>
                 </div>
-                {draft.chartImageUrl.trim() ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={draft.chartImageUrl.trim()}
-                    alt="Task 1 visual"
-                    className="mt-3 max-h-48 rounded-md border border-border object-contain"
-                  />
-                ) : (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    JPG, PNG, WEBP, or GIF up to 8 MB. Uploaded to Cloudinary, not pasted as a URL.
+              ) : (
+                <div className="space-y-2">
+                  <UploadCloud className="mx-auto size-8 text-[#71767d]" />
+                  <p className="text-xs font-bold text-[#1f2328]">
+                    {uploading ? 'Uploading chart…' : 'Upload graph, chart, or diagram'}
                   </p>
-                )}
-              </div>
-            </>
-          )}
+                  <p className="text-[11px] text-[#71767d]">PNG, JPG, or WEBP up to 5MB.</p>
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#1f2328] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#C86D3B] transition-colors">
+                    <span>Browse Image</span>
+                    <input type="file" accept="image/*" onChange={handleChartFile} disabled={uploading} className="hidden" />
+                  </label>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Minimum words
+        {/* Prompt HTML Editor */}
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-[#1f2328]">
+            Prompt Instructions & Essay Topic
           </label>
-          <Input
-            className="mb-4 max-w-32"
-            type="number"
-            min={1}
-            value={draft.minWordCount}
-            onChange={(e) =>
-              setDraft((prev) => ({ ...prev, minWordCount: Number(e.target.value) || prev.minWordCount }))
-            }
-          />
-
-          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Prompt
-          </label>
-          <div className="overflow-hidden rounded-md border border-border bg-white" style={{ height: 280 }}>
+          <div className="overflow-hidden rounded-xl border border-[#d8dce0] bg-white" style={{ minHeight: 280 }}>
             <ReactQuill
               theme="snow"
               value={draft.promptHtml}
-              onChange={(value) =>
-                setDraft((prev) => (prev.promptHtml === value ? prev : { ...prev, promptHtml: value }))
-              }
+              onChange={(value) => setDraft((prev) => ({ ...prev, promptHtml: value }))}
               modules={QUILL_MODULES}
-              style={{ height: 230 }}
+              style={{ height: 220 }}
             />
           </div>
-        </Card>
-
-        <div className="min-h-[640px]">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-            Live student preview
-          </p>
-          <WritingTaskPreview paperTitle={draft.title || 'Writing preview'} tasks={[draft]} />
         </div>
       </div>
+
+      {/* ── Live Preview Modal ── */}
+      {showPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="relative flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#e5e7eb] px-6 py-4">
+              <div>
+                <h3 className="font-bold text-sm text-[#1f2328]">Live CBT Writing Prompt Preview</h3>
+                <p className="text-xs text-[#71767d]">{draft.title || 'Untitled Writing Task'}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPreview(false)}
+                className="rounded-lg p-1.5 text-[#71767d] hover:bg-[#f8f9fa] hover:text-[#1f2328]"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto bg-[#fafafa]">
+              <WritingTaskPreview tasks={[draft]} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

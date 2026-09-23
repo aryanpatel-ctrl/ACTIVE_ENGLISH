@@ -90,12 +90,25 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
     }
   }
 
+  // Standalone Q27 check
+  if (
+    sectionHeaderIndices.some((h) => h.startQ === 27 && h.endQ === 27) &&
+    sectionHeaderIndices.some((h) => h.startQ === 28)
+  ) {
+    const q27 = sectionHeaderIndices.find((h) => h.startQ === 27 && h.endQ === 27);
+    if (q27) q27.targetPassageIndex = 1;
+  }
+
   const p1Headers = sectionHeaderIndices.filter((h) => h.targetPassageIndex === 0);
   const p2Headers = sectionHeaderIndices.filter((h) => h.targetPassageIndex === 1);
   const p3Headers = sectionHeaderIndices.filter((h) => h.targetPassageIndex === 2);
 
   const p1FirstQIdx = p1Headers.length > 0 ? p1Headers[0].lineIndex : bodyLines.length;
+  const p1LastHeaderIdx = p1Headers.length > 0 ? p1Headers[p1Headers.length - 1].lineIndex : 0;
+
   const p2FirstQIdx = p2Headers.length > 0 ? p2Headers[0].lineIndex : bodyLines.length;
+  const p2LastHeaderIdx = p2Headers.length > 0 ? p2Headers[p2Headers.length - 1].lineIndex : p2FirstQIdx;
+
   const p3FirstQIdx = p3Headers.length > 0 ? p3Headers[0].lineIndex : bodyLines.length;
 
   const isQuestionLine = (line: string): boolean => {
@@ -118,16 +131,19 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
         lines.push(bodyLines[k]);
       }
     }
-    return lines.join('\n').trim();
+    return lines
+      .filter((l) => !l.trim().startsWith('# Practice Tests') && !l.trim().startsWith('## ') && !/^\*\*READING PASSAGE/i.test(l.trim()))
+      .join('\n')
+      .trim();
   };
 
   const extractTitleFromRange = (start: number, end: number, fallback: string): string => {
     for (let k = start; k < end; k++) {
       const line = bodyLines[k].trim();
-      if ((line.startsWith('**') && line.endsWith('**') && line.length < 120) || line.startsWith('# ')) {
+      if ((line.startsWith('**') && line.endsWith('**') && line.length < 120) || line.startsWith('## ') || line.startsWith('# ')) {
         if (line.startsWith('# Practice Tests')) continue;
-        const clean = stripFormatting(line.replace(/^#\s*/, ''));
-        if (clean && !clean.includes('Questions') && !clean.includes('Passage') && !clean.includes('List of') && !clean.includes('Name of')) {
+        const clean = stripFormatting(line.replace(/^[#\s]+/, ''));
+        if (clean && !clean.includes('Questions') && !clean.includes('Passage') && !clean.includes('List of') && !clean.includes('Name of') && !clean.includes('NB')) {
           return clean;
         }
       }
@@ -135,15 +151,12 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
     return fallback;
   };
 
-  const p1LastHeaderIdx = p1Headers.length > 0 ? p1Headers[p1Headers.length - 1].lineIndex : 0;
-  const p2LastHeaderIdx = p2Headers.length > 0 ? p2Headers[p2Headers.length - 1].lineIndex : p2FirstQIdx;
-
   const p1Title = extractTitleFromRange(0, p1FirstQIdx, `Passage 1`);
   const p2Title = extractTitleFromRange(p1LastHeaderIdx + 1, p2FirstQIdx, `Passage 2`);
   const p3Title = extractTitleFromRange(p2LastHeaderIdx + 1, p3FirstQIdx, `Passage 3`);
 
-  const p1Text = getPassageText(0, p2FirstQIdx);
-  const p2Text = getPassageText(p1LastHeaderIdx + 1, p3FirstQIdx);
+  const p1Text = getPassageText(0, p1LastHeaderIdx + 1);
+  const p2Text = getPassageText(p1LastHeaderIdx + 1, p2LastHeaderIdx + 1);
   const p3Text = getPassageText(p2LastHeaderIdx + 1, bodyLines.length);
 
   // 3. Process Question Blocks
@@ -160,14 +173,25 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
       }
     }
 
-    const blockLines = bodyLines.slice(lineIndex, nextBoundaryIdx);
+    const rawBlockLines = bodyLines.slice(lineIndex, nextBoundaryIdx);
+
+    // TRUNCATE block lines if reaching a passage header (e.g. ## neanderthals...)
+    const blockLines: string[] = [];
+    for (let b = 0; b < rawBlockLines.length; b++) {
+      const l = rawBlockLines[b].trim();
+      if (b > 0 && (l.startsWith('## ') || l.startsWith('# Practice') || /^\*\*READING PASSAGE/i.test(l))) {
+        break;
+      }
+      blockLines.push(rawBlockLines[b]);
+    }
+
     const fullBlockText = stripFormatting(blockLines.join('\n'));
 
     const isHeadings = /List of Headings/i.test(fullBlockText) || /choose the correct heading/i.test(fullBlockText);
     const isTF = /TRUE\s+if/i.test(fullBlockText) || /Do the following statements agree with the information/i.test(fullBlockText);
     const isYN = /YES\s+if/i.test(fullBlockText) || /agree with the views of the writer/i.test(fullBlockText) || /reflect the claims of the writer/i.test(fullBlockText);
-    const isSummary = /Complete/i.test(fullBlockText) || /Answer the question/i.test(fullBlockText) || /Label/i.test(fullBlockText) || /flow\s*chart/i.test(fullBlockText) || /List of words/i.test(fullBlockText);
-    const isMatchingInfo = /Which paragraph contains/i.test(fullBlockText) || /Write the correct letter/i.test(fullBlockText);
+    const isSummary = /Complete/i.test(fullBlockText) || /Answer/i.test(fullBlockText) || /Label/i.test(fullBlockText) || /flow\s*chart/i.test(fullBlockText) || /List of words/i.test(fullBlockText);
+    const isMatchingInfo = /Which paragraph/i.test(fullBlockText) || /Write the correct letter/i.test(fullBlockText);
     const isMatchingPeople = !isSummary && (/Match each/i.test(fullBlockText) || /Look at the following/i.test(fullBlockText) || /Match the/i.test(fullBlockText) || /Complete each sentence with/i.test(fullBlockText) || /Match each statement/i.test(fullBlockText) || /Match each cause/i.test(fullBlockText) || /Match each language/i.test(fullBlockText) || /Classify/i.test(fullBlockText));
 
     const isKnownOther = isHeadings || isTF || isYN || isSummary || isMatchingInfo || isMatchingPeople;
@@ -406,7 +430,17 @@ export function parseReadingTestFile(testNum: number, filePath: string): ParsedP
         },
       });
     } else if (isMC) {
-      const isMultiSelect = /Choose TWO/i.test(fullBlockText) || /Choose THREE/i.test(fullBlockText) || /Choose FIVE/i.test(fullBlockText);
+      const isMultiSelect =
+        /Choose TWO/i.test(fullBlockText) ||
+        /Choose THREE/i.test(fullBlockText) ||
+        /Choose FIVE/i.test(fullBlockText) ||
+        /Which TWO/i.test(fullBlockText) ||
+        /Which THREE/i.test(fullBlockText) ||
+        /Which FIVE/i.test(fullBlockText) ||
+        /TWO of the following/i.test(fullBlockText) ||
+        /THREE of the following/i.test(fullBlockText) ||
+        /FIVE of the following/i.test(fullBlockText);
+
       const questions: any[] = [];
       let currentQ: any = null;
 

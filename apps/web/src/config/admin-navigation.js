@@ -1,10 +1,15 @@
 import {
-  FileCheck2,
+  AudioLines,
+  BookOpen,
+  BookOpenCheck,
+  ClipboardCheck,
+  FileText,
+  Headphones,
   LayoutDashboard,
-  LayoutTemplate,
   Library,
-  PenTool,
-  ScrollText,
+  PenLine,
+  ShieldCheck,
+  UserRound,
   UsersRound,
 } from 'lucide-react';
 
@@ -15,35 +20,35 @@ export const adminNavGroups = [
       { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
       { href: '/admin/users', label: 'Students & faculty', icon: UsersRound },
       { href: '/admin/papers', label: 'Paper library', icon: Library },
-      { href: '/admin/profile', label: 'Profile', icon: PenTool },
+      { href: '/admin/profile', label: 'Profile', icon: UserRound },
     ],
   },
   {
     title: 'Reading',
     items: [
-      { href: '/admin/builder', label: 'Builder', crumb: 'Reading builder', icon: PenTool },
-      { href: '/admin/assembler', label: 'Assembler', crumb: 'Reading assembler', icon: LayoutTemplate },
+      { href: '/admin/builder', label: 'Builder', crumb: 'Reading builder', icon: BookOpen },
+      { href: '/admin/assembler', label: 'Assembler', crumb: 'Reading assembler', icon: BookOpenCheck },
     ],
   },
   {
     title: 'Listening',
     items: [
-      { href: '/admin/listening-builder', label: 'Builder', crumb: 'Listening builder', icon: PenTool },
-      { href: '/admin/listening-assembler', label: 'Assembler', crumb: 'Listening assembler', icon: LayoutTemplate },
+      { href: '/admin/listening-builder', label: 'Builder', crumb: 'Listening builder', icon: Headphones },
+      { href: '/admin/listening-assembler', label: 'Assembler', crumb: 'Listening assembler', icon: AudioLines },
     ],
   },
   {
     title: 'Writing',
     items: [
-      { href: '/admin/writing-builder', label: 'Builder', crumb: 'Writing builder', icon: PenTool },
-      { href: '/admin/writing-assembler', label: 'Assembler', crumb: 'Writing assembler', icon: LayoutTemplate },
+      { href: '/admin/writing-builder', label: 'Builder', crumb: 'Writing builder', icon: PenLine },
+      { href: '/admin/writing-assembler', label: 'Assembler', crumb: 'Writing assembler', icon: FileText },
     ],
   },
   {
     title: 'Exams',
     items: [
-      { href: '/admin/mocks', label: 'Mock tests', icon: FileCheck2 },
-      { href: '/admin/audit', label: 'Audit logs', icon: ScrollText },
+      { href: '/admin/mocks', label: 'Mock tests', icon: ClipboardCheck },
+      { href: '/admin/audit', label: 'Audit logs', icon: ShieldCheck },
     ],
   },
 ];

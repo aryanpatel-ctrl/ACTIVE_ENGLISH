@@ -11,6 +11,51 @@ function toNumber(value: Prisma.Decimal | number | null | undefined) {
   return typeof value === 'number' ? value : Number(value);
 }
 
+function parsePaperSortKey(title: string = '') {
+  const t = (title || '').trim().toLowerCase();
+
+  const camMatch =
+    t.match(/cambridge\s*(?:ielts)?\s*(\d+).*?test\s*(\d+)/i) ||
+    t.match(/cam\s*(\d+).*?test\s*(\d+)/i) ||
+    t.match(/cambridge\s*(?:ielts)?\s*(\d+)/i);
+
+  if (camMatch) {
+    const volume = parseInt(camMatch[1], 10) || 0;
+    const test = camMatch[2] ? parseInt(camMatch[2], 10) : 0;
+    return { seriesPriority: 1, volume, test, title: t };
+  }
+
+  const plusMatch =
+    t.match(/plus\s*(\d+).*?test\s*(\d+)/i) ||
+    t.match(/plus\s*(\d+)/i);
+
+  if (plusMatch) {
+    const volume = parseInt(plusMatch[1], 10) || 0;
+    const test = plusMatch[2] ? parseInt(plusMatch[2], 10) : 0;
+    return { seriesPriority: 2, volume, test, title: t };
+  }
+
+  const numMatch = t.match(/(\d+)/);
+  const num = numMatch ? parseInt(numMatch[1], 10) : 0;
+  return { seriesPriority: 3, volume: num, test: 0, title: t };
+}
+
+function comparePracticePapers(a: { title?: string | null }, b: { title?: string | null }) {
+  const keyA = parsePaperSortKey(a?.title || '');
+  const keyB = parsePaperSortKey(b?.title || '');
+
+  if (keyA.seriesPriority !== keyB.seriesPriority) {
+    return keyA.seriesPriority - keyB.seriesPriority;
+  }
+  if (keyA.volume !== keyB.volume) {
+    return keyB.volume - keyA.volume; // Descending volume (Cam 21 -> 20 -> 19)
+  }
+  if (keyA.test !== keyB.test) {
+    return keyA.test - keyB.test; // Ascending test within volume (Test 1 -> 2 -> 3)
+  }
+  return (a?.title || '').localeCompare(b?.title || '');
+}
+
 @Injectable()
 export class StudentService {
   constructor(private readonly prisma: PrismaService) {}
@@ -418,54 +463,58 @@ export class StudentService {
       submissionsByAttempt.set(row.attemptId, list);
     }
 
-    return {
-      items: items.map((paper) => {
-        const paperAttempts = attempts.filter((row) => row.paperId === paper.id);
-        const latest = paperAttempts[0] ?? null;
-        const lastCompleted =
-          paperAttempts.find(
-            (row) =>
-              row.status === 'submitted' || row.status === 'auto_submitted',
-          ) ?? null;
-        const display = lastCompleted ?? latest;
-        const writingParts = display
-          ? (submissionsByAttempt.get(display.id) ?? [])
-              .slice()
-              .sort((a, b) => Number(a.taskType === 'task2') - Number(b.taskType === 'task2'))
-              .map((row) => ({
-              taskType: row.taskType,
-              status: row.status,
-              wordCount: row.wordCount,
+    const practicePapers = items.map((paper) => {
+      const paperAttempts = attempts.filter((row) => row.paperId === paper.id);
+      const latest = paperAttempts[0] ?? null;
+      const lastCompleted =
+        paperAttempts.find(
+          (row) =>
+            row.status === 'submitted' || row.status === 'auto_submitted',
+        ) ?? null;
+      const display = lastCompleted ?? latest;
+      const writingParts = display
+        ? (submissionsByAttempt.get(display.id) ?? [])
+            .slice()
+            .sort((a, b) => Number(a.taskType === 'task2') - Number(b.taskType === 'task2'))
+            .map((row) => ({
+            taskType: row.taskType,
+            status: row.status,
+            wordCount: row.wordCount,
+            bandScore:
+              row.score?.bandScore != null ? Number(row.score.bandScore) : null,
+          }))
+        : [];
+      return {
+        ...paper,
+        latestAttempt: display
+          ? {
+              id: display.id,
+              status: display.status,
               bandScore:
-                row.score?.bandScore != null ? Number(row.score.bandScore) : null,
-            }))
-          : [];
-        return {
-          ...paper,
-          latestAttempt: display
-            ? {
-                id: display.id,
-                status: display.status,
-                bandScore:
-                  display.bandScore != null ? Number(display.bandScore) : null,
-                rawScore:
-                  display.rawScore != null ? Number(display.rawScore) : null,
-                maxScore:
-                  display.maxScore != null ? Number(display.maxScore) : null,
-                submittedAt: display.submittedAt,
-                startedAt: display.startedAt,
-              }
-            : null,
-          writingParts,
-          completedAttemptCount: paperAttempts.filter(
-            (row) =>
-              row.status === 'submitted' || row.status === 'auto_submitted',
-          ).length,
-          canResume: false,
-          canRetake: Boolean(lastCompleted),
-        };
-      }),
-      total: items.length,
+                display.bandScore != null ? Number(display.bandScore) : null,
+              rawScore:
+                display.rawScore != null ? Number(display.rawScore) : null,
+              maxScore:
+                display.maxScore != null ? Number(display.maxScore) : null,
+              submittedAt: display.submittedAt,
+              startedAt: display.startedAt,
+            }
+          : null,
+        writingParts,
+        completedAttemptCount: paperAttempts.filter(
+          (row) =>
+            row.status === 'submitted' || row.status === 'auto_submitted',
+        ).length,
+        canResume: false,
+        canRetake: Boolean(lastCompleted),
+      };
+    });
+
+    practicePapers.sort(comparePracticePapers);
+
+    return {
+      items: practicePapers,
+      total: practicePapers.length,
     };
   }
 

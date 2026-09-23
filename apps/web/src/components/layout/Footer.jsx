@@ -1,100 +1,98 @@
 import Link from 'next/link';
-import { siteConfig } from '@/config/site';
-import {
-  footerCountries,
-  footerExplore,
-  footerLocations,
-  footerPosts,
-  footerSocial,
-} from '@/data/footer';
-import styles from './Footer.module.css';
+import SiteLogo from '@/components/ui/SiteLogo';
 
 export default function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className={styles.footer}>
-      <div className={styles.container}>
-        <div className={styles.grid}>
-          <div className={styles.col}>
-            <div className={styles.logo}>{siteConfig.name}</div>
-            <p className={styles.description}>
-              Leading IELTS coaching institute since 2013. Top-notch coaching and remarkable success stories.
+    <footer className="bg-ink text-[#FDFBF7]">
+      <div className="max-w-content mx-auto px-6 py-12 lg:py-16">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-5">
+            <Link aria-label="PrepPath home" href="/">
+              <SiteLogo height={36} priority />
+            </Link>
+            <p className="text-white/85 mt-4 max-w-sm text-sm leading-relaxed font-normal">
+              The AI-native platform for IELTS Computer-Delivered test preparation, essay evaluation, and institutional mock assessment.
             </p>
-            <div className={styles.socialIcons}>
-              {footerSocial.map((item) => (
-                <a
-                  key={item.short}
-                  href={item.href}
-                  className={styles.socialLink}
-                  aria-label={item.label}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {item.short}
-                </a>
-              ))}
+          </div>
+
+          <nav aria-label="Footer navigation" className="grid grid-cols-3 gap-8 lg:col-span-7">
+            <div>
+              <h3 className="text-white/60 text-xs font-semibold tracking-wider uppercase">Platform</h3>
+              <ul className="mt-4 space-y-3">
+                <li>
+                  <Link className="text-white/90 hover:text-white text-sm font-normal transition-colors" href="/login">
+                    Reading CBT
+                  </Link>
+                </li>
+                <li>
+                  <Link className="text-white/90 hover:text-white text-sm font-normal transition-colors" href="/login">
+                    Listening Audio
+                  </Link>
+                </li>
+                <li>
+                  <Link className="text-white/90 hover:text-white text-sm font-normal transition-colors" href="/login">
+                    AI Writing Grader
+                  </Link>
+                </li>
+              </ul>
             </div>
-          </div>
 
-          <div className={styles.col}>
-            <h3 className={styles.heading}>Explore</h3>
-            <ul className={styles.list}>
-              {footerExplore.map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} className={styles.link}>
-                    &gt;&gt; {item.label}
+            <div>
+              <h3 className="text-white/60 text-xs font-semibold tracking-wider uppercase">Portals</h3>
+              <ul className="mt-4 space-y-3">
+                <li>
+                  <Link className="text-white/90 hover:text-white text-sm font-normal transition-colors" href="/login">
+                    Student Login
                   </Link>
                 </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className={styles.col}>
-            <h3 className={styles.heading}>Country We Serve</h3>
-            <ul className={styles.list}>
-              {footerCountries.map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} className={styles.link}>
-                    &gt;&gt; {item.label}
+                <li>
+                  <Link className="text-white/90 hover:text-white text-sm font-normal transition-colors" href="/login">
+                    Faculty Review Desk
                   </Link>
                 </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className={styles.col}>
-            <h3 className={styles.heading}>Locations</h3>
-            <ul className={styles.list}>
-              {footerLocations.map((item) => (
-                <li key={item} className={styles.locationItem}>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className={styles.col}>
-            <h3 className={styles.heading}>Trending Post</h3>
-            <ul className={styles.list}>
-              {footerPosts.map((post) => (
-                <li key={post.href}>
-                  <Link href={post.href} className={styles.postLink}>
-                    {post.title}
-                    <span className={styles.postDate}>{post.date}</span>
+                <li>
+                  <Link className="text-white/90 hover:text-white text-sm font-normal transition-colors" href="/login">
+                    Admin Portal
                   </Link>
                 </li>
-              ))}
-            </ul>
-          </div>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-white/60 text-xs font-semibold tracking-wider uppercase">Legal</h3>
+              <ul className="mt-4 space-y-3">
+                <li>
+                  <a className="text-white/90 hover:text-white text-sm font-normal transition-colors" href="#contact">
+                    Privacy Policy
+                  </a>
+                </li>
+                <li>
+                  <a className="text-white/90 hover:text-white text-sm font-normal transition-colors" href="#contact">
+                    Terms of Service
+                  </a>
+                </li>
+                <li>
+                  <a className="text-white/90 hover:text-white text-sm font-normal transition-colors" href="#contact">
+                    Security
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </nav>
         </div>
-      </div>
 
-      <div className={styles.bottomBar}>
-        <div className={styles.container}>
-          <p className={styles.copyright}>
-            Copyright &copy; {year} {siteConfig.name}, All rights reserved
-          </p>
+        <div className="border-white/15 text-white/70 mt-12 flex flex-col items-center justify-between gap-4 border-t pt-8 text-xs sm:flex-row">
+          <p>© {year} PrepPath / Active English. All rights reserved. IELTS® is a registered trademark of Cambridge University Press & Assessment, British Council, and IDP Education.</p>
+          <div className="flex gap-6">
+            <a className="hover:text-white transition-colors" href="#contact">
+              Privacy
+            </a>
+            <a className="hover:text-white transition-colors" href="#contact">
+              Terms
+            </a>
+          </div>
         </div>
       </div>
     </footer>

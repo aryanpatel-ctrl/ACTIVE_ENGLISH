@@ -8,15 +8,23 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Eye,
   FileEdit,
   Hash,
-  LayoutTemplate,
-  ListPlus,
-  PenTool,
+  Layers,
   Plus,
   PlusCircle,
+  Save,
   Search,
   Trash2,
+  X,
+  ListFilter,
+  CheckCircle2,
+  CheckSquare,
+  LayoutGrid,
+  FileQuestion,
+  AlignLeft,
+  Table as TableIcon,
 } from 'lucide-react';
 import {
   countCmsQuestions,
@@ -32,9 +40,6 @@ import {
   uploadCmsImage,
 
 } from '@/lib/auth-client';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import ReadingBuilderForms from './ReadingBuilderForms';
@@ -46,7 +51,12 @@ import { nextBlockId } from '@/lib/block-id';
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 const QUILL_MODULES = {
   toolbar: {
-    container: [['bold', 'italic'], ['image']],
+    container: [
+      ['bold', 'italic', 'underline'],
+      [{ list: 'ordered' }, { list: 'bullet' }],
+      ['image'],
+      ['clean'],
+    ],
     handlers: {
       image: function () {
         const input = document.createElement('input');
@@ -73,16 +83,61 @@ const QUILL_MODULES = {
   },
 };
 
-const SLASH_OPTIONS = [
-  { label: 'True / False / Not Given', type: 'TrueFalseNotGiven' },
-  { label: 'Yes / No / Not Given', type: 'YesNoNotGiven' },
-  { label: 'Multiple Choice', type: 'MultipleChoice' },
-  { label: 'Checkbox Multiple Choice', type: 'CheckboxMultipleChoice' },
-  { label: 'Matching Table', type: 'MatchingTable' },
-  { label: 'Headings List', type: 'HeadingsList' },
-  { label: 'Table Completion', type: 'TableCompletion' },
-  { label: 'Fill In The Blanks', type: 'FillInTheBlanks' },
-  { label: 'Drag & Drop Summary', type: 'DragAndDropSummary' },
+const QUESTION_TYPES = [
+  {
+    type: 'TrueFalseNotGiven',
+    label: 'True / False / Not Given',
+    desc: 'Factual statement verification based strictly on passage text',
+    icon: CheckCircle2,
+  },
+  {
+    type: 'YesNoNotGiven',
+    label: 'Yes / No / Not Given',
+    desc: 'Author opinion and claim identification',
+    icon: CheckCircle2,
+  },
+  {
+    type: 'MultipleChoice',
+    label: 'Multiple Choice (Single)',
+    desc: 'Select 1 correct option from A, B, C, or D',
+    icon: FileQuestion,
+  },
+  {
+    type: 'CheckboxMultipleChoice',
+    label: 'Checkbox Multiple Choice',
+    desc: 'Select TWO or THREE correct letters (e.g. Choose TWO from A–E)',
+    icon: CheckSquare,
+  },
+  {
+    type: 'MatchingTable',
+    label: 'Matching Features / People',
+    desc: 'Match statements to people, theories, or paragraph letters',
+    icon: LayoutGrid,
+  },
+  {
+    type: 'HeadingsList',
+    label: 'Matching Headings',
+    desc: 'Match Roman numeral headings (i–x) to paragraphs',
+    icon: ListFilter,
+  },
+  {
+    type: 'TableCompletion',
+    label: 'Table Completion',
+    desc: 'Structured spreadsheet table with embedded {{q1}} blanks',
+    icon: TableIcon,
+  },
+  {
+    type: 'FillInTheBlanks',
+    label: 'Fill In The Blanks (Notes)',
+    desc: 'Text or note completion using {{q1}}, {{q2}} placeholder blanks',
+    icon: AlignLeft,
+  },
+  {
+    type: 'DragAndDropSummary',
+    label: 'Drag & Drop Summary',
+    desc: 'Summary completion from a word bank of lettered tokens',
+    icon: LayoutGrid,
+  },
 ];
 
 export default function ReadingBuilder() {
@@ -96,7 +151,6 @@ export default function ReadingBuilder() {
   const [passageTitle, setPassageTitle] = useState('');
   const [passageHtml, setPassageHtml] = useState('');
   const [blocks, setBlocks] = useState([]);
-  const [slashQuery, setSlashQuery] = useState('');
   const [slashMenuOpen, setSlashMenuOpen] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -131,7 +185,7 @@ export default function ReadingBuilder() {
   const startNew = () => {
     setEditingPassageId(null);
     setPassageTitle('');
-    setPassageHtml('<p>Enter your passage text here...</p>');
+    setPassageHtml('<p>Enter your IELTS academic reading passage text here...</p>');
     setBlocks([]);
     setView('editor');
   };
@@ -164,6 +218,7 @@ export default function ReadingBuilder() {
       { id: nextBlockId(), type, config: defaultCmsBlockConfig(type) },
     ];
     renumberAndSet(next);
+    setSlashMenuOpen(false);
   };
 
   const updateBlockConfig = (index, config) => {
@@ -204,13 +259,12 @@ export default function ReadingBuilder() {
       };
       if (editingPassageId) {
         await updateCmsPassage(editingPassageId, payload);
-        toast.success('Passage updated');
+        toast.success('Passage updated successfully');
       } else {
         const created = await createCmsPassage(payload);
         setEditingPassageId(created.id);
-        toast.success('Passage saved');
+        toast.success('Passage created successfully');
       }
-      setShowPreview(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not save passage');
     } finally {
@@ -229,143 +283,170 @@ export default function ReadingBuilder() {
     }
   };
 
+  // ── LIST VIEW ──
   if (view === 'list') {
     return (
       <div className="space-y-6">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        {/* ── Top Header ── */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">Reading</p>
-            <h1 className="text-3xl font-semibold tracking-[-0.04em]">Builder</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Author one IELTS reading passage at a time (max 15 questions). Assemble three passages
-              into a 40-question paper when they are ready.
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C86D3B]/20 bg-[#FAF7F2] px-2.5 py-0.5 text-[10.5px] font-bold text-[#C86D3B] mb-2">
+              <span>◆</span>
+              <span>Reading Authoring CMS</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-[#1f2328] sm:text-3xl">
+              Reading Builder
+            </h1>
+            <p className="mt-1 text-xs text-[#71767d]">
+              Author individual IELTS academic reading passages (13–14 questions per passage) and assemble 3 into a complete 40-question test.
             </p>
           </div>
-          <Button type="button" onClick={startNew}>
-            <Plus /> Add reading passage
-          </Button>
+
+          <button
+            type="button"
+            onClick={startNew}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1f2328] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#C86D3B] transition-colors"
+          >
+            <Plus className="size-3.5" />
+            <span>Add Reading Passage</span>
+          </button>
         </div>
 
-        <Card className="overflow-hidden">
-          <div className="border-b border-border p-4">
-            <div className="relative max-w-md">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-9"
-                placeholder="Search passages…"
+        {/* ── Passages Table Card ── */}
+        <div className="overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-2xs">
+          <div className="border-b border-[#f0f1f2] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#71767d]" />
+              <input
+                type="text"
+                placeholder="Search passages by title…"
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setPage(1);
                 }}
+                className="h-9 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] pl-9 pr-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
               />
             </div>
           </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="border-b border-border bg-secondary/70 text-[11px] uppercase tracking-wider text-muted-foreground">
+            <table className="w-full min-w-[720px] text-left text-xs">
+              <thead className="border-b border-[#f0f1f2] bg-[#f8f9fa] text-[10.5px] font-bold uppercase tracking-wider text-[#71767d]">
                 <tr>
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Questions</th>
-                  <th className="px-4 py-3">Created</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-5 py-3.5">Passage Title</th>
+                  <th className="px-5 py-3.5">Questions & Blocks</th>
+                  <th className="px-5 py-3.5">Paper Usage</th>
+                  <th className="px-5 py-3.5">Created Date</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-[#f0f1f2]">
                 {loading ? (
                   [1, 2, 3].map((row) => (
                     <tr key={row}>
-                      <td colSpan="4" className="px-4 py-3">
-                        <Skeleton className="h-11" />
+                      <td colSpan={5} className="px-5 py-4">
+                        <Skeleton className="h-10 rounded-xl bg-[#e5e7eb]" />
                       </td>
                     </tr>
                   ))
                 ) : paginated.length ? (
                   paginated.map((p) => (
-                    <tr key={p.id} className="hover:bg-secondary/35">
-                      <td className="px-4 py-3 font-semibold">{p.title}</td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {countCmsQuestions(p.blocks || [])} questions · {p.blocks?.length || 0} blocks {p._count?.sections ? ` · Used in ${p._count.sections} papers` : ''}
+                    <tr key={p.id} className="hover:bg-[#f8f9fa]/70 transition-colors">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#f8f9fa] border border-[#e5e7eb] text-[#1f2328]">
+                            <BookOpen className="size-4 text-[#565b61]" />
+                          </span>
+                          <span className="font-bold text-[#1f2328]">{p.title}</span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">
+                      <td className="px-5 py-3.5 text-[#71767d] font-semibold">
+                        {countCmsQuestions(p.blocks || [])} questions · {p.blocks?.length || 0} blocks
+                      </td>
+                      <td className="px-5 py-3.5 text-[#71767d]">
+                        {p._count?.sections ? (
+                          <span className="inline-flex rounded-full bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 text-[10.5px] font-bold">
+                            In {p._count.sections} Paper{p._count.sections === 1 ? '' : 's'}
+                          </span>
+                        ) : (
+                          <span className="text-[#71767d]">Unassigned</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-[#71767d]">
                         {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : '—'}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex gap-1">
-                          <Button type="button" variant="ghost" size="icon" onClick={() => startEdit(p)}>
-                            <FileEdit />
-                            <span className="sr-only">Edit</span>
-                          </Button>
-                          <Button type="button" variant="ghost" size="icon" onClick={() => handleDelete(p.id)}>
-                            <Trash2 />
-                            <span className="sr-only">Delete</span>
-                          </Button>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="inline-flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(p)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#d8dce0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1f2328] hover:bg-[#f8f9fa] transition-colors"
+                          >
+                            <FileEdit className="size-3 text-[#565b61]" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(p.id)}
+                            className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#71767d] hover:text-rose-600 hover:bg-[#f8f9fa] transition-colors"
+                            title="Delete"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="4" className="px-6 py-16 text-center text-muted-foreground">
-                      {searchQuery ? 'No passages match your search.' : 'No passages yet. Add a reading passage to start.'}
+                    <td colSpan={5} className="px-6 py-16 text-center text-[#71767d]">
+                      <BookOpen className="mx-auto mb-3 size-8 text-[#71767d]" />
+                      <p className="font-bold text-[#1f2328]">
+                        {searchQuery ? 'No passages match your search.' : 'No reading passages created yet.'}
+                      </p>
+                      <p className="mt-1 text-xs">Create your first reading passage to get started.</p>
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-border px-4 py-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span>Show</span>
-              <select
-                className="h-8 rounded-md border border-input bg-white px-2 text-sm"
-                value={rowsPerPage}
-                onChange={(e) => {
-                  setRowsPerPage(Number(e.target.value));
-                  setPage(1);
-                }}
-              >
-                {[5, 10, 20, 50].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
+
+          {/* ── Pagination Footer ── */}
+          <div className="flex items-center justify-between border-t border-[#f0f1f2] px-5 py-3 text-xs text-[#71767d]">
+            <span>{filtered.length} total passages</span>
             <div className="flex items-center gap-2">
-              <Button variant="secondary" size="icon" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>
-                <ChevronLeft />
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                {page} / {totalPages}
-              </span>
-              <Button
-                variant="secondary"
-                size="icon"
+              <span>Page {page} of {totalPages}</span>
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((v) => v - 1)}
+                className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#1f2328] disabled:opacity-40"
+              >
+                <ChevronLeft className="size-3.5" />
+              </button>
+              <button
+                type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((v) => v + 1)}
+                className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#1f2328] disabled:opacity-40"
               >
-                <ChevronRight />
-              </Button>
+                <ChevronRight className="size-3.5" />
+              </button>
             </div>
           </div>
-        </Card>
+        </div>
       </div>
     );
   }
-
-  const slashMatches = SLASH_OPTIONS.filter((o) =>
-    o.label.toLowerCase().includes(slashQuery.replace(/^\//, '').toLowerCase()),
-  );
 
   const renderPreviewHtml = () => {
     let previewHtml = passageHtml;
     try {
       previewHtml = previewHtml.replace(/\{\{([^}]+)\}\}/g, (_match, rawId) => {
         const displayNum = String(rawId).replace(/[^0-9]/g, '') || rawId;
-        
         const escapeHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        
         return `
           <span class="ielts-reading-question-item headings-drop-zone-wrapper" style="display:block; margin-bottom: 0px; margin-top: 16px; width: 100%;">
             <span class="options-drop-zone dnd-zone" data-dnd-group="preview" style="width: 100%; display: flex; margin: 0; padding: 8px; box-sizing: border-box;">
@@ -377,7 +458,6 @@ export default function ReadingBuilder() {
         `;
       });
 
-      // Strip <p> bottom margins just like in CBT runner
       previewHtml = previewHtml.replace(
         /<p>\s*(<span class="ielts-reading-question-item headings-drop-zone-wrapper"[\s\S]*?<\/span>)\s*<\/p>/gi,
         '<p style="margin-bottom: 0px;">$1</p>'
@@ -388,202 +468,305 @@ export default function ReadingBuilder() {
     return previewHtml;
   };
 
+  // ── EDITOR VIEW ──
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      {/* ── Editor Top Header ── */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
             type="button"
-            className="mb-2 text-sm text-muted-foreground hover:text-foreground"
+            className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0969da] hover:underline"
             onClick={() => setView('list')}
           >
-            ← Back to passages
+            <ChevronLeft className="size-3.5" />
+            <span>Back to Passages</span>
           </button>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">Reading passage editor</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {totalQuestions} / 15 questions · Type / below to add a block
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-[#1f2328] sm:text-3xl">
+            {editingPassageId ? 'Edit Reading Passage' : 'New Reading Passage'}
+          </h1>
+          <div className="mt-1 flex items-center gap-2">
+            <span
+              className={`inline-flex rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
+                totalQuestions >= 13 && totalQuestions <= 14
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+              }`}
+            >
+              {totalQuestions} / 14 Questions (Standard Passage)
+            </span>
+            <span className="text-xs text-[#71767d]">· {blocks.length} Question Blocks</span>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={() => renumberAndSet(blocks)}>
-            <Hash /> Auto-number
-          </Button>
-          <Button type="button" onClick={() => setShowPreview(true)}>
-            Save & preview
-          </Button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => renumberAndSet(blocks)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8dce0] bg-white px-3 py-2 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#f8f9fa] transition-colors"
+            title="Sequentially renumber all question items"
+          >
+            <Hash className="size-3.5 text-[#565b61]" />
+            <span>Auto-Number</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPreview(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8dce0] bg-white px-3 py-2 text-xs font-semibold text-[#1f2328] shadow-2xs hover:bg-[#f8f9fa] transition-colors"
+          >
+            <Eye className="size-3.5 text-[#565b61]" />
+            <span>Live CBT Preview</span>
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={savePassage}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1f2328] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#C86D3B] transition-colors disabled:opacity-50"
+          >
+            <Save className="size-3.5" />
+            <span>{saving ? 'Saving…' : 'Save Passage'}</span>
+          </button>
         </div>
       </div>
 
-      <Card className="p-5">
-        <div className="mb-4 flex items-center gap-2 font-semibold">
-          <BookOpen className="size-4 text-primary" />
-          1. Reading passage
+      {/* ── Passage Title & Content Editor Card ── */}
+      <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-4">
+        <div className="flex items-center gap-2 text-sm font-bold text-[#1f2328]">
+          <BookOpen className="size-4 text-[#C86D3B]" />
+          <span>1. Reading Passage Text</span>
         </div>
-        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Module title
-        </label>
-        <Input
-          className="mb-4"
-          value={passageTitle}
-          onChange={(e) => setPassageTitle(e.target.value)}
-          placeholder="e.g. Part 1: The History of Tea"
-        />
-        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Passage content
-        </label>
-        <div className="overflow-hidden rounded-md border border-border bg-white" style={{ height: 420 }}>
-          <ReactQuill
-            theme="snow"
-            value={passageHtml}
-            onChange={(val) => {
-              if (val !== passageHtml) {
-                renumberAndSet(blocks, val);
-              }
-            }}
-            modules={QUILL_MODULES}
-            style={{ height: 370 }}
+
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-[#1f2328]">
+            Passage Title
+          </label>
+          <input
+            type="text"
+            className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+            value={passageTitle}
+            onChange={(e) => setPassageTitle(e.target.value)}
+            placeholder="e.g. Roman Aqueducts and Water Engineering"
           />
         </div>
-      </Card>
 
-      <Card className="p-5">
-        <div className="mb-4 flex items-center gap-2 font-semibold">
-          <LayoutTemplate className="size-4 text-primary" />
-          2. Question blocks
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-[#1f2328]">
+            Passage HTML Content
+          </label>
+          <div className="overflow-hidden rounded-xl border border-[#d8dce0] bg-white" style={{ minHeight: 380 }}>
+            <ReactQuill
+              theme="snow"
+              value={passageHtml}
+              onChange={(val) => {
+                if (val !== passageHtml) {
+                  renumberAndSet(blocks, val);
+                }
+              }}
+              modules={QUILL_MODULES}
+              style={{ minHeight: 320 }}
+            />
+          </div>
         </div>
 
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-[#1f2328]">
+            Passage HTML Content
+          </label>
+          <div className="overflow-hidden rounded-xl border border-[#d8dce0] bg-white" style={{ minHeight: 380 }}>
+            <ReactQuill
+              theme="snow"
+              value={passageHtml}
+              onChange={setPassageHtml}
+              modules={QUILL_MODULES}
+              style={{ height: 320 }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* ── Question Blocks Card ── */}
+      <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-6">
+        <div className="flex items-center justify-between border-b border-[#f0f1f2] pb-4">
+          <div>
+            <h2 className="text-sm font-bold text-[#1f2328] flex items-center gap-2">
+              <Layers className="size-4 text-[#C86D3B]" />
+              <span>2. Question Blocks ({blocks.length} Blocks · {totalQuestions}/15 Qs)</span>
+            </h2>
+            <p className="mt-0.5 text-xs text-[#71767d]">
+              Add True/False/Not Given, Multiple Choice, Summary Fill, Table Matching, etc.
+            </p>
+          </div>
+
+          {/* "+ Add Question Block" Dropdown Trigger */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setSlashMenuOpen(!slashMenuOpen)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1f2328] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#C86D3B] transition-colors"
+            >
+              <Plus className="size-3.5" />
+              <span>Add Question Block</span>
+            </button>
+
+            {slashMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 z-50 w-80 rounded-2xl border border-[#e5e7eb] bg-white p-3 shadow-2xl space-y-1 text-xs">
+                <div className="flex items-center justify-between border-b border-[#f0f1f2] pb-2 mb-1 px-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#71767d]">
+                    Choose Question Type
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSlashMenuOpen(false)}
+                    className="text-[#71767d] hover:text-[#1f2328]"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+                <div className="max-h-80 overflow-y-auto space-y-1 pr-1">
+                  {QUESTION_TYPES.map((opt) => {
+                    const Icon = opt.icon;
+                    return (
+                      <button
+                        key={opt.type}
+                        type="button"
+                        onClick={() => addBlock(opt.type)}
+                        className="w-full text-left rounded-xl p-2.5 hover:bg-[#FAF7F2] transition-colors flex items-start gap-2.5 group"
+                      >
+                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#fafafa] border border-[#d8dce0] group-hover:border-[#C86D3B]/40 text-[#1f2328] group-hover:text-[#C86D3B]">
+                          <Icon className="size-3.5" />
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-[#1f2328] group-hover:text-[#C86D3B]">
+                            {opt.label}
+                          </p>
+                          <p className="text-[10.5px] text-[#71767d] line-clamp-1">
+                            {opt.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Blocks Form List */}
         {blocks.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border py-12 text-center">
-            <ListPlus className="mx-auto mb-2 size-7 text-muted-foreground" />
-            <p className="font-medium">No blocks yet</p>
-            <p className="mt-1 text-sm text-muted-foreground">Type / in the command bar to add a question type.</p>
+          <div className="rounded-xl border border-dashed border-[#d8dce0] p-12 text-center text-xs text-[#71767d]">
+            <PlusCircle className="mx-auto mb-2 size-7 text-[#71767d]" />
+            <p className="font-bold text-[#1f2328]">No question blocks added yet</p>
+            <p className="mt-1">Click &quot;Add Question Block&quot; to author your questions.</p>
           </div>
         ) : (
-          <div className="flex flex-col gap-5">
-            {blocks.map((block, index) => (
-              <div key={block.id} className="overflow-hidden rounded-xl border border-border">
-                <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex flex-col">
-                      <button type="button" disabled={index === 0} onClick={() => moveBlock(index, 'up')}>
-                        <ArrowUp className="size-3.5 text-muted-foreground" />
+          <div className="space-y-4">
+            {blocks.map((b, index) => {
+              const qInfo = QUESTION_TYPES.find((o) => o.type === b.type);
+              const Icon = qInfo?.icon || Layers;
+              const blockQuestionCount = countCmsQuestions([b]);
+
+              return (
+                <div
+                  key={b.id}
+                  className="rounded-2xl border border-[#e5e7eb] bg-[#fafafa] p-5 shadow-2xs space-y-4"
+                >
+                  {/* Block Header */}
+                  <div className="flex items-center justify-between border-b border-[#e5e7eb] pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="grid size-6 place-items-center rounded-full bg-[#1f2328] text-xs font-bold text-white">
+                        {index + 1}
+                      </span>
+                      <Icon className="size-4 text-[#C86D3B]" />
+                      <span className="font-bold text-xs text-[#1f2328]">
+                        {qInfo?.label || b.type}
+                      </span>
+                      <span className="rounded-full bg-[#1f2328]/5 px-2 py-0.5 text-[10.5px] font-semibold text-[#71767d]">
+                        {blockQuestionCount} {blockQuestionCount === 1 ? 'Question' : 'Questions'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        onClick={() => moveBlock(index, 'up')}
+                        className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#565b61] hover:bg-[#f8f9fa] disabled:opacity-30"
+                        title="Move Up"
+                      >
+                        <ArrowUp className="size-3.5" />
                       </button>
                       <button
                         type="button"
                         disabled={index === blocks.length - 1}
                         onClick={() => moveBlock(index, 'down')}
+                        className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-[#565b61] hover:bg-[#f8f9fa] disabled:opacity-30"
+                        title="Move Down"
                       >
-                        <ArrowDown className="size-3.5 text-muted-foreground" />
+                        <ArrowDown className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeBlock(b.id)}
+                        className="flex size-7 items-center justify-center rounded-lg border border-[#d8dce0] bg-white text-rose-600 hover:bg-rose-50"
+                        title="Delete Block"
+                      >
+                        <Trash2 className="size-3.5" />
                       </button>
                     </div>
-                    <span className="rounded border border-border bg-white px-2 py-0.5 text-xs font-bold">
-                      {index + 1}
-                    </span>
-                    <strong className="text-sm">{block.type.replace(/([A-Z])/g, ' $1').trim()}</strong>
                   </div>
-                  <button type="button" onClick={() => removeBlock(block.id)} className="text-muted-foreground hover:text-destructive">
-                    <Trash2 className="size-4" />
-                  </button>
-                </div>
-                <div className="p-4">
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Instruction text
-                  </label>
-                  <Input
-                    className="mb-2"
-                    value={block.config?.instruction || ''}
-                    onChange={(e) => updateBlockConfig(index, { ...block.config, instruction: e.target.value })}
-                  />
+
+                  {/* Block Form Details */}
                   <ReadingBuilderForms
-                    block={block}
+                    block={b}
+                    type={b.type}
+                    config={b.config}
                     onChange={(config) => updateBlockConfig(index, config)}
                     passageHtml={passageHtml}
                   />
-                  <CmsBlockPreview block={block} />
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
+      </div>
 
-        <div className="relative mt-5">
-          <div className="flex items-center rounded-xl border border-border bg-secondary/40 px-4">
-            <PlusCircle className="mr-2 size-5 text-muted-foreground" />
-            <input
-              className="h-12 w-full bg-transparent text-sm outline-none"
-              placeholder="Type '/' to append a question block"
-              value={slashQuery}
-              onChange={(e) => {
-                setSlashQuery(e.target.value);
-                setSlashMenuOpen(e.target.value.startsWith('/'));
-              }}
-            />
-          </div>
-          {slashMenuOpen ? (
-            <div className="absolute bottom-[110%] left-0 z-20 w-80 overflow-hidden rounded-xl border border-border bg-white shadow-sm">
-              <div className="bg-secondary/60 px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                Available blocks
-              </div>
-              {slashMatches.map((opt) => (
-                <button
-                  key={opt.type}
-                  type="button"
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-accent"
-                  onClick={() => {
-                    addBlock(opt.type);
-                    setSlashQuery('');
-                    setSlashMenuOpen(false);
-                  }}
-                >
-                  <PenTool className="size-4" />
-                  <span className="text-sm font-semibold">{opt.label}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </Card>
-
-      {showPreview ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white">
-            <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-6 py-4">
+      {/* ── Live Preview Dialog / Modal ── */}
+      {showPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="relative flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#e5e7eb] px-6 py-4">
               <div>
-                <h2 className="text-xl font-bold">Test runner preview</h2>
-                <p className="text-sm text-muted-foreground">Passage left, questions right — same split students sit.</p>
+                <h3 className="font-bold text-sm text-[#1f2328]">Live Cambridge CBT Preview</h3>
+                <p className="text-xs text-[#71767d]">{passageTitle || 'Untitled Passage'}</p>
               </div>
-              <button type="button" className="text-2xl" onClick={() => setShowPreview(false)}>
-                ×
+              <button
+                type="button"
+                onClick={() => setShowPreview(false)}
+                className="rounded-lg p-1.5 text-[#71767d] hover:bg-[#f8f9fa] hover:text-[#1f2328]"
+              >
+                <X className="size-5" />
               </button>
             </div>
-            <div className="flex min-h-0 flex-1 overflow-hidden">
-              <div className="w-1/2 overflow-y-auto border-r border-border p-8">
-                <h2 className="mb-6 text-2xl font-bold">{passageTitle || 'Untitled passage'}</h2>
+
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
+              <div className="border-r border-[#e5e7eb] p-6 overflow-y-auto">
+                <h2 className="text-base font-bold text-[#1f2328] mb-3">{passageTitle}</h2>
                 <div
-                  className="ielts-passage-content prose max-w-none"
+                  className="ielts-passage-content prose text-xs text-[#2C2B29] leading-relaxed max-w-none"
                   dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderPreviewHtml()) }}
                 />
               </div>
-              <div className="w-1/2 overflow-y-auto bg-secondary/30 p-8">
-                {blocks.length ? (
-                  blocks.map((block) => (
-                    <div key={block.id} className="mb-6 rounded-lg border border-border bg-white p-4">
-                      <CmsBlockPreview block={block} />
-                    </div>
-                  ))
-                ) : (
-                  <p className="py-12 text-center text-muted-foreground">No questions added yet.</p>
-                )}
+
+              <div className="p-6 overflow-y-auto bg-[#fafafa] space-y-4">
+                {blocks.map((b) => (
+                  <CmsBlockPreview key={b.id} block={b} />
+                ))}
               </div>
-            </div>
-            <div className="flex justify-end border-t border-border bg-secondary/50 px-6 py-4">
-              <Button type="button" onClick={savePassage} disabled={saving}>
-                {saving ? 'Saving…' : 'Confirm & save passage'}
-              </Button>
             </div>
           </div>
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

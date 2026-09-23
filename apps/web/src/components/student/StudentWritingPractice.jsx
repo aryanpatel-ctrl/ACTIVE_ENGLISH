@@ -3,19 +3,33 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Eye,
+  FileCheck,
+  LayoutGrid,
+  List,
+  PenLine,
+  Play,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trophy,
+  X,
+} from 'lucide-react';
 import { listStudentPracticePapers, startAttempt } from '@/lib/auth-client';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { formatBand } from './student-utils';
+import { cn } from '@/lib/cn';
+import DataTable from '@/components/ui/DataTable';
+import { extractSeries, formatBand, sortPapers } from './student-utils';
 
-const FILTERS = [
-  { id: 'all', label: 'All papers' },
-  { id: 'not_started', label: 'Not started' },
-  { id: 'awaiting', label: 'Awaiting review' },
+const STATUS_FILTERS = [
+  { id: 'all', label: 'All Papers' },
+  { id: 'not_started', label: 'Not Started' },
+  { id: 'awaiting', label: 'Awaiting Review' },
   { id: 'scored', label: 'Scored' },
 ];
 
@@ -26,16 +40,16 @@ function isSubmitted(status) {
 function paperState(paper) {
   const latest = paper.latestAttempt;
   if (!latest) {
-    return { key: 'not_started', label: 'Not started', variant: 'outline' };
+    return { key: 'not_started', label: 'Not Started', tone: 'bg-[#f1f3f4] text-[#5f6368] border-[#dadce0]' };
   }
   if (!isSubmitted(latest.status)) {
-    return { key: 'not_started', label: 'Not finished', variant: 'neutral' };
+    return { key: 'not_started', label: 'In Progress', tone: 'bg-[#fef7e0] text-[#b06000] border-[#feefc3]' };
   }
   if (latest.bandScore != null) {
     return {
       key: 'scored',
       label: `Band ${formatBand(latest.bandScore)}`,
-      variant: 'success',
+      tone: 'bg-[#f3e8ff] text-[#7e22ce] border-[#e9d5ff]',
     };
   }
   const parts = paper.writingParts ?? [];
@@ -44,13 +58,10 @@ function paperState(paper) {
     return {
       key: 'awaiting',
       label: `${reviewed}/${parts.length} parts scored`,
-      variant: 'warning',
+      tone: 'bg-[#fef7e0] text-[#b06000] border-[#feefc3]',
     };
   }
-  if (parts.some((part) => part.status === 'in_review')) {
-    return { key: 'awaiting', label: 'In review', variant: 'warning' };
-  }
-  return { key: 'awaiting', label: 'Awaiting review', variant: 'warning' };
+  return { key: 'awaiting', label: 'AI / Faculty Review', tone: 'bg-[#fef7e0] text-[#b06000] border-[#feefc3]' };
 }
 
 function taskLabel(taskType) {
@@ -59,9 +70,9 @@ function taskLabel(taskType) {
 
 function formatWhen(value) {
   if (!value) return null;
-  return new Intl.DateTimeFormat('en', {
-    day: 'numeric',
+  return new Intl.DateTimeFormat('en-US', {
     month: 'short',
+    day: 'numeric',
   }).format(new Date(value));
 }
 
@@ -71,7 +82,8 @@ export default function StudentWritingPractice() {
   const [loading, setLoading] = useState(true);
   const [startingId, setStartingId] = useState('');
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +91,7 @@ export default function StudentWritingPractice() {
       setLoading(true);
       try {
         const data = await listStudentPracticePapers('writing');
-        if (!cancelled) setItems(data.items ?? []);
+        if (!cancelled) setItems(sortPapers(data.items ?? []));
       } catch (err) {
         if (!cancelled) {
           toast.error(err instanceof Error ? err.message : 'Failed to load writing papers');
@@ -96,13 +108,132 @@ export default function StudentWritingPractice() {
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return items.filter((paper) => {
+    const filtered = items.filter((paper) => {
       const state = paperState(paper);
-      if (filter !== 'all' && state.key !== filter) return false;
+      if (statusFilter !== 'all' && state.key !== statusFilter) return false;
       if (!needle) return true;
       return String(paper.title || '').toLowerCase().includes(needle);
     });
-  }, [items, filter, query]);
+    return sortPapers(filtered);
+  }, [items, statusFilter, query]);
+
+  const columns = useMemo(
+    () => [
+      {
+        key: 'title',
+        header: 'Writing Paper Title',
+        render: (paper) => (
+          <div>
+            <p className="font-semibold text-[#1f2328]">{paper.title}</p>
+            <p className="text-[11px] text-[#5f6368]">
+              Task 1 (150+ words) & Task 2 (250+ words) · 60m
+            </p>
+          </div>
+        ),
+      },
+      {
+        key: 'series',
+        header: 'Series / Criteria',
+        render: (paper) => (
+          <span className="rounded bg-[#f1f3f4] px-2 py-0.5 text-[11px] font-medium text-[#3c4043]">
+            {extractSeries(paper.title)}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        render: (paper) => {
+          const state = paperState(paper);
+          return (
+            <span
+              className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${state.tone}`}
+            >
+              {state.label}
+            </span>
+          );
+        },
+      },
+      {
+        key: 'bandScore',
+        header: 'Band Score',
+        render: (paper) => {
+          const latest = paper.latestAttempt;
+          const isDone = latest && isSubmitted(latest.status);
+          return isDone && latest?.bandScore != null ? (
+            <span className="font-bold text-[#7e22ce]">
+              Band {formatBand(latest.bandScore)}
+            </span>
+          ) : (
+            <span className="text-[#8c8c8c]">Under Review</span>
+          );
+        },
+      },
+      {
+        key: 'lastAttempt',
+        header: 'Last Attempt',
+        render: (paper) => {
+          const latest = paper.latestAttempt;
+          return (
+            <span className="text-[#5f6368]">
+              {latest ? formatWhen(latest.submittedAt) || 'Recent' : '—'}
+            </span>
+          );
+        },
+      },
+      {
+        key: 'action',
+        header: 'Action',
+        align: 'right',
+        render: (paper) => {
+          const latest = paper.latestAttempt;
+          const isDone = latest && isSubmitted(latest.status);
+          return (
+            <div className="flex items-center justify-end gap-1.5">
+              {!isDone && (
+                <button
+                  type="button"
+                  disabled={startingId === paper.id}
+                  onClick={() => void handleStart(paper.id)}
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-[#e9d5ff] bg-[#f3e8ff] px-3 text-xs font-semibold text-[#7e22ce] hover:bg-[#ebd5ff] shadow-2xs transition-colors disabled:opacity-50"
+                >
+                  <Play className="size-2.5 fill-current text-[#7e22ce]" />
+                  <span>{startingId === paper.id ? '...' : 'Start'}</span>
+                </button>
+              )}
+
+              {isDone && (
+                <>
+                  <button
+                    type="button"
+                    disabled={startingId === paper.id}
+                    onClick={() => void handleStart(paper.id)}
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-[#dadce0] bg-white px-2.5 text-xs font-medium text-[#3c4043] hover:bg-[#f8f9fa] disabled:opacity-50"
+                  >
+                    <RotateCcw className="size-2.5 text-[#5f6368]" />
+                    <span>Retake</span>
+                  </button>
+
+                  {latest?.id && (
+                    <Link
+                      href={`/student/attempts/${latest.id}`}
+                      className="inline-flex h-7 items-center gap-1 rounded-full border border-[#e9d5ff] bg-[#f3e8ff] px-2.5 text-xs font-semibold text-[#7e22ce] hover:bg-[#ebd5ff]"
+                      title="Review Essay"
+                    >
+                      <Eye className="size-3 text-[#7e22ce]" />
+                      <span>Review</span>
+                    </Link>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        },
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate: rebinding here would reset in-progress state
+    [startingId],
+  );
 
   const handleStart = async (paperId) => {
     setStartingId(paperId);
@@ -115,158 +246,228 @@ export default function StudentWritingPractice() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-24" />
-        <Skeleton className="h-48" />
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-7">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+    <div className="space-y-6">
+      {/* ── Page Header ── */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e7eb] pb-5">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-            Practice
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-semibold text-[#1f2328] tracking-tight">
+              Writing Practice Library
+            </h1>
+            <span className="rounded-full border border-[#e9d5ff] bg-[#f3e8ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#7e22ce]">
+              {items.length} {items.length === 1 ? 'Paper' : 'Papers'}
+            </span>
+          </div>
+          <p className="text-xs text-[#565b61] mt-0.5">
+            Full-format 60-minute IELTS Writing papers with Task 1 & Task 2. Instant AI grading across 4 official criteria.
           </p>
-          <h1 className="text-3xl font-semibold tracking-[-0.04em]">Writing</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            One timed paper with Part 1 and Part 2. Faculty score the four IELTS criteria;
-            your band appears on Results when both parts are reviewed.
-          </p>
+        </div>
+
+        {/* View Switcher Toggle */}
+        <div className="flex items-center gap-1 rounded-lg border border-[#dadce0] bg-[#f8f9fa] p-0.5 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setViewMode('grid')}
+            className={cn(
+              'flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+              viewMode === 'grid'
+                ? 'bg-white text-[#7e22ce] font-semibold shadow-2xs border border-[#dadce0]'
+                : 'text-[#5f6368] hover:text-[#1f2328]',
+            )}
+            title="Grid view"
+          >
+            <LayoutGrid className="size-3.5" />
+            <span>Grid</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('table')}
+            className={cn(
+              'flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+              viewMode === 'table'
+                ? 'bg-white text-[#7e22ce] font-semibold shadow-2xs border border-[#dadce0]'
+                : 'text-[#5f6368] hover:text-[#1f2328]',
+            )}
+            title="Table view"
+          >
+            <List className="size-3.5" />
+            <span>Table</span>
+          </button>
         </div>
       </div>
 
-      {items.length > 0 ? (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-2">
-            {FILTERS.map((item) => (
+      {/* ── Toolbar: Status Filters + Search ── */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {STATUS_FILTERS.map((f) => {
+            const active = statusFilter === f.id;
+            return (
               <button
-                key={item.id}
+                key={f.id}
                 type="button"
-                onClick={() => setFilter(item.id)}
-                className={
-                  filter === item.id
-                    ? 'rounded-full border border-foreground bg-foreground px-3 py-1.5 text-xs font-semibold text-white'
-                    : 'rounded-full border border-border bg-white px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-secondary'
-                }
+                onClick={() => setStatusFilter(f.id)}
+                className={cn(
+                  'rounded-full px-3.5 py-1 text-xs font-medium transition-all shadow-2xs',
+                  active
+                    ? 'border border-[#e9d5ff] bg-[#f3e8ff] text-[#7e22ce] font-semibold'
+                    : 'border border-[#dadce0] bg-white text-[#5f6368] hover:bg-[#f8f9fa] hover:text-[#1f2328]',
+                )}
               >
-                {item.label}
+                {f.label}
               </button>
-            ))}
-          </div>
-          <label className="relative block w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search papers"
-              className="pl-9"
-            />
-          </label>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#5f6368]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search writing papers..."
+            className="h-8 w-full rounded-full border border-[#dadce0] bg-white pl-9 pr-8 text-xs text-[#1f2328] placeholder:text-[#5f6368] focus:border-[#7e22ce] focus:ring-1 focus:ring-[#7e22ce] focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5f6368] hover:text-[#1f2328]"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-44 rounded-xl bg-[#f0f1f2]" />
+          <Skeleton className="h-44 rounded-xl bg-[#f0f1f2]" />
+          <Skeleton className="h-44 rounded-xl bg-[#f0f1f2]" />
         </div>
       ) : null}
 
-      {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-white px-6 py-12 text-center text-sm text-muted-foreground">
-          No published Writing papers yet. Ask your institute to publish a Part 1 + Part 2 paper.
+      {!loading && visible.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-[#dadce0] bg-[#f8f9fa] px-6 py-12 text-center text-xs text-[#565b61]">
+          No writing papers match your search or filter selection.
         </div>
       ) : null}
 
-      {items.length > 0 && visible.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-white px-6 py-12 text-center text-sm text-muted-foreground">
-          No papers match this filter.
-        </div>
-      ) : null}
-
-      {visible.length > 0 ? (
-        <ul className="grid items-stretch gap-4 lg:grid-cols-3">
+      {/* ── View 1: Card Grid Mode ── */}
+      {!loading && visible.length > 0 && viewMode === 'grid' && (
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((paper) => {
             const state = paperState(paper);
             const latest = paper.latestAttempt;
+            const series = extractSeries(paper.title);
             const prompts = paper.writingPrompts ?? [];
             const part1 = prompts.find((row) => row.taskType === 'task1');
             const part2 = prompts.find((row) => row.taskType === 'task2');
-            const primaryLabel =
-              startingId === paper.id
-                ? 'Starting…'
-                : paper.canRetake
-                  ? 'Retake'
-                  : 'Start timed attempt';
+            const isDone = latest && isSubmitted(latest.status);
 
             return (
-              <li
+              <div
                 key={paper.id}
-                className="flex h-full flex-col rounded-xl border border-border bg-white shadow-sm"
+                className="group flex flex-col justify-between rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-2xs hover:border-[#b7babd] hover:shadow-xs transition-all"
               >
-                <div className="flex flex-1 flex-col p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Writing · 60 minutes
-                    </p>
-                    <Badge variant={state.variant}>{state.label}</Badge>
-                  </div>
-                  <h2 className="mt-2.5 text-base font-semibold leading-6">{paper.title}</h2>
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span>
-                      <span className="font-semibold text-foreground">Part 1</span>{' '}
-                      {part1?.minWordCount ?? 150}+ words
-                      {part1?.chartImageUrl ? ' · chart' : ''}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#5f6368]">
+                      <span className="rounded bg-[#f1f3f4] px-1.5 py-0.5 font-semibold text-[#3c4043]">
+                        {series}
+                      </span>
+                      <span>·</span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="size-3 text-[#5f6368]" />
+                        60m
+                      </span>
+                    </div>
+
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${state.tone}`}
+                    >
+                      {state.label}
                     </span>
-                    <span className="text-border">|</span>
-                    <span>
-                      <span className="font-semibold text-foreground">Part 2</span>{' '}
-                      {part2?.minWordCount ?? 250}+ words
+                  </div>
+
+                  <h2 className="mt-2.5 text-sm font-semibold text-[#1f2328] line-clamp-2 leading-snug group-hover:text-[#7e22ce] transition-colors">
+                    {paper.title}
+                  </h2>
+
+                  <div className="mt-3 flex items-center gap-2 text-xs">
+                    <span className="rounded-md border border-[#f1f3f4] bg-[#f8f9fa] px-2 py-0.5 font-medium text-[#3c4043]">
+                      Task 1: {part1?.minWordCount ?? 150}+ w
+                    </span>
+                    <span className="rounded-md border border-[#f1f3f4] bg-[#f8f9fa] px-2 py-0.5 font-medium text-[#3c4043]">
+                      Task 2: {part2?.minWordCount ?? 250}+ w
                     </span>
                   </div>
-                  {paper.canRetake && latest ? (
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Last submitted {formatWhen(latest.submittedAt) || formatWhen(latest.startedAt)}
-                      {paper.completedAttemptCount > 1
-                        ? ` · ${paper.completedAttemptCount} attempts`
-                        : ''}
-                      {(paper.writingParts ?? []).length
-                        ? ` · ${(paper.writingParts ?? [])
-                            .map(
-                              (part) =>
-                                `${taskLabel(part.taskType)} ${
-                                  part.bandScore != null
-                                    ? formatBand(part.bandScore)
-                                    : part.status === 'reviewed'
-                                      ? 'scored'
-                                      : 'pending'
-                                }`,
-                            )
-                            .join(' · ')}`
-                        : ''}
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Switch parts with the arrows inside the exam — official CBT layout.
-                    </p>
+
+                  {isDone && latest && (
+                    <div className="mt-2.5 flex items-center justify-between rounded-lg border border-[#e9d5ff] bg-[#faf5ff] px-2.5 py-1.5 text-[11px]">
+                      <span className="text-[#5f6368]">
+                        Submitted {formatWhen(latest.submittedAt) || 'Recent'}
+                      </span>
+                      <span className="font-bold text-[#7e22ce]">
+                        {latest.bandScore != null ? `Band ${formatBand(latest.bandScore)}` : 'In AI Evaluation'}
+                      </span>
+                    </div>
                   )}
                 </div>
-                <div className="mt-auto flex flex-wrap gap-2 border-t border-border px-4 py-3">
-                  <Button
-                    size="sm"
-                    disabled={startingId === paper.id}
-                    onClick={() => void handleStart(paper.id)}
-                  >
-                    {primaryLabel}
-                  </Button>
-                  {paper.canRetake && latest?.id ? (
-                    <Button asChild size="sm" variant="secondary">
-                      <Link href={`/student/attempts/${latest.id}`}>View last sitting</Link>
-                    </Button>
-                  ) : null}
+
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#f1f3f4] pt-3">
+                  {!isDone && (
+                    <button
+                      type="button"
+                      disabled={startingId === paper.id}
+                      onClick={() => void handleStart(paper.id)}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#e9d5ff] bg-[#f3e8ff] px-3.5 text-xs font-semibold text-[#7e22ce] hover:bg-[#ebd5ff] hover:border-[#dfbbfd] transition-colors shadow-2xs disabled:opacity-50"
+                    >
+                      <Play className="size-3 fill-current text-[#7e22ce]" />
+                      <span>{startingId === paper.id ? 'Launching…' : 'Start Timed Test'}</span>
+                    </button>
+                  )}
+
+                  {isDone && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={startingId === paper.id}
+                        onClick={() => void handleStart(paper.id)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#dadce0] bg-white px-3 text-xs font-medium text-[#3c4043] hover:bg-[#f8f9fa] transition-colors shadow-2xs disabled:opacity-50"
+                      >
+                        <RotateCcw className="size-3 text-[#5f6368]" />
+                        <span>Retake</span>
+                      </button>
+
+                      {latest?.id && (
+                        <Link
+                          href={`/student/attempts/${latest.id}`}
+                          className="inline-flex h-8 items-center gap-1 rounded-full border border-[#e9d5ff] bg-[#f3e8ff] px-3 text-xs font-semibold text-[#7e22ce] hover:bg-[#ebd5ff] transition-colors shadow-2xs"
+                        >
+                          <Eye className="size-3 text-[#7e22ce]" />
+                          <span>Review Essay</span>
+                        </Link>
+                      )}
+                    </>
+                  )}
                 </div>
-              </li>
+              </div>
             );
           })}
-        </ul>
-      ) : null}
+        </div>
+      )}
+
+      {/* ── View 2: Detailed Table Mode ── */}
+      {!loading && visible.length > 0 && viewMode === 'table' && (
+        <DataTable
+          columns={columns}
+          data={visible}
+          pagination={{ pageSize: 10, pageSizeOptions: [5, 10, 20, 50] }}
+        />
+      )}
     </div>
   );
 }
