@@ -130,6 +130,8 @@ export class CmsService {
           sourceKey,
           skill: PaperSkill.reading,
           title: dto.title.trim(),
+          source: dto.source?.trim() || null,
+          sourceVolume: dto.sourceVolume ?? null,
           status: PaperStatus.published,
           version: 1,
           createdBy: actorId,

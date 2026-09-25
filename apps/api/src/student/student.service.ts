@@ -408,6 +408,8 @@ export class StudentService {
         skill: true,
         status: true,
         sourceKey: true,
+        source: true,
+        sourceVolume: true,
         updatedAt: true,
         writingPrompts: {
           select: {
@@ -512,9 +514,27 @@ export class StudentService {
 
     practicePapers.sort(comparePracticePapers);
 
+    // Facets for the practice filter: the source first, then the volumes that
+    // exist within it, so the UI never offers a combination with no papers.
+    const bySource = new Map<string, Set<number>>();
+    for (const paper of practicePapers) {
+      if (!paper.source) continue;
+      const volumes = bySource.get(paper.source) ?? new Set<number>();
+      if (paper.sourceVolume != null) volumes.add(paper.sourceVolume);
+      bySource.set(paper.source, volumes);
+    }
+    const sources = [...bySource.entries()]
+      .map(([source, volumes]) => ({
+        source,
+        volumes: [...volumes].sort((a, b) => a - b),
+        count: practicePapers.filter((paper) => paper.source === source).length,
+      }))
+      .sort((a, b) => a.source.localeCompare(b.source));
+
     return {
       items: practicePapers,
       total: practicePapers.length,
+      sources,
     };
   }
 

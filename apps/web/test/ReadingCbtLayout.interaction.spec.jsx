@@ -170,6 +170,29 @@ describe('submit flow', () => {
     const submits = screen.queryAllByRole('button', { name: /^submit$/i });
     expect(submits).toHaveLength(0);
   });
+
+  it('closes the results overlay when clicking the close button without errors', async () => {
+    render(<ReadingCbtLayout {...base} readOnly result={{ bandScore: 7 }} />);
+    const closeBtn = screen.getByRole('button', { name: /close results/i });
+    expect(closeBtn).toBeTruthy();
+
+    await userEvent.click(closeBtn);
+
+    expect(screen.queryByRole('dialog', { name: /test results/i })).toBeNull();
+  });
+
+  it('reopens the results overlay when clicking the view results button', async () => {
+    render(<ReadingCbtLayout {...base} readOnly result={{ bandScore: 7 }} />);
+    const closeBtn = screen.getByRole('button', { name: /close results/i });
+    await userEvent.click(closeBtn);
+    expect(screen.queryByRole('dialog', { name: /test results/i })).toBeNull();
+
+    const viewResultsBtn = screen.getByRole('button', { name: /view results/i });
+    expect(viewResultsBtn).toBeTruthy();
+
+    await userEvent.click(viewResultsBtn);
+    expect(screen.getByRole('dialog', { name: /test results/i })).toBeTruthy();
+  });
 });
 
 describe('timer', () => {

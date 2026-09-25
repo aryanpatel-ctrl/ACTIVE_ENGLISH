@@ -38,11 +38,23 @@ import 'react-quill-new/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 const QUILL_MODULES = {
-  toolbar: [
-    ['bold', 'italic', 'underline'],
-    [{ list: 'ordered' }, { list: 'bullet' }],
-    ['clean'],
-  ],
+  table: true,
+  toolbar: {
+    container: [
+      ['bold', 'italic', 'underline'],
+      [{ list: 'ordered' }, { list: 'bullet' }],
+      ['table'],
+      ['clean'],
+    ],
+    handlers: {
+      table: function () {
+        const tableModule = this.quill?.getModule?.('table');
+        if (tableModule) {
+          tableModule.insertTable(3, 3);
+        }
+      },
+    },
+  },
 };
 
 const EMPTY_HTML = '<p><br></p>';

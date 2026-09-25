@@ -48,15 +48,22 @@ export default function CheckboxMulti({
         {' '}<span>{payload.prompt}</span>
       </span>
 
+      {(payload.image_urls ?? (payload.image_url ? [payload.image_url] : [])).map((url, i) => (
+        <figure className="prim-question-figure" key={`fig-${url}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={`Figure ${i + 1} for questions ${anchorKey}`} />
+        </figure>
+      ))}
+
       {payload.options.map((option, index) => {
         const isSelected = selected.includes(option.id);
         return (
           <OptionRow
-            key={option.id}
+            key={`${option.id || 'opt'}-${index}`}
             option={option}
             index={index}
             type="checkbox"
-            inputId={`check-${anchorKey}-${option.id}`}
+            inputId={`check-${anchorKey}-${option.id}-${index}`}
             checked={isSelected}
             disabled={disabled || (!isSelected && atLimit)}
             onChange={() => toggle(option.id)}

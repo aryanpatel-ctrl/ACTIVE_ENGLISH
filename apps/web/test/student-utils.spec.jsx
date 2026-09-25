@@ -5,6 +5,9 @@ import {
   getMockPhase,
   mockBadge,
   extractSeries,
+  paperSeriesLabel,
+  paperSource,
+  paperVolume,
   sortPapers,
   sortSeriesList,
 } from '@/components/student/student-utils';
@@ -152,5 +155,35 @@ describe('practice paper ordering', () => {
     const copy = [...input];
     sortPapers(input);
     expect(input).toEqual(copy);
+  });
+});
+
+
+describe('paperSource / paperVolume / paperSeriesLabel', () => {
+  it('prefers the stored columns over the title', () => {
+    // The title is deliberately wrong here: the columns are authored in the
+    // paper assembler and must win over whatever the title happens to say.
+    const paper = { title: 'Cambridge IELTS 19 Test 2', source: 'Road to IELTS', sourceVolume: 3 };
+    expect(paperSource(paper)).toBe('Road to IELTS');
+    expect(paperVolume(paper)).toBe(3);
+    expect(paperSeriesLabel(paper)).toBe('Road to IELTS 3');
+  });
+
+  it('falls back to the title for papers authored before the columns existed', () => {
+    const paper = { title: 'Cambridge IELTS 19 Test 2' };
+    expect(paperSource(paper)).toBe('Cambridge');
+    expect(paperVolume(paper)).toBe(19);
+    expect(paperSeriesLabel(paper)).toBe('Cambridge 19');
+  });
+
+  it('drops the volume from the label when there is none to show', () => {
+    const paper = { title: 'IELTS Practice Plus 2 Test 1', source: 'Practice Plus' };
+    expect(paperVolume(paper)).toBe(null);
+    expect(paperSeriesLabel(paper)).toBe('Practice Plus');
+  });
+
+  it('keeps volume 0 rather than treating it as missing', () => {
+    expect(paperVolume({ title: 'x', sourceVolume: 0 })).toBe(0);
+    expect(paperSeriesLabel({ title: 'x', source: 'Custom', sourceVolume: 0 })).toBe('Custom 0');
   });
 });

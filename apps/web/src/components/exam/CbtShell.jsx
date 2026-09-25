@@ -50,6 +50,14 @@ export default function CbtShell({
 }) {
   const [showOptions, setShowOptions] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [showReview, setShowReview] = useState(true);
+  const [prevResult, setPrevResult] = useState(result);
+  if (result !== prevResult) {
+    setPrevResult(result);
+    if (result) {
+      setShowReview(true);
+    }
+  }
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -119,6 +127,7 @@ export default function CbtShell({
           // Map entirely from the dynamic questions so newly authored ones appear.
           liveQs = dynamicQuestions.map((dq) => {
             const existingQ = qs.find((q) => q.orderIndex === dq.number);
+            const exPayload = existingQ?.question?.payload || {};
             return {
               questionId: existingQ ? existingQ.questionId : `fake-live-${dq.number}`,
               orderIndex: dq.number,
@@ -126,7 +135,20 @@ export default function CbtShell({
               question: {
                 ...(existingQ?.question || {}),
                 questionType: dq.questionType || existingQ?.question?.questionType,
-                payload: dq.payload,
+                payload: {
+                  ...dq.payload,
+                  ...(!dq.payload.image_urls && exPayload.image_urls
+                    ? { image_urls: exPayload.image_urls }
+                    : {}),
+                  ...(!dq.payload.image_url && exPayload.image_url
+                    ? { image_url: exPayload.image_url }
+                    : {}),
+                  ...(exPayload.instructions &&
+                     (!dq.payload.instructions ||
+                      dq.payload.instructions.startsWith('Complete the notes/sentences below.'))
+                    ? { instructions: exPayload.instructions }
+                    : {}),
+                },
               },
             };
           });
@@ -278,6 +300,7 @@ export default function CbtShell({
     setRetaking(true);
     try {
       await onRetake();
+      setShowReview(false);
     } catch {
       setRetaking(false);
     }
@@ -326,6 +349,7 @@ export default function CbtShell({
       try {
         await onSubmitAttempt(answers);
         setSubmitted(true);
+        setShowReview(true);
       } catch (err) {
         window.alert(err instanceof Error ? err.message : 'Submit failed');
       } finally {
@@ -335,6 +359,7 @@ export default function CbtShell({
     }
 
     setSubmitted(true);
+    setShowReview(true);
   };
 
   useEffect(() => {
@@ -580,22 +605,17 @@ export default function CbtShell({
               </div>
             ) : (
               parts.map((part, idx) => {
-                                let htmlContent = part.section.cmsPassage?.htmlContent || part.section.cms_passage?.html_content || part.section.cms_html_content || part.section.passageText || part.section.passageHtml || '';
-                
-                // Clean up corrupted <br> and &nbsp; tags from previous saves
-                if (typeof htmlContent === 'string') {
-                  htmlContent = htmlContent.replace(/<br\s*\/?>/gi, ' ').replace(/&nbsp;/g, ' ');
-                    
-                  // Auto-format plain text into paragraphs if user didn't write HTML block tags
-                  if (!htmlContent.includes('<p>') && !htmlContent.includes('<p ') && !htmlContent.includes('<div>') && htmlContent.includes('\n')) {
-                    htmlContent = htmlContent
-                      .split(/\n\n+/)
-                      .filter(p => p.trim().length > 0)
-                      .map(p => `<p>${p.trim().replace(/\n/g, ' ')}</p>`)
-                      .join('\n');
-                  }
-                }
-                let html = htmlContent || passageToHtml(part.section.passageText);
+                // One renderer for every passage. This used to splice its own
+                // paragraphs inline, which flattened single newlines and so
+                // could never render the data tables some passages carry.
+                const source =
+                  part.section.cmsPassage?.htmlContent ||
+                  part.section.cms_passage?.html_content ||
+                  part.section.cms_html_content ||
+                  part.section.passageText ||
+                  part.section.passageHtml ||
+                  '';
+                let html = passageToHtml(source);
                 // Matching-headings turns {{qN}} in the passage into drop
                 // zones. Only the reading shell ever had this; it was lost
                 // when this component was based on the listening copy.
@@ -603,6 +623,43 @@ export default function CbtShell({
                 if (headingsQuestion && html) {
                   const groupId = `cms-${(headingsQuestion.payload.blanks || []).map((b) => b.id).join('-') || 'summary'}`;
                   
+                  // If passage HTML does not have placeholders yet, inject them above paragraphs
+                  if (!/\{\{q?\d+\}\}/i.test(html) && Array.isArray(headingsQuestion.payload.blanks) && headingsQuestion.payload.blanks.length > 0) {
+                    const hb = part.section.cmsPassage?.blocks?.find?.((b) => b.type === 'HeadingsList');
+                    const paras = hb?.config?.paragraphs;
+                    if (Array.isArray(paras) && paras.length > 0) {
+                      for (const p of paras) {
+                        const letter = String(p.label || '').replace(/Paragraph\s*/i, '').trim();
+                        if (!letter || letter.length > 2) continue;
+                        const qId = `q${p.number}`;
+                        const regexes = [
+                          new RegExp(`(<p>|\\n|<p><strong>|^)(${letter})([\\.:\\s<])`, 'i'),
+                          new RegExp(`(<p>|\\n|^)Paragraph\\s+(${letter})([\\.:\\s])`, 'i'),
+                          new RegExp(`(<p>|\\n|^)(${letter})\\s{2,}`, 'i'),
+                        ];
+                        for (const reg of regexes) {
+                          if (reg.test(html)) {
+                            html = html.replace(reg, (_m, prefix, ltr, suffix) => {
+                              return `<p>{{${qId}}}</p><p><strong>${ltr}</strong>${suffix}`;
+                            });
+                            break;
+                          }
+                        }
+                      }
+                    } else {
+                      headingsQuestion.payload.blanks.forEach((blank, idx) => {
+                        const letter = String.fromCharCode(65 + idx);
+                        const qId = `q${blank.id}`;
+                        const reg = new RegExp(`(<p>|\\n|<p><strong>|^)(${letter})([\\.:\\s<])`, 'i');
+                        if (reg.test(html)) {
+                          html = html.replace(reg, (_m, prefix, ltr, suffix) => {
+                            return `<p>{{${qId}}}</p><p><strong>${ltr}</strong>${suffix}`;
+                          });
+                        }
+                      });
+                    }
+                  }
+
                   let blankIndex = 0;
                   html = html.replace(/\{\{([^}]+)\}\}/g, () => {
                     const blank = headingsQuestion.payload.blanks?.[blankIndex++];
@@ -642,8 +699,12 @@ export default function CbtShell({
                     }`}
                     data-part-number={part.partNumber}
                   >
+                    {/* "as you listen" belongs to listening only; reading
+                        candidates read the passage, there is no recording. */}
                     <p className="italic text-gray-800 text-sm mb-6">
-                      Answer Questions {partSlots[0]?.number ?? '—'}-{partSlots.at(-1)?.number ?? '—'} as you listen.
+                      {skill === 'listening'
+                        ? `Answer Questions ${partSlots[0]?.number ?? '—'}-${partSlots.at(-1)?.number ?? '—'} as you listen.`
+                        : `You should spend about 20 minutes on Questions ${partSlots[0]?.number ?? '—'}-${partSlots.at(-1)?.number ?? '—'}.`}
                     </p>
                     {(part.section.cmsListeningPart?.title || part.section.title) ? (
                       <h2 className="text-2xl font-bold mb-6 text-left">
@@ -845,6 +906,7 @@ export default function CbtShell({
         readOnly={readOnly}
         onRetake={onRetake ? handleRetake : null}
         retaking={retaking}
+        onViewResults={result ? () => setShowReview(true) : null}
       />
 
       <SubmitConfirmDialog
@@ -856,7 +918,7 @@ export default function CbtShell({
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => void confirmSubmit()}
       />
-      {result ? (
+      {result && showReview ? (
         <ExamResultsOverlay
           skill={skill}
           result={result}

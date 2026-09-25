@@ -46,18 +46,26 @@ import ReadingBuilderForms from './ReadingBuilderForms';
 import CmsBlockPreview from './CmsBlockPreview';
 import 'react-quill-new/dist/quill.snow.css';
 import { sanitizeHtml } from '@/lib/sanitize-html';
+import { passageToHtml } from '@/components/exam/shell-helpers';
 import { nextBlockId } from '@/lib/block-id';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 const QUILL_MODULES = {
+  table: true,
   toolbar: {
     container: [
       ['bold', 'italic', 'underline'],
       [{ list: 'ordered' }, { list: 'bullet' }],
-      ['image'],
+      ['image', 'table'],
       ['clean'],
     ],
     handlers: {
+      table: function () {
+        const tableModule = this.quill?.getModule?.('table');
+        if (tableModule) {
+          tableModule.insertTable(3, 3);
+        }
+      },
       image: function () {
         const input = document.createElement('input');
         input.setAttribute('type', 'file');
@@ -193,7 +201,11 @@ export default function ReadingBuilder() {
   const startEdit = (passage) => {
     setEditingPassageId(passage.id);
     setPassageTitle(passage.title || '');
-    setPassageHtml(passage.htmlContent || '');
+    // Passages are stored as plain text with blank-line paragraph breaks;
+    // the exam converts them on render. Quill has no such step, so loading
+    // the raw value collapsed every paragraph into one block and saved it
+    // that way. Convert on the way in so the editor matches the exam.
+    setPassageHtml(passageToHtml(passage.htmlContent || ''));
     setBlocks(Array.isArray(passage.blocks) ? passage.blocks : []);
     setView('editor');
   };
@@ -564,21 +576,6 @@ export default function ReadingBuilder() {
               }}
               modules={QUILL_MODULES}
               style={{ minHeight: 320 }}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          <label className="text-xs font-semibold text-[#1f2328]">
-            Passage HTML Content
-          </label>
-          <div className="overflow-hidden rounded-xl border border-[#d8dce0] bg-white" style={{ minHeight: 380 }}>
-            <ReactQuill
-              theme="snow"
-              value={passageHtml}
-              onChange={setPassageHtml}
-              modules={QUILL_MODULES}
-              style={{ height: 320 }}
             />
           </div>
         </div>

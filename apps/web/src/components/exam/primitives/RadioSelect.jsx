@@ -26,14 +26,21 @@ export default function RadioSelect({
         <span style={{ marginTop: '2px', lineHeight: '1.6' }}>{payload.prompt}</span>
       </div>
 
+      {(payload.image_urls ?? (payload.image_url ? [payload.image_url] : [])).map((url, i) => (
+        <figure className="prim-question-figure" key={`fig-${url}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={`Figure ${i + 1} for question ${questionNumber ?? ''}`} />
+        </figure>
+      ))}
+
       {payload.options.map((option, index) => (
         <OptionRow
-          key={option.id}
+          key={`${option.id || 'opt'}-${index}`}
           option={option}
           index={index}
           type="radio"
           name={groupName}
-          inputId={`${groupName}-${option.id}`}
+          inputId={`${groupName}-${option.id}-${index}`}
           checked={String(selected) === String(option.id)}
           disabled={disabled}
           onChange={() =>

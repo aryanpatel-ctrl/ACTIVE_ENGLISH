@@ -19,6 +19,7 @@ export default function ExamFooter({
   readOnly = false,
   onRetake = null,
   retaking = false,
+  onViewResults = null,
 }) {
   return (
     <div
@@ -107,6 +108,27 @@ export default function ExamFooter({
           );
         })}
       </div>
+
+      {submitted && onViewResults ? (
+        <button
+          type="button"
+          id="ielts-test-view-results-button"
+          onClick={onViewResults}
+          style={{
+            padding: '8px 20px',
+            background: '#1d4ed8',
+            color: '#fff',
+            border: 'none',
+            borderRadius: '4px',
+            fontWeight: 'bold',
+            fontSize: '15px',
+            cursor: 'pointer',
+            flexShrink: 0,
+          }}
+        >
+          View Results
+        </button>
+      ) : null}
 
       <button
         type="button"

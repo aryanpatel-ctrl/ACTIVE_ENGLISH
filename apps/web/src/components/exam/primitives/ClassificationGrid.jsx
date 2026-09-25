@@ -23,6 +23,16 @@ export default function ClassificationGrid({
         hidden={hideInstructions}
       />
 
+      {/* Some Cambridge matching tasks key off a figure (Cam 4 Test 1 Q30-32
+          matches three wheel diagrams to types of movement). Without it the
+          question is unanswerable. */}
+      {(payload.image_urls ?? (payload.image_url ? [payload.image_url] : [])).map((url, i) => (
+        <figure className="prim-question-figure" key={`fig-${url}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={payload.image_alt || 'Figure for this question'} />
+        </figure>
+      ))}
+
       <OptionsBank options={payload.categories} />
 
       <table className="ielts-reading-matching-table">

@@ -44,6 +44,18 @@ describe('shared Quill toolbar', () => {
     expect(flat).toContain('image');
   });
 
+  it('offers a table button and inserts a table via the table module', () => {
+    const flat = QUILL_MODULES.toolbar.container.flat(Infinity);
+    expect(flat).toContain('table');
+    expect(QUILL_MODULES.table).toBe(true);
+
+    const insertTable = vi.fn();
+    const quill = { getModule: vi.fn().mockReturnValue({ insertTable }) };
+    QUILL_MODULES.toolbar.handlers.table.call({ quill });
+    expect(quill.getModule).toHaveBeenCalledWith('table');
+    expect(insertTable).toHaveBeenCalledWith(3, 3);
+  });
+
   it('accepts only image types', () => {
     const { input } = invokeImageHandler();
     expect(input.getAttribute('accept')).toMatch(/^image\//);
