@@ -39,15 +39,24 @@ export default function AdminShell({ children }) {
     const stored = getStoredAuth();
     return stored?.user && stored.user.role === UserRole.ADMIN ? stored.user : null;
   });
-  const [ready, setReady] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const stored = getStoredAuth();
-    return Boolean(stored?.user && stored.user.role === UserRole.ADMIN);
-  });
+  // Always false for the first render. Seeding this from localStorage made the
+  // server emit the loading skeleton while the client emitted the full shell,
+  // which is the hydration mismatch React reported. The effect below flips it
+  // straight after mount, so the skeleton is still momentary.
+  const [ready, setReady] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useSessionGuard({ enabled: ready });
+
+  useEffect(() => {
+    // Recovers what the initialiser used to do, but after hydration.
+    const stored = getStoredAuth();
+    if (stored?.user && stored.user.role === UserRole.ADMIN) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value; see above
+      setReady(true);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,7 +102,7 @@ export default function AdminShell({ children }) {
 
   if (!ready || !user) {
     return (
-      <div className="min-h-screen bg-[#fafafa] p-6" aria-label="Loading admin portal">
+      <div className="admin-shell min-h-screen bg-[#fafafa] p-6" data-portal="admin" aria-label="Loading admin portal">
         <div className="mx-auto grid max-w-7xl gap-5 md:grid-cols-[220px_1fr]">
           <Skeleton className="hidden h-[calc(100vh-3rem)] rounded-xl md:block bg-[#e5e7eb]" />
           <div className="space-y-5">
@@ -284,7 +293,7 @@ export default function AdminShell({ children }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-[#1f2328]">
+    <div className="admin-shell min-h-screen bg-[#fafafa] text-[#1f2328]" data-portal="admin">
       {/* Desktop Fixed Sidebar */}
       <aside
         className={cn(

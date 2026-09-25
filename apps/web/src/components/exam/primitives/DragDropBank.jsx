@@ -178,8 +178,13 @@ export default function DragDropBank({
     useSensor(KeyboardSensor),
   );
 
+  // Cambridge marks some summaries "NB You may use any word more than once".
+  // Greying a word out after its first placement makes those unanswerable, so
+  // reuse keeps every card live.
   const usedIds = new Set(
-    Object.values(blanks).filter((answer) => typeof answer === 'string' && answer),
+    payload.allow_reuse
+      ? []
+      : Object.values(blanks).filter((answer) => typeof answer === 'string' && answer),
   );
 
   const bankLabel = (id) => {

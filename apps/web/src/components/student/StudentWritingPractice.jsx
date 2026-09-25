@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import DataTable from '@/components/ui/DataTable';
-import { extractSeries, formatBand, sortPapers } from './student-utils';
+import { formatBand, paperSeriesLabel, sortPapers } from './student-utils';
 
 const STATUS_FILTERS = [
   { id: 'all', label: 'All Papers' },
@@ -136,7 +136,7 @@ export default function StudentWritingPractice() {
         header: 'Series / Criteria',
         render: (paper) => (
           <span className="rounded bg-[#f1f3f4] px-2 py-0.5 text-[11px] font-medium text-[#3c4043]">
-            {extractSeries(paper.title)}
+            {paperSeriesLabel(paper)}
           </span>
         ),
       },
@@ -361,7 +361,7 @@ export default function StudentWritingPractice() {
           {visible.map((paper) => {
             const state = paperState(paper);
             const latest = paper.latestAttempt;
-            const series = extractSeries(paper.title);
+            const series = paperSeriesLabel(paper);
             const prompts = paper.writingPrompts ?? [];
             const part1 = prompts.find((row) => row.taskType === 'task1');
             const part2 = prompts.find((row) => row.taskType === 'task2');

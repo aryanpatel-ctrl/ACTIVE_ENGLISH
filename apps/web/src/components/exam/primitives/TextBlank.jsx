@@ -103,29 +103,60 @@ export default function TextBlank({
         </p>
       ) : null}
 
+      {/* "Label the diagram below" tasks. The numbers are printed on the
+          Cambridge artwork itself, so the figure sits above the numbered
+          blanks rather than needing per-blank coordinates. Some tasks carry
+          two figures (Diagram A for context, Diagram B for the labels). */}
+      {(payload.image_urls ?? []).map((url, i) => (
+        <figure className="prim-question-figure" key={`fig-${url}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={`Diagram ${i + 1} for this question`} />
+        </figure>
+      ))}
+
+      {payload.prompt && payload.prompt !== payload.instructions && payload.prompt !== 'Complete the table.' && payload.table?.rows?.length ? (
+        <p className="prim-table-lead prim-inline-passage" style={{ marginBottom: '12px' }}>
+          {render(payload.prompt)}
+        </p>
+      ) : null}
+
       {payload.table?.rows?.length ? (
-        <div className="ielts-reading-completion-table-wrapper" style={{ overflowX: 'auto' }}>
-        <table className="ielts-reading-completion-table prim-blank-table">
-          {payload.table.headers?.length ? (
-            <thead>
-              <tr>
-                {payload.table.headers.map((h, i) => (
-                  <th key={`h-${i}`}>{render(h)}</th>
+        <>
+          <div className="ielts-reading-completion-table-wrapper" style={{ overflowX: 'auto' }}>
+            <table className="ielts-reading-completion-table prim-blank-table">
+              {payload.table.headers?.length ? (
+                <thead>
+                  <tr>
+                    {payload.table.headers.map((h, i) => (
+                      <th key={`h-${i}`}>{render(h)}</th>
+                    ))}
+                  </tr>
+                </thead>
+              ) : null}
+              <tbody>
+                {payload.table.rows.map((row, ri) => (
+                  <tr key={`r-${ri}`}>
+                    {row.map((cell, ci) => (
+                      <td key={`c-${ri}-${ci}`}>{render(cell)}</td>
+                    ))}
+                  </tr>
                 ))}
-              </tr>
-            </thead>
+              </tbody>
+            </table>
+          </div>
+          {payload.options?.length ? (
+            <div className="prim-table-options-box" style={{ marginTop: '16px', border: '1px solid #d3d3d3', borderRadius: '4px', padding: '12px', background: '#fafafa' }}>
+              <p style={{ fontWeight: 600, marginBottom: '8px' }}>Options:</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '8px' }}>
+                {payload.options.map((opt) => (
+                  <div key={opt.id} style={{ fontSize: '13px' }}>
+                    <strong>{opt.id}.</strong> {opt.label || opt.text}
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : null}
-          <tbody>
-            {payload.table.rows.map((row, ri) => (
-              <tr key={`r-${ri}`}>
-                {row.map((cell, ci) => (
-                  <td key={`c-${ri}-${ci}`}>{render(cell)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
+        </>
       ) : hasInline ? (
         <div className="ielts-reading-notes-block">
           {bodyBlocks.map((block, i) => {

@@ -101,3 +101,43 @@ describe('ReadingBuilder', () => {
     expect(container.textContent).not.toMatch(/NaN|undefined/);
   });
 });
+
+/**
+ * Passages are stored as plain text with blank-line paragraph breaks — 250 of
+ * the 252 live ones. The exam converts that on render, but the builder loaded
+ * the raw value straight into Quill, which treats it as a single paragraph.
+ * Editing one word therefore flattened the whole passage into a wall of text
+ * and saved it that way, losing the spacing permanently.
+ */
+describe('editing a stored passage', () => {
+  const plainText = 'First paragraph.\n\nSecond paragraph.\n\nThird paragraph.';
+
+  beforeEach(() => {
+    passages = [
+      { id: 'p1', title: 'Procrastination', htmlContent: plainText, blocks: [] },
+    ];
+  });
+
+  it('loads the passage into the editor as paragraphs, not one block', async () => {
+    render(<ReadingBuilder />);
+    const edit = await screen.findByRole('button', { name: /edit/i });
+    await userEvent.click(edit);
+
+    const editor = await screen.findByLabelText('passage editor');
+    // Each blank-line break must survive as its own <p>.
+    expect(editor.value).toContain('<p>First paragraph.</p>');
+    expect(editor.value).toContain('<p>Second paragraph.</p>');
+    expect(editor.value).toContain('<p>Third paragraph.</p>');
+    expect(editor.value).not.toBe(plainText);
+  });
+
+  it('offers exactly one passage editor', async () => {
+    render(<ReadingBuilder />);
+    const edit = await screen.findByRole('button', { name: /edit/i });
+    await userEvent.click(edit);
+
+    // There were two bound to the same value; the second bypassed question
+    // renumbering, so typing in it silently desynced the block numbers.
+    expect(screen.getAllByLabelText('passage editor')).toHaveLength(1);
+  });
+});

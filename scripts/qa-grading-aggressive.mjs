@@ -52,32 +52,59 @@ try {
 
 function optionLabel(payload, optionId) {
   if (!optionId) return '';
+  const str = String(optionId).trim();
+  if (str.includes('/') || str.includes(',')) {
+    const parts = str.split(/\s*[/,]\s*/).map((p) => p.trim()).filter(Boolean);
+    return parts.map((part) => optionLabel(payload, part)).join(' / ');
+  }
   const opt = payload?.options?.find(
     (o) =>
-      String(o.id) === String(optionId) ||
-      idsMatch(o.id, optionId) ||
-      idsMatch(o.label, optionId),
+      String(o.id) === str ||
+      idsMatch(o.id, str) ||
+      idsMatch(o.label, str),
   );
-  if (!opt) return String(optionId);
-  return opt.label || opt.text || opt.value || String(optionId);
+  const raw = opt?.id ?? str;
+  const s = String(raw).trim();
+  if (/^[a-zA-Z]$/.test(s)) return s.toUpperCase();
+  return s;
 }
 
 function categoryLabel(payload, categoryId) {
   if (!categoryId) return '';
+  const str = String(categoryId).trim();
+  if (str.includes('/') || str.includes(',')) {
+    const parts = str.split(/\s*[/,]\s*/).map((p) => p.trim()).filter(Boolean);
+    return parts.map((part) => categoryLabel(payload, part)).join(' / ');
+  }
   const cat = payload?.categories?.find(
-    (c) => String(c.id) === String(categoryId) || idsMatch(c.id, categoryId),
+    (c) =>
+      String(c.id) === str ||
+      idsMatch(c.id, str) ||
+      idsMatch(c.label, str),
   );
-  if (!cat) return String(categoryId);
-  return cat.label || cat.text || String(categoryId);
+  const raw = cat?.id ?? str;
+  const s = String(raw).trim();
+  if (/^[a-zA-Z]$/.test(s)) return s.toUpperCase();
+  return s;
 }
 
 function bankItemLabel(payload, itemId) {
   if (!itemId) return '';
+  const str = String(itemId).trim();
+  if (str.includes('/') || str.includes(',')) {
+    const parts = str.split(/\s*[/,]\s*/).map((p) => p.trim()).filter(Boolean);
+    return parts.map((part) => bankItemLabel(payload, part)).join(' / ');
+  }
   const item = payload?.bank?.find(
-    (b) => String(b.id) === String(itemId) || idsMatch(b.id, itemId),
+    (b) =>
+      String(b.id) === str ||
+      idsMatch(b.id, str) ||
+      idsMatch(b.label, str),
   );
-  if (!item) return String(itemId);
-  return item.label || item.text || String(itemId);
+  const raw = item?.id ?? str;
+  const s = String(raw).trim();
+  if (/^[a-zA-Z]$/.test(s)) return s.toUpperCase();
+  return s;
 }
 
 function formatYourAnswer(answer, slotId, payload) {

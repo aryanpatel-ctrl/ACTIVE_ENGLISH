@@ -20,6 +20,11 @@ export default function PaperAssembler() {
   const [passages, setPassages] = useState([]);
   const [selected, setSelected] = useState([]);
   const [paperTitle, setPaperTitle] = useState('Cambridge Academic Reading Practice Paper');
+  // Students filter practice material by source first, then by the volume
+  // within it — Cambridge, then Cambridge 4. Both live on the paper because
+  // that is the unit a student picks and the unit that has one source.
+  const [source, setSource] = useState('Cambridge');
+  const [sourceVolume, setSourceVolume] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -73,13 +78,17 @@ export default function PaperAssembler() {
     }
     setSaving(true);
     try {
+      const volume = sourceVolume.trim();
       const result = await publishCmsPaper({
         title: paperTitle.trim() || 'Cambridge Academic Reading Practice Paper',
         passageIds: selected,
+        ...(source.trim() ? { source: source.trim() } : {}),
+        ...(volume ? { sourceVolume: Number(volume) } : {}),
       });
       toast.success(`Published “${result.title}” with ${result.questionCount} questions.`);
       setSelected([]);
       setPaperTitle('Cambridge Academic Reading Practice Paper');
+      setSourceVolume('');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not publish paper');
     } finally {
@@ -219,6 +228,43 @@ export default function PaperAssembler() {
             placeholder="Cambridge Academic Reading Practice Paper"
             className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
           />
+        </div>
+
+        {/* Source and volume — what students filter practice papers by */}
+        <div className="grid gap-3 pt-2 sm:grid-cols-[2fr_1fr]">
+          <div>
+            <label htmlFor="paper-source" className="text-xs font-semibold text-[#1f2328] mb-1 block">
+              Source
+            </label>
+            <input
+              id="paper-source"
+              type="text"
+              list="paper-source-options"
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+              placeholder="Cambridge"
+              className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+            />
+            <datalist id="paper-source-options">
+              <option value="Cambridge" />
+              <option value="Practice Test Plus" />
+              <option value="Road to IELTS" />
+            </datalist>
+          </div>
+          <div>
+            <label htmlFor="paper-source-volume" className="text-xs font-semibold text-[#1f2328] mb-1 block">
+              Volume
+            </label>
+            <input
+              id="paper-source-volume"
+              type="number"
+              min="1"
+              value={sourceVolume}
+              onChange={(e) => setSourceVolume(e.target.value)}
+              placeholder="e.g. 15"
+              className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+            />
+          </div>
         </div>
       </div>
 

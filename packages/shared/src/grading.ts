@@ -73,12 +73,14 @@ export function gradeQuestion(
       if (answer.primitive !== QuestionPrimitive.CHECKBOX_MULTI) {
         return emptyResult(payload.required_selections || 1);
       }
-      const possible = Math.max(
-        payload.required_selections || 1,
-        payload.correct_answers.length,
-        payload.answer_slots?.length || 0,
-        1,
-      );
+      const possible =
+        payload.answer_slots && payload.answer_slots.length > 0
+          ? payload.answer_slots.length
+          : Math.max(
+              payload.required_selections || 1,
+              payload.correct_answers.length,
+              1,
+            );
       const correct = sameStringSet(
         answer.selected_option_ids ?? [],
         payload.correct_answers,
@@ -115,10 +117,30 @@ export function gradeQuestion(
       if (answer.primitive !== QuestionPrimitive.DRAG_DROP_BANK) {
         return emptyResult(payload.blanks.length);
       }
-      const slotResults = payload.blanks.map((blank) => ({
-        slotId: blank.id,
-        correct: idsMatch(answer.blanks?.[blank.id], blank.correct_answer),
-      }));
+      const slotResults = payload.blanks.map((blank) => {
+        const selected = answer.blanks?.[blank.id];
+        const expected = blank.correct_answer;
+        let isCorrect = idsMatch(selected, expected);
+        if (!isCorrect && payload.bank && selected && expected) {
+          const optBySelected = payload.bank.find(
+            (b) => idsMatch(b.id, selected) || idsMatch(b.label, selected),
+          );
+          const optByExpected = payload.bank.find(
+            (b) => idsMatch(b.id, expected) || idsMatch(b.label, expected),
+          );
+          if (optBySelected && optByExpected && optBySelected.id === optByExpected.id) {
+            isCorrect = true;
+          } else if (optBySelected && idsMatch(optBySelected.id, expected)) {
+            isCorrect = true;
+          } else if (optByExpected && idsMatch(optByExpected.id, selected)) {
+            isCorrect = true;
+          }
+        }
+        return {
+          slotId: blank.id,
+          correct: isCorrect,
+        };
+      });
       const marksAwarded = slotResults.filter((row) => row.correct).length;
       return {
         marksPossible: payload.blanks.length,
@@ -175,12 +197,13 @@ export function marksPossibleForPayload(payload: QuestionPayload): number {
     case QuestionPrimitive.RADIO_SELECT:
       return 1;
     case QuestionPrimitive.CHECKBOX_MULTI:
-      return Math.max(
-        payload.required_selections || 1,
-        payload.correct_answers.length,
-        payload.answer_slots?.length || 0,
-        1,
-      );
+      return payload.answer_slots && payload.answer_slots.length > 0
+        ? payload.answer_slots.length
+        : Math.max(
+            payload.required_selections || 1,
+            payload.correct_answers.length,
+            1,
+          );
     case QuestionPrimitive.TEXT_BLANK:
     case QuestionPrimitive.DRAG_DROP_BANK:
     case QuestionPrimitive.DIAGRAM_LABEL:

@@ -101,18 +101,55 @@ function replacePlaceholders(text: string, idToNumber: Record<string, number>): 
   });
 }
 
+function extractImageUrls(html: string): string[] {
+  const urls: string[] = [];
+  const matches = String(html).matchAll(/<img[^>]+src=["']([^"']+)["']/gi);
+  for (const m of matches) {
+    if (m[1]) urls.push(m[1]);
+  }
+  return urls;
+}
+
 function stripHtml(html: string): string {
   return html
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n')
     .replace(/<\/div>/gi, '\n')
-    .replace(/<(?!\/?img\b)[^>]+>/gi, '')
+    .replace(/<img[^>]*>/gi, '')
+    .replace(/<[^>]+>/gi, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+export function fixBlankSpacing(text: string): string {
+  if (typeof text !== 'string') return text;
+  let s = text.replace(/([A-Za-z0-9,\?:;!])\{\{q(\d+)\}\}/g, '$1 {{q$2}}');
+  s = s.replace(/\{\{q(\d+)\}\}([A-Za-z0-9\(\[\{“"‘])/g, '{{q$1}} $2');
+  s = s.replace(/[ \t]+\{\{q(\d+)\}\}/g, ' {{q$1}}');
+  s = s.replace(/\{\{q(\d+)\}\}[ \t]+/g, '{{q$1}} ');
+  return s;
+}
+
+export function stripLeadingQuestionNumbers(text: string, correctAnswers?: Record<string, unknown>): string {
+  if (typeof text !== 'string') return text;
+  const blockQNums = new Set(Object.keys(correctAnswers || {}).map((k) => k.replace(/\D/g, '')));
+  const lines = text.split('\n');
+  const cleanedLines = lines.map((line) => {
+    const m = line.match(/^(\s*)([1-9]|[1-3][0-9]|40)[\.\)]\s*(.*)$/);
+    if (!m) return line;
+    const prefix = m[1];
+    const qNum = m[2];
+    const rest = m[3];
+    if (blockQNums.size === 0 || blockQNums.has(qNum)) {
+      return prefix + rest;
+    }
+    return line;
+  });
+  return cleanedLines.join('\n');
 }
 
 export function countCmsQuestions(blocks: CmsBlock[]): number {
@@ -220,18 +257,89 @@ export function renumberCmsBlocksWithPassage(
       const oldCorrect = asRecord(config.correctAnswers);
       const newBlanks: string[] = [];
       
-      newPassageHtml = newPassageHtml.replace(PLACEHOLDER_RE, (_match, oldId: string) => {
-        const newId = `q${currentNum++}`;
-        const prev = oldCorrect[String(oldId).trim()];
-        if (prev !== undefined) newCorrect[newId] = str(prev);
-        newBlanks.push(newId);
-        return `{{${newId}}}`;
-      });
-      config.correctAnswers = newCorrect;
-      config.passageBlanks = newBlanks;
+      // If passage does not have placeholders, try auto-injecting for known paragraphs
+      if (!PLACEHOLDER_RE.test(newPassageHtml) && Array.isArray(config.paragraphs) && config.paragraphs.length > 0) {
+        for (const p of config.paragraphs as Array<Record<string, unknown>>) {
+          const letter = String(p.label || '').replace(/Paragraph\s*/i, '').trim();
+          if (!letter || letter.length > 2) continue;
+          const targetNum = Number(p.number) || currentNum;
+          const qId = `q${targetNum}`;
+          
+          const regexes = [
+            new RegExp(`(^|\\n\\n|\\n)<p><strong>${letter}[\\.:\\s<]`, 'i'),
+            new RegExp(`(^|\\n\\n|\\n)<p>${letter}[\\.:\\s<]`, 'i'),
+            new RegExp(`(^|\\n\\n|\\n)Paragraph\\s+${letter}[\\.:\\s]`, 'i'),
+            new RegExp(`(^|\\n\\n|\\n)${letter}\\s{2,}`, 'i'),
+            new RegExp(`(^|\\n\\n|\\n)${letter}\\.\\s+`, 'i'),
+            new RegExp(`(^|\\n\\n|\\n)${letter}\\s+`, 'i'),
+          ];
+          for (const reg of regexes) {
+            if (reg.test(newPassageHtml)) {
+              newPassageHtml = newPassageHtml.replace(reg, (match, prefix) => {
+                return `${prefix || ''}<p>{{${qId}}}</p>\n` + match.slice((prefix || '').length);
+              });
+              break;
+            }
+          }
+        }
+      }
+
+      if (PLACEHOLDER_RE.test(newPassageHtml)) {
+        newPassageHtml = newPassageHtml.replace(PLACEHOLDER_RE, (_match, oldId: string) => {
+          const newId = `q${currentNum++}`;
+          const prev = oldCorrect[String(oldId).trim()];
+          if (prev !== undefined) newCorrect[newId] = str(prev);
+          newBlanks.push(newId);
+          return `{{${newId}}}`;
+        });
+        config.correctAnswers = newCorrect;
+        config.passageBlanks = newBlanks;
+      } else {
+        // No placeholders in passage HTML: preserve and renumber paragraphs / blanks
+        const paragraphs = asArray<Record<string, unknown>>(config.paragraphs);
+        if (paragraphs.length > 0) {
+          const renumberedParagraphs = paragraphs.map((p) => {
+            const num = currentNum++;
+            const newId = `q${num}`;
+            const ans = str(p.answer || oldCorrect[String(p.number)] || oldCorrect[`q${p.number}`] || '');
+            newCorrect[newId] = ans;
+            newBlanks.push(newId);
+            return { ...p, number: num };
+          });
+          config.paragraphs = renumberedParagraphs;
+          config.correctAnswers = newCorrect;
+          config.passageBlanks = newBlanks;
+        } else {
+          const keys = Array.isArray(config.passageBlanks) && config.passageBlanks.length > 0
+            ? config.passageBlanks.map(String)
+            : Object.keys(oldCorrect).sort((a, b) => {
+                const numA = a.match(/\d+/) ? Number(a.match(/\d+/)![0]) : 0;
+                const numB = b.match(/\d+/) ? Number(b.match(/\d+/)![0]) : 0;
+                return numA - numB;
+              });
+          for (const oldId of keys) {
+            const newId = `q${currentNum++}`;
+            newCorrect[newId] = str(oldCorrect[oldId]);
+            newBlanks.push(newId);
+          }
+          config.correctAnswers = newCorrect;
+          config.passageBlanks = newBlanks;
+        }
+      }
     } else if (type === 'TableCompletion') {
       const newCorrect: Record<string, string> = {};
       const oldCorrect = asRecord(config.correctAnswers);
+      if (config.lead || config.prompt) {
+        const lead = str(config.lead || config.prompt);
+        if (PLACEHOLDER_RE.test(lead)) {
+          config.lead = lead.replace(PLACEHOLDER_RE, (_match, oldId: string) => {
+            const newId = `q${currentNum++}`;
+            const prev = oldCorrect[String(oldId).trim()];
+            if (prev !== undefined) newCorrect[newId] = str(prev);
+            return `{{${newId}}}`;
+          });
+        }
+      }
       config.rows = asArray(config.rows).map((row) => {
         const cells = Array.isArray(row) ? row : asArray(asRecord(row).cells);
         return cells.map((cell) =>
@@ -259,10 +367,13 @@ function choiceLegend(instruction: string, isYesNo: boolean): string {
   if (/\b(TRUE|YES)\b/i.test(instruction) && /NOT GIVEN/i.test(instruction)) {
     return instruction;
   }
+  const notGiven = isYesNo
+    ? 'NOT GIVEN if it is impossible to say what the writer thinks about this'
+    : 'NOT GIVEN if there is no information on this';
   const legend = [
     `${agree} if the statement agrees with the ${claims}`,
     `${disagree} if the statement contradicts the ${claims}`,
-    'NOT GIVEN if it is impossible to say what the writer thinks about this',
+    notGiven,
   ].join('\n');
   const base = instruction.trim();
   return base ? `${base}\n${legend}` : legend;
@@ -276,10 +387,15 @@ function radioQuestion(
   options: Array<{ id: string; label: string }>,
   correct: string,
   instructions?: string,
+  imageUrl?: string,
+  imageUrls?: string[],
 ): CmsMappedQuestion {
+  const parts = String(correct).split(/[\/,]/).map((s) => s.trim().toLowerCase());
   const correctId =
     options.find((o) => o.id === correct)?.id ||
     options.find((o) => o.id.toLowerCase() === String(correct).toLowerCase())?.id ||
+    options.find((o) => parts.includes(o.id.toLowerCase()))?.id ||
+    options[0]?.id ||
     correct;
   return {
     number,
@@ -293,6 +409,8 @@ function radioQuestion(
       options,
       correct_answer: correctId,
       instructions: instructions || undefined,
+      ...(imageUrl ? { image_url: imageUrl } : {}),
+      ...(imageUrls?.length ? { image_urls: imageUrls } : {}),
     }),
   };
 }
@@ -318,6 +436,8 @@ export function cmsBlocksToQuestions(
       const isYn = type === 'YesNoNotGiven';
       const options = isYn ? YES_NO : TRUE_FALSE;
       const questionType = isYn ? 'yes_no_not_given' : 'true_false_not_given';
+      const rawImageUrls = asArray<string>(config.image_urls);
+      const blockImageUrl = str(config.imageUrl) || (rawImageUrls[0] ? str(rawImageUrls[0]) : undefined);
       for (const q of asArray<Record<string, unknown>>(config.questions)) {
         const number = Number(q.number) || out.length + 1;
         out.push(
@@ -329,6 +449,8 @@ export function cmsBlocksToQuestions(
             options,
             str(q.correctAnswer || q.answer, options[0].id),
             choiceLegend(instruction, isYn),
+            blockImageUrl,
+            rawImageUrls.length ? rawImageUrls : (blockImageUrl ? [blockImageUrl] : undefined),
           ),
         );
       }
@@ -336,6 +458,8 @@ export function cmsBlocksToQuestions(
     }
 
     if (type === 'MultipleChoice') {
+      const rawImageUrls = asArray<string>(config.image_urls);
+      const blockImageUrl = str(config.imageUrl) || (rawImageUrls[0] ? str(rawImageUrls[0]) : undefined);
       for (const q of asArray<Record<string, unknown>>(config.questions)) {
         const number = Number(q.number) || out.length + 1;
         const options = asArray<Record<string, unknown>>(q.options).map((opt) => ({
@@ -343,15 +467,26 @@ export function cmsBlocksToQuestions(
           label: str(opt.text) || str(opt.label) || str(opt.id),
         }));
         if (options.length < 2) continue;
+        const qRawImageUrls = asArray<string>(q.image_urls);
+        const qImageUrl = str(q.imageUrl || q.image_url) || (qRawImageUrls[0] ? str(qRawImageUrls[0]) : blockImageUrl);
+        const qImageUrls = qRawImageUrls.length
+          ? qRawImageUrls.map((u) => str(u)).filter(Boolean)
+          : qImageUrl
+            ? [qImageUrl]
+            : rawImageUrls.length
+              ? rawImageUrls
+              : undefined;
         out.push(
           radioQuestion(
             number,
             part,
             'multiple_choice_one',
-            str(q.text, `Question ${number}`),
+            str(q.prompt || q.text, `Question ${number}`),
             options,
             str(q.correctAnswer || q.answer, options[0].id),
             instruction,
+            qImageUrl,
+            qImageUrls,
           ),
         );
       }
@@ -359,13 +494,15 @@ export function cmsBlocksToQuestions(
     }
 
     if (type === 'CheckboxMultipleChoice') {
+      const rawImageUrls = asArray<string>(config.image_urls);
+      const blockImageUrl = str(config.imageUrl) || (rawImageUrls[0] ? str(rawImageUrls[0]) : undefined);
       for (const q of asArray<Record<string, unknown>>(config.questions)) {
         const numbers = asArray<number>(q.numbers).map(Number).filter((n) => n > 0);
         const limit = Number(q.limit) || numbers.length || 1;
         const slots =
-          numbers.length >= limit
-            ? numbers.slice(0, limit).map(String)
-            : Array.from({ length: limit }, (_, i) => String((numbers[0] || out.length + 1) + i));
+          numbers.length > 0
+            ? numbers.map(String)
+            : Array.from({ length: limit }, (_, i) => String((Number(q.number) || out.length + 1) + i));
         const options = asArray<Record<string, unknown>>(q.options).map((opt) => ({
           id: str(opt.id),
           label: str(opt.text) || str(opt.label) || str(opt.id),
@@ -376,6 +513,20 @@ export function cmsBlocksToQuestions(
           .filter(Boolean);
         if (!corrects.length) continue;
         const first = Number(slots[0]) || out.length + 1;
+        const qRawImageUrls = asArray<string>(q.image_urls);
+        const qImageUrl = str(q.imageUrl || q.image_url) || (qRawImageUrls[0] ? str(qRawImageUrls[0]) : blockImageUrl);
+        const qImageUrls = qRawImageUrls.length
+          ? qRawImageUrls.map((u) => str(u)).filter(Boolean)
+          : qImageUrl
+            ? [qImageUrl]
+            : rawImageUrls.length
+              ? rawImageUrls
+              : undefined;
+        const lastOpt = options[options.length - 1]?.id || 'E';
+        const countWord = limit === 2 ? 'TWO' : limit === 3 ? 'THREE' : limit === 4 ? 'FOUR' : limit === 5 ? 'FIVE' : String(limit);
+        const derivedInstruction = instruction && instruction !== 'Choose the correct options.'
+          ? instruction
+          : `Choose ${countWord} letters, A–${lastOpt}.\n\nWrite your answers in boxes ${slots[0]}–${slots[slots.length - 1]} on your answer sheet.`;
         out.push({
           number: first,
           numbers: slots.map(Number),
@@ -389,7 +540,9 @@ export function cmsBlocksToQuestions(
             correct_answers: corrects,
             required_selections: limit,
             answer_slots: slots,
-            instructions: instruction || undefined,
+            instructions: derivedInstruction,
+            ...(qImageUrl ? { image_url: qImageUrl } : {}),
+            ...(qImageUrls?.length ? { image_urls: qImageUrls } : {}),
           }),
         });
       }
@@ -414,6 +567,13 @@ export function cmsBlocksToQuestions(
         };
       });
       const numbers = items.map((item) => Number(item.id));
+      const rawImageUrls = asArray<string>(config.image_urls);
+      const imageUrl = str(config.imageUrl) || (rawImageUrls[0] ? str(rawImageUrls[0]) : undefined);
+      const imageUrls = rawImageUrls.length
+        ? rawImageUrls.map((u) => str(u)).filter(Boolean)
+        : imageUrl
+          ? [imageUrl]
+          : [];
       out.push({
         number: numbers[0],
         numbers,
@@ -426,14 +586,19 @@ export function cmsBlocksToQuestions(
           categories,
           items,
           instructions: instruction || undefined,
+          ...(imageUrl ? { image_url: imageUrl } : {}),
+          ...(imageUrls.length ? { image_urls: imageUrls } : {}),
         }),
       });
       continue;
     }
 
     if (type === 'FillInTheBlanks') {
-      const templates = asArray<string>(config.templates).map((t) => stripHtml(str(t)));
+      const rawTemplates = asArray<string>(config.templates);
       const correct = asRecord(config.correctAnswers);
+      const templates = rawTemplates.map((t) =>
+        fixBlankSpacing(stripLeadingQuestionNumbers(stripHtml(str(t)), correct))
+      );
       const idToNumber: Record<string, number> = {};
       const blanks: Array<{ id: string; correct_answers: string[] }> = [];
       const numbers: number[] = [];
@@ -452,6 +617,18 @@ export function cmsBlocksToQuestions(
       }
       if (!blanks.length) continue;
       const prompt = templates.map((t) => replacePlaceholders(t, idToNumber)).join('\n');
+      const rawImageUrls = asArray<string>(config.image_urls);
+      const singleImageUrl = str(config.imageUrl);
+      const imageUrls: string[] = rawImageUrls.length
+        ? rawImageUrls.map((u) => str(u)).filter(Boolean)
+        : singleImageUrl
+          ? [singleImageUrl]
+          : [];
+      if (!imageUrls.length) {
+        for (const t of rawTemplates) {
+          imageUrls.push(...extractImageUrls(String(t)));
+        }
+      }
       out.push({
         number: numbers[0],
         numbers,
@@ -464,6 +641,8 @@ export function cmsBlocksToQuestions(
           blanks,
           layout: 'notes',
           instructions: instruction || undefined,
+          ...(config.title && !/^Questions?\s+\d+/i.test(str(config.title)) ? { title: str(config.title) } : {}),
+          ...(imageUrls.length ? { image_urls: imageUrls } : {}),
         }),
       });
       continue;
@@ -475,10 +654,30 @@ export function cmsBlocksToQuestions(
       const idToNumber: Record<string, number> = {};
       const blanks: Array<{ id: string; correct_answers: string[] }> = [];
       const numbers: number[] = [];
+
+      let leadText = str(config.lead || config.prompt);
+      if (leadText) {
+        leadText = fixBlankSpacing(leadText);
+        for (const oldId of placeholdersIn(leadText)) {
+          if (idToNumber[oldId] == null) {
+            const numMatch = oldId.match(/\d+/);
+            const num = numMatch ? Number(numMatch[0]) : numbers.length + 1;
+            idToNumber[oldId] = num;
+            numbers.push(num);
+            const ans = str(correct[oldId]).trim();
+            blanks.push({
+              id: String(num),
+              correct_answers: ans ? [ans] : ['_'],
+            });
+          }
+        }
+        leadText = replacePlaceholders(leadText, idToNumber);
+      }
+
       const rows = asArray(config.rows).map((row) => {
         const cells = Array.isArray(row) ? row : asArray(asRecord(row).cells);
         return cells.map((cell) => {
-          let text = str(cell);
+          let text = fixBlankSpacing(str(cell));
           for (const oldId of placeholdersIn(text)) {
             if (idToNumber[oldId] == null) {
               const numMatch = oldId.match(/\d+/);
@@ -496,6 +695,17 @@ export function cmsBlocksToQuestions(
         });
       });
       if (!blanks.length) continue;
+      const rawImageUrls = asArray<string>(config.image_urls);
+      const singleImageUrl = str(config.imageUrl);
+      const imageUrls: string[] = rawImageUrls.length
+        ? rawImageUrls.map((u) => str(u)).filter(Boolean)
+        : singleImageUrl
+          ? [singleImageUrl]
+          : [];
+      const options = asArray<Record<string, unknown>>(config.options).map((opt) => ({
+        id: str(opt.id),
+        label: str(opt.text) || str(opt.label) || str(opt.id),
+      }));
       out.push({
         number: numbers[0],
         numbers,
@@ -504,19 +714,24 @@ export function cmsBlocksToQuestions(
         marks: blanks.length,
         payload: parseQuestionPayload({
           primitive: QuestionPrimitive.TEXT_BLANK,
-          prompt: instruction || 'Complete the table.',
+          prompt: leadText || '',
           blanks,
           layout: 'table',
           table: { headers, rows },
           instructions: instruction || undefined,
+          ...(config.title ? { title: str(config.title) } : {}),
+          ...(options.length ? { options } : {}),
+          ...(imageUrls.length ? { image_urls: imageUrls } : {}),
         }),
       });
       continue;
     }
 
     if (type === 'DragAndDropSummary') {
-      const templates = asArray<string>(config.templates).map((t) => str(t));
       const correct = asRecord(config.correctAnswers);
+      const templates = asArray<string>(config.templates).map((t) =>
+        fixBlankSpacing(stripLeadingQuestionNumbers(str(t), correct))
+      );
       const options = asArray<Record<string, unknown>>(config.options).map((opt) => ({
         id: str(opt.id),
         label: str(opt.text) || str(opt.label) || str(opt.id),
@@ -550,6 +765,13 @@ export function cmsBlocksToQuestions(
       const subInstruction =
         str(config.subInstruction) ||
         'Write the correct letter, A-G, in boxes on your answer sheet.';
+      const rawImageUrls = asArray<string>(config.image_urls);
+      const singleImageUrl = str(config.imageUrl);
+      const imageUrls: string[] = rawImageUrls.length
+        ? rawImageUrls.map((u) => str(u)).filter(Boolean)
+        : singleImageUrl
+          ? [singleImageUrl]
+          : [];
       out.push({
         number: numbers[0],
         numbers,
@@ -565,6 +787,9 @@ export function cmsBlocksToQuestions(
           templates: htmlTemplates,
           sub_instruction: subInstruction,
           instructions: [instruction, subInstruction].filter(Boolean).join('\n') || undefined,
+          ...(config.title && !/^Questions?\s+\d+/i.test(str(config.title)) ? { title: str(config.title) } : {}),
+          ...(singleImageUrl ? { image_url: singleImageUrl } : {}),
+          ...(imageUrls.length ? { image_urls: imageUrls } : {}),
         }),
       });
       continue;
@@ -572,7 +797,8 @@ export function cmsBlocksToQuestions(
 
     if (type === 'HeadingsList') {
       const correct = asRecord(config.correctAnswers);
-      const options = asArray<Record<string, unknown>>(config.options).map((opt) => ({
+      const rawOptions = asArray<Record<string, unknown>>(config.headings || config.options);
+      const options = rawOptions.map((opt) => ({
         id: str(opt.id),
         label: str(opt.text) || str(opt.label) || str(opt.id),
       }));
@@ -581,10 +807,12 @@ export function cmsBlocksToQuestions(
       const blanks: Array<{ id: string; correct_answer: string }> = [];
       const numbers: number[] = [];
       
-      // Look for explicitly saved blanks first, fallback to correctAnswers keys if older block
+      // Look for explicitly saved blanks or paragraphs first, fallback to correctAnswers keys if older block
       let sortedKeys: string[] = [];
       if (Array.isArray(config.passageBlanks) && config.passageBlanks.length > 0) {
         sortedKeys = config.passageBlanks.map(String);
+      } else if (Array.isArray(config.paragraphs) && config.paragraphs.length > 0) {
+        sortedKeys = (config.paragraphs as Array<Record<string, unknown>>).map((p) => `q${p.number}`);
       } else {
         sortedKeys = Object.keys(correct).sort((a, b) => {
           const numA = a.match(/\d+/) ? Number(a.match(/\d+/)![0]) : 0;
@@ -592,15 +820,23 @@ export function cmsBlocksToQuestions(
           return numA - numB;
         });
       }
-      
+
+      const paragraphByNum = new Map<number, Record<string, unknown>>();
+      if (Array.isArray(config.paragraphs)) {
+        for (const p of config.paragraphs as Array<Record<string, unknown>>) {
+          if (p.number != null) paragraphByNum.set(Number(p.number), p);
+        }
+      }
       
       for (const key of sortedKeys) {
         const numMatch = key.match(/\d+/);
         const num = numMatch ? Number(numMatch[0]) : numbers.length + startNumber;
         numbers.push(num);
+        const pObj = paragraphByNum.get(num);
+        const ans = str(correct[key] || correct[String(num)] || pObj?.answer || '_').trim();
         blanks.push({
           id: String(num),
-          correct_answer: str(correct[key]).trim() || '_',
+          correct_answer: ans || '_',
         });
       }
       
@@ -608,6 +844,10 @@ export function cmsBlocksToQuestions(
       const subInstruction =
         str(config.subInstruction) ||
         'Write the correct number, i-x, in boxes on your answer sheet.';
+      const headingInstruction =
+        str(config.instruction) && str(config.instruction) !== 'undefined'
+          ? str(config.instruction)
+          : 'Choose the correct heading for each paragraph from the list of headings below.';
       out.push({
         number: numbers[0],
         numbers,
@@ -622,7 +862,7 @@ export function cmsBlocksToQuestions(
           layout: 'cms_summary',
           templates: [],
           sub_instruction: undefined,
-          instructions: undefined,
+          instructions: headingInstruction,
         }),
       });
       continue;

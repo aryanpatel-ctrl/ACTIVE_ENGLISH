@@ -221,6 +221,33 @@ export function sortPapers(papers = []) {
   return [...papers].sort(comparePapers);
 }
 
+/**
+ * Where a paper comes from, and which volume of it.
+ *
+ * Papers carry `source` and `sourceVolume` columns now, so prefer those. The
+ * title parse below stays as a fallback for anything published before the
+ * columns existed — it guesses from wording and defaults everything unknown to
+ * "Cambridge", which would mislabel material from any other source.
+ */
+export function paperSource(paper) {
+  if (paper?.source) return paper.source;
+  const label = extractSeries(paper?.title ?? '');
+  return label.startsWith('Cam') ? 'Cambridge' : label;
+}
+
+export function paperVolume(paper) {
+  if (paper?.sourceVolume != null) return paper.sourceVolume;
+  const match = String(paper?.title ?? '').match(/cambridge\s*(?:ielts)?\s*(\d+)/i);
+  return match ? Number(match[1]) : null;
+}
+
+/** "Cambridge 15" for a chip, or just the source when it is not numbered. */
+export function paperSeriesLabel(paper) {
+  const source = paperSource(paper);
+  const volume = paperVolume(paper);
+  return volume == null ? source : `${source} ${volume}`;
+}
+
 export function extractSeries(title = '') {
   if (!title) return 'Practice Paper';
   if (title.toLowerCase().includes('plus 3')) return 'Plus 3';

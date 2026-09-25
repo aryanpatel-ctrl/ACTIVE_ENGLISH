@@ -7,6 +7,8 @@ const radioSelectPayloadSchema = z.object({
   options: z.array(z.object({ id: z.string(), label: z.string() })).min(2),
   correct_answer: z.string().min(1),
   instructions: z.string().optional(),
+  image_url: z.string().optional(),
+  image_urls: z.array(z.string()).optional(),
 });
 
 const checkboxMultiPayloadSchema = z.object({
@@ -18,11 +20,19 @@ const checkboxMultiPayloadSchema = z.object({
   /** Answer-sheet slot ids (e.g. 18–22) when one checkbox covers a range. */
   answer_slots: z.array(z.string()).min(1).optional(),
   instructions: z.string().optional(),
+  image_url: z.string().optional(),
+  image_urls: z.array(z.string()).optional(),
 });
 
 const textBlankPayloadSchema = z.object({
   primitive: z.literal(QuestionPrimitive.TEXT_BLANK),
-  prompt: z.string().min(1),
+  /**
+   * Empty when the blanks live in `table` cells or on a labelled figure — a
+   * table completion has no sentence to carry them. Requiring a non-empty
+   * prompt made 21 of those unparseable, and an unparseable payload is skipped
+   * outright by the grader, so the marks silently vanished from the total.
+   */
+  prompt: z.string(),
   blanks: z
     .array(
       z.object({
@@ -42,7 +52,14 @@ const textBlankPayloadSchema = z.object({
       rows: z.array(z.array(z.string())).min(1),
     })
     .optional(),
+  /**
+   * "Label the diagram below" artwork. Cambridge prints the question numbers on
+   * the figure itself, so a task can carry one (or two, where a diagram pairs
+   * with a context figure) and place its blanks beneath.
+   */
+  image_urls: z.array(z.string()).optional(),
   instructions: z.string().optional(),
+  options: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
 });
 
 const dragDropBankPayloadSchema = z.object({
@@ -59,6 +76,8 @@ const dragDropBankPayloadSchema = z.object({
     .min(1),
   title: z.string().optional(),
   instructions: z.string().optional(),
+  image_url: z.string().optional(),
+  image_urls: z.array(z.string()).optional(),
   /** CMS summary completion — native SO DnD, keeps HTML templates with {{qN}}. */
   layout: z.enum(['cms_summary']).optional(),
   templates: z.array(z.string()).optional(),
@@ -79,6 +98,9 @@ const classificationGridPayloadSchema = z.object({
     )
     .min(1),
   instructions: z.string().optional(),
+  image_url: z.string().optional(),
+  image_urls: z.array(z.string()).optional(),
+  image_alt: z.string().optional(),
 });
 
 const diagramLabelPayloadSchema = z.object({
@@ -110,6 +132,14 @@ export const questionPayloadSchema = z.discriminatedUnion('primitive', [
 
 export type QuestionPayload = z.infer<typeof questionPayloadSchema>;
 
+/** Where a text_blank may anchor its blanks: the sentence, a table, or a figure. */
+function textBlankHasSomewhereToRender(p: Record<string, unknown>): boolean {
+  if (typeof p.prompt === 'string' && p.prompt.trim()) return true;
+  const table = p.table as { rows?: unknown } | undefined;
+  if (Array.isArray(table?.rows) && table.rows.length) return true;
+  return Array.isArray(p.image_urls) && p.image_urls.length > 0;
+}
+
 export const studentAnswerSchema = z.discriminatedUnion('primitive', [
   z.object({
     primitive: z.literal(QuestionPrimitive.RADIO_SELECT),
@@ -139,10 +169,73 @@ export const studentAnswerSchema = z.discriminatedUnion('primitive', [
 
 export type StudentAnswer = z.infer<typeof studentAnswerSchema>;
 
+/**
+ * Every correct answer must name something the candidate can actually pick.
+ *
+ * The reading importers capped option lists with hardcoded letter ranges —
+ * `[A-I]` for word banks, `[A-G]` for multi-selects, `[A-D]` for single
+ * choices — so any paper whose list ran past the cap lost its tail silently.
+ * Twelve drag-drop banks stopped at I while their keys pointed at J-O, which
+ * made those questions impossible rather than merely wrong. Nothing downstream
+ * noticed, because a missing option looks exactly like an unanswered question.
+ */
+const answerableQuestionPayloadSchema = questionPayloadSchema.superRefine(
+  (payload, ctx) => {
+    const choosable = new Set<string>();
+    const collect = (list: unknown) => {
+      if (!Array.isArray(list)) return;
+      for (const entry of list) {
+        const id = (entry as { id?: unknown })?.id;
+        if (typeof id === 'string' && id) choosable.add(id);
+      }
+    };
+    const bag = payload as Record<string, unknown>;
+
+    if (
+      bag.primitive === QuestionPrimitive.TEXT_BLANK &&
+      !textBlankHasSomewhereToRender(bag)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'a typed-answer question needs a prompt, a table, or a figure to place its blanks in',
+      });
+    }
+
+    collect(bag.options);
+    collect(bag.bank);
+    collect(bag.categories);
+    if (!choosable.size) return;
+
+    const missing = new Set<string>();
+    const check = (value: unknown) => {
+      const id = typeof value === 'string' ? value.trim() : '';
+      if (id && !choosable.has(id)) missing.add(id);
+    };
+
+    check(bag.correct_answer);
+    if (Array.isArray(bag.correct_answers)) bag.correct_answers.forEach(check);
+    if (Array.isArray(bag.blanks)) {
+      for (const blank of bag.blanks) check((blank as { correct_answer?: unknown })?.correct_answer);
+    }
+    if (Array.isArray(bag.items)) {
+      for (const item of bag.items) {
+        check((item as { correct_category_id?: unknown })?.correct_category_id);
+      }
+    }
+
+    if (missing.size) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `correct answer ${[...missing].sort().join(', ')} is not among the options a candidate can choose`,
+      });
+    }
+  },
+);
+
 export function parseQuestionPayload(input: unknown): QuestionPayload {
-  return questionPayloadSchema.parse(input);
+  return answerableQuestionPayloadSchema.parse(input);
 }
 
 export function safeParseQuestionPayload(input: unknown) {
-  return questionPayloadSchema.safeParse(input);
+  return answerableQuestionPayloadSchema.safeParse(input);
 }

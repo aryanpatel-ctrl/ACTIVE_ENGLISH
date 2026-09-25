@@ -25,7 +25,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import DataTable from '@/components/ui/DataTable';
-import { extractSeries, formatBand, sortPapers, sortSeriesList } from './student-utils';
+import {
+  formatBand,
+  paperSeriesLabel,
+  paperSource,
+  paperVolume,
+  sortPapers,
+} from './student-utils';
 
 const STATUS_FILTERS = [
   { id: 'all', label: 'All Papers' },
@@ -76,7 +82,10 @@ export default function StudentPractice({ skill = 'reading' }) {
   const [startingId, setStartingId] = useState('');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [seriesFilter, setSeriesFilter] = useState('all');
+  // Source first, then the volume within it — picking a source resets the
+  // volume, so the two can never describe an empty combination.
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [volumeFilter, setVolumeFilter] = useState('all');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
 
   useEffect(() => {
@@ -111,28 +120,41 @@ export default function StudentPractice({ skill = 'reading' }) {
     }
   };
 
-  // Extract unique series
-  const seriesList = useMemo(() => {
+  // Sources present in the loaded papers, and the volumes inside each one.
+  const sourceList = useMemo(() => {
     const set = new Set();
-    items.forEach((p) => set.add(extractSeries(p.title)));
-    return sortSeriesList(Array.from(set));
+    items.forEach((p) => set.add(paperSource(p)));
+    return [...set].sort((a, b) => a.localeCompare(b));
   }, [items]);
+
+  // Only the volumes that exist for the chosen source, newest first.
+  const volumeList = useMemo(() => {
+    const set = new Set();
+    items.forEach((p) => {
+      if (sourceFilter !== 'all' && paperSource(p) !== sourceFilter) return;
+      const volume = paperVolume(p);
+      if (volume != null) set.add(volume);
+    });
+    return [...set].sort((a, b) => b - a);
+  }, [items, sourceFilter]);
 
   // Filtered items
   const visible = useMemo(() => {
     const filtered = items.filter((paper) => {
       const state = paperState(paper);
       const matchesStatus = statusFilter === 'all' || state.key === statusFilter;
-      const matchesSeries = seriesFilter === 'all' || extractSeries(paper.title) === seriesFilter;
+      const matchesSource = sourceFilter === 'all' || paperSource(paper) === sourceFilter;
+      const matchesVolume =
+        volumeFilter === 'all' || String(paperVolume(paper)) === volumeFilter;
       const matchesQuery =
         !query.trim() ||
         String(paper.title || '')
           .toLowerCase()
           .includes(query.trim().toLowerCase());
-      return matchesStatus && matchesSeries && matchesQuery;
+      return matchesStatus && matchesSource && matchesVolume && matchesQuery;
     });
     return sortPapers(filtered);
-  }, [items, statusFilter, seriesFilter, query]);
+  }, [items, statusFilter, sourceFilter, volumeFilter, query]);
 
   const columns = useMemo(
     () => [
@@ -153,7 +175,7 @@ export default function StudentPractice({ skill = 'reading' }) {
         header: 'Series / Format',
         render: (paper) => (
           <span className="rounded bg-[#f1f3f4] px-2 py-0.5 text-[11px] font-medium text-[#3c4043]">
-            {extractSeries(paper.title)}
+            {paperSeriesLabel(paper)}
           </span>
         ),
       },
@@ -306,7 +328,7 @@ export default function StudentPractice({ skill = 'reading' }) {
         </div>
       </div>
 
-      {/* ── Toolbar: Status Filters + Search + Series Filter ── */}
+      {/* ── Toolbar: Status Filters + Search + Source / Volume Filters ── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {/* Status Filter Pills */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -329,17 +351,38 @@ export default function StudentPractice({ skill = 'reading' }) {
             );
           })}
 
-          {/* Series dropdown filter */}
-          {seriesList.length > 1 && (
+          {/* Source filter — the volume dropdown only appears once one is picked */}
+          {sourceList.length > 0 && (
             <select
-              value={seriesFilter}
-              onChange={(e) => setSeriesFilter(e.target.value)}
+              aria-label="Filter by source"
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value);
+                setVolumeFilter('all');
+              }}
               className="h-7 rounded-full border border-[#dadce0] bg-white px-3 text-xs font-medium text-[#3c4043] shadow-2xs focus:outline-none cursor-pointer hover:bg-[#f8f9fa]"
             >
-              <option value="all">All Series ({seriesList.length})</option>
-              {seriesList.map((s) => (
+              <option value="all">All sources ({sourceList.length})</option>
+              {sourceList.map((s) => (
                 <option key={s} value={s}>
-                  Series: {s}
+                  {s}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {/* Volume filter — only the volumes belonging to the chosen source */}
+          {sourceFilter !== 'all' && volumeList.length > 0 && (
+            <select
+              aria-label="Filter by volume"
+              value={volumeFilter}
+              onChange={(e) => setVolumeFilter(e.target.value)}
+              className="h-7 rounded-full border border-[#dadce0] bg-white px-3 text-xs font-medium text-[#3c4043] shadow-2xs focus:outline-none cursor-pointer hover:bg-[#f8f9fa]"
+            >
+              <option value="all">All volumes ({volumeList.length})</option>
+              {volumeList.map((v) => (
+                <option key={v} value={String(v)}>
+                  {sourceFilter} {v}
                 </option>
               ))}
             </select>
@@ -390,7 +433,7 @@ export default function StudentPractice({ skill = 'reading' }) {
             const isDone = latest && isSubmitted(latest.status);
             const state = paperState(paper);
             const sectionCount = paper._count?.sections ?? (listening ? 4 : 3);
-            const series = extractSeries(paper.title);
+            const series = paperSeriesLabel(paper);
 
             return (
               <div

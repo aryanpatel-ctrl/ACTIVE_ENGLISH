@@ -30,6 +30,18 @@ export class CmsPublishPaperDto {
   @MinLength(2)
   title!: string;
 
+  /** Where the paper comes from — students filter on this first. */
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  source?: string;
+
+  /** Volume within that source: Cambridge 4, Cambridge 15. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  sourceVolume?: number;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(3)

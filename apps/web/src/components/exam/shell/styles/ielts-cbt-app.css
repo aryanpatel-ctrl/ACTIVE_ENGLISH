@@ -301,6 +301,19 @@
   line-height: 1.65;
 }
 
+.prim-question-figure {
+  margin: 12px 0;
+  padding: 8px;
+  border: 1px solid #ddd;
+  background: #fff;
+  text-align: center;
+}
+
+.prim-question-figure img {
+  max-width: 100%;
+  height: auto;
+}
+
 .prim-classification .ielts-reading-matching-table {
   width: 100%;
   margin-top: 0.5rem;
@@ -346,6 +359,7 @@ span.prim-inline-blank.ielts-reading-question-item {
 }
 
 .prim-blank-table,
+.ielts-reading-passage-table,
 .ielts-reading-completion-table {
   width: 100%;
   border-collapse: collapse;
@@ -358,6 +372,8 @@ span.prim-inline-blank.ielts-reading-question-item {
 
 .prim-blank-table td,
 .prim-blank-table th,
+.ielts-reading-passage-table td,
+.ielts-reading-passage-table th,
 .ielts-reading-completion-table td,
 .ielts-reading-completion-table th {
   border: 1px solid #ccc;
@@ -365,10 +381,28 @@ span.prim-inline-blank.ielts-reading-question-item {
   vertical-align: middle;
 }
 
+.ielts-reading-passage-table th,
 .ielts-reading-completion-table th {
   background: #f5f5f5;
   font-weight: 600;
   text-align: left;
+}
+
+/* Figures inside a passage: never wider than the reading column, and never
+   pushing the passage into a horizontal scroll on a narrow split-pane. A
+   Cambridge figure is an inline illustration, not a hero image, so cap it well
+   below the column width — a 520px square otherwise fills the whole pane. */
+.ielts-cbt-app .ielts-reading-transcript img {
+  max-width: min(100%, 320px);
+  height: auto;
+  display: block;
+  margin: 16px auto;
+}
+
+/* Question figures carry printed answer numbers, so they need more width than a
+   passage illustration, but still must not overflow the answer column. */
+.prim-question-figure img {
+  max-width: min(100%, 560px);
 }
 
 .ielts-reading-notes-block {
@@ -517,6 +551,15 @@ span.prim-inline-blank.ielts-reading-question-item {
   word-break: normal !important;
 }
 
+.ielts-passage-content p {
+  margin: 0 0 1rem;
+}
+
+.ielts-passage-content .ielts-reading-passage-subhead {
+  margin: 0 0 1.1rem;
+  font-size: 1.15rem;
+}
+
 /* ====== DRAG AND DROP PORTED FROM IELTS_SO ====== */
 
 .dnd-panel {
@@ -600,6 +643,35 @@ span.prim-inline-blank.ielts-reading-question-item {
     background-color: #e8f0fe;
     border-color: #4285f4;
 }
+
+.matching-options-bank {
+    margin: 16px 0;
+    padding: 12px 16px;
+    background: #fdfdfd;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+}
+
+.matching-options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.matching-option-card {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    background-color: #fff;
+    cursor: default !important;
+    user-select: text;
+    line-height: 1.5;
+    font-size: 17px;
+}
+
 
 .dnd-zone {
     margin-bottom: 5px;

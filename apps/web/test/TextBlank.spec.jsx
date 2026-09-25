@@ -122,3 +122,97 @@ describe('TextBlank does not execute authored markup', () => {
     expect(container.querySelector('#exfil')).toBeNull();
   });
 });
+
+/**
+ * Table completions (Cam 13 Test 1 Q1-7, Cam 21 Test 2 Q1-5) carry their grid in
+ * `payload.table` rather than as pipes in the prompt — pipes rendered as literal
+ * text, which is what students were seeing.
+ */
+describe('TextBlank table layout', () => {
+  const tablePayload = {
+    primitive: 'text_blank',
+    layout: 'notes',
+    prompt: '',
+    title: 'Research into sleep and dreaming',
+    blanks: [{ id: '1', correct_answers: ['cats'] }],
+    table: {
+      headers: ['', 'Research findings', 'Comment'],
+      rows: [
+        ['Humans', 'humans experience REM sleep', ''],
+        ['(1)', 'similar brain patterns observed', 'indicative of dreaming'],
+      ],
+    },
+  };
+
+  it('renders a real table, not literal pipe characters', () => {
+    const { container } = render(
+      <TextBlank payload={tablePayload} value={{}} onChange={() => {}} />,
+    );
+    expect(container.querySelector('table')).toBeTruthy();
+    expect(container.querySelectorAll('th')).toHaveLength(3);
+    expect(container.textContent).not.toContain('|');
+  });
+
+  it('puts an input in the cell that holds the blank', () => {
+    render(<TextBlank payload={tablePayload} value={{}} onChange={() => {}} />);
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+  });
+
+  it('shows the table title above the grid', () => {
+    render(<TextBlank payload={tablePayload} value={{}} onChange={() => {}} />);
+    expect(screen.getByText('Research into sleep and dreaming')).toBeTruthy();
+  });
+});
+
+/**
+ * "Label the diagram below" tasks were stored as bare numbered blanks with no
+ * artwork at all, which made them unanswerable. The Cambridge figure prints the
+ * question numbers on itself, so it only needs to appear above the blanks.
+ */
+describe('TextBlank diagram figures', () => {
+  const diagramPayload = (over = {}) => ({
+    primitive: 'text_blank',
+    layout: 'notes',
+    prompt: '6 (6)\n7 (7)\n8 (8)',
+    blanks: [
+      { id: '6', correct_answers: ['a'] },
+      { id: '7', correct_answers: ['b'] },
+      { id: '8', correct_answers: ['c'] },
+    ],
+    ...over,
+  });
+
+  it('renders nothing extra when there is no figure', () => {
+    render(<TextBlank payload={diagramPayload()} value={{}} onChange={() => {}} />);
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('renders every figure the task carries', () => {
+    render(
+      <TextBlank
+        payload={diagramPayload({
+          image_urls: [
+            'https://res.cloudinary.com/demo/a.webp',
+            'https://res.cloudinary.com/demo/b.webp',
+          ],
+        })}
+        value={{}}
+        onChange={() => {}}
+      />,
+    );
+    const imgs = screen.getAllByRole('img');
+    expect(imgs).toHaveLength(2);
+    expect(imgs[0].getAttribute('src')).toBe('https://res.cloudinary.com/demo/a.webp');
+  });
+
+  it('still renders one input per blank alongside the figure', () => {
+    render(
+      <TextBlank
+        payload={diagramPayload({ image_urls: ['https://res.cloudinary.com/demo/a.webp'] })}
+        value={{}}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getAllByRole('textbox')).toHaveLength(3);
+  });
+});

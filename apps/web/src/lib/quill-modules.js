@@ -13,9 +13,16 @@ import { uploadCmsImage } from '@/lib/auth-client';
  * expression rather than an arrow.
  */
 export const QUILL_MODULES = {
+  table: true,
   toolbar: {
-    container: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }], ['image']],
+    container: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }], ['image', 'table']],
     handlers: {
+      table: function handleTableInsert() {
+        const tableModule = this.quill?.getModule?.('table');
+        if (tableModule) {
+          tableModule.insertTable(3, 3);
+        }
+      },
       image: function handleImageUpload() {
         const input = document.createElement('input');
         input.setAttribute('type', 'file');
