@@ -171,7 +171,7 @@ export class AuthService {
       const resetUrl = `${appUrl.replace(/\/$/, '')}/reset-password?token=${raw}`;
       await this.mail.send({
         to: user.email,
-        subject: 'Reset your PrepPath password',
+        subject: 'Reset your IeltsEdge password',
         text: `Reset your password using this link (valid for 1 hour):\n${resetUrl}`,
         html: `<p>Reset your password using this link (valid for 1 hour):</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
       });

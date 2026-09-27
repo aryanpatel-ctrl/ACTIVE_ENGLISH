@@ -446,15 +446,15 @@ export default function CbtShell({
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <div
             style={{
-              fontSize: '32px',
-              fontWeight: 900,
-              color: '#d60000',
-              fontFamily: 'Arial, sans-serif',
-              letterSpacing: '-1px',
+              fontSize: '26px',
+              fontWeight: 700,
+              color: '#C86D3B',
+              fontFamily: '"Quicksand", var(--ielts-cbt-font, sans-serif)',
+              letterSpacing: '0.2px',
               marginLeft: '7px',
             }}
           >
-            IELTS
+            ieltsedge
           </div>
           <div style={{ marginLeft: '24px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ fontWeight: 'bold', fontSize: '12px' }}>{candidateName}</div>

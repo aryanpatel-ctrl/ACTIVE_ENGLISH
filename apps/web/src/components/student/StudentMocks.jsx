@@ -133,7 +133,7 @@ export default function StudentMocks() {
             </span>
           </div>
           <p className="text-xs text-[#565b61] mt-0.5">
-            Official Cambridge full-format exam assignments with Reading, Listening, and Writing modules.
+            Full-format IELTS-style exam assignments with Reading, Listening, and Writing modules.
           </p>
         </div>
 

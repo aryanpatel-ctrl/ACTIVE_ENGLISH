@@ -35,7 +35,11 @@ const WRITING_DURATION_SECONDS = 60 * 60;
 const WRITING_TASK1_DURATION_SECONDS = 20 * 60;
 const WRITING_TASK2_DURATION_SECONDS = 40 * 60;
 
-const HEARTBEAT_STALE_MS = 90_000;
+// A student's heartbeat is sent every 20s; a single missed WiFi blip of
+// 90s (one dropped ping) used to be enough to auto-abandon an in-progress
+// attempt the moment connectivity returned. Widened so a normal reconnect
+// (laptop sleep, network handoff) doesn't end the sitting mid-exam.
+const HEARTBEAT_STALE_MS = 3 * 60_000;
 const START_GRACE_MS = 15_000;
 
 type WritingEssays = { task1: string; task2: string };

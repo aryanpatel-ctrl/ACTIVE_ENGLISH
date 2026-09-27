@@ -116,17 +116,22 @@ export default function StudentShell({ children }) {
 
   const navSections = [
     {
-      title: 'PROJECT',
+      title: 'OVERVIEW',
       items: [
         { href: '/student', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-        { href: '/student/practice', label: 'Practice Reading', icon: BookOpenCheck },
       ],
     },
     {
-      title: 'USAGE & BILLING',
+      title: 'PRACTICE',
       items: [
+        { href: '/student/practice', label: 'Practice Reading', icon: BookOpenCheck },
         { href: '/student/listening', label: 'Practice Listening', icon: Headphones },
         { href: '/student/writing', label: 'Practice Writing', icon: PenLine },
+      ],
+    },
+    {
+      title: 'PROGRESS',
+      items: [
         { href: '/student/mocks', label: 'My Mocks', icon: ClipboardList },
         { href: '/student/results', label: 'Results & Bands', icon: Trophy },
       ],
@@ -363,7 +368,7 @@ export default function StudentShell({ children }) {
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-1.5 rounded-full border border-[#d1fae5] bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-semibold text-[#065f46] sm:inline-flex">
               <span className="size-1.5 animate-pulse rounded-full bg-[#10b981]" />
-              Official Cambridge Mock Engine
+              IELTS-Style Mock Engine
             </span>
             <StudentNotificationBell />
           </div>

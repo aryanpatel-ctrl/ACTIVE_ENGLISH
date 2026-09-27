@@ -9,7 +9,7 @@ export default function Footer() {
       <div className="max-w-content mx-auto px-6 py-12 lg:py-16">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
-            <Link aria-label="PrepPath home" href="/">
+            <Link aria-label="IeltsEdge home" href="/">
               <SiteLogo height={36} priority />
             </Link>
             <p className="text-white/85 mt-4 max-w-sm text-sm leading-relaxed font-normal">
@@ -84,7 +84,12 @@ export default function Footer() {
         </div>
 
         <div className="border-white/15 text-white/70 mt-12 flex flex-col items-center justify-between gap-4 border-t pt-8 text-xs sm:flex-row">
-          <p>© {year} PrepPath / Active English. All rights reserved. IELTS® is a registered trademark of Cambridge University Press & Assessment, British Council, and IDP Education.</p>
+          <p>
+            © {year} IeltsEdge / Active English. All rights reserved. IELTS® is a registered trademark of Cambridge
+            University Press &amp; Assessment, the British Council, and IDP Education. IeltsEdge is an independent
+            exam-preparation platform and is not affiliated with, endorsed by, or officially connected to any of
+            those organizations.
+          </p>
           <div className="flex gap-6">
             <a className="hover:text-white transition-colors" href="#contact">
               Privacy

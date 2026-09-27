@@ -17,4 +17,4 @@ fi
 
 echo "Restoring $SQL into ielts-postgres / ielts_cbt ..."
 docker exec -i ielts-postgres psql -U ielts -d ielts_cbt < "$SQL"
-echo "Done. Demo logins: admin@ / faculty@ / student@ preppath.in (see db/README.md)."
+echo "Done. Demo logins: admin@ / faculty@ / student@ ieltsedge.in (see db/README.md)."

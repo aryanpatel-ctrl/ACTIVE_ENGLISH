@@ -29,7 +29,7 @@ export const testimonials = [
   },
   {
     stars: 5,
-    quote: 'The split-screen reading and writing editor matches official exam day patterns. Highly recommend IELTS OS!',
+    quote: 'The split-screen reading and writing editor matches exam day patterns closely. Highly recommend IeltsEdge!',
     name: 'Priya Sharma',
     role: 'IELTS Candidate (Band 8.0)',
     avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80',

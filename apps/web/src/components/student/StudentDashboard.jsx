@@ -254,7 +254,7 @@ export default function StudentDashboard() {
             </span>
           </div>
           <p className="text-xs text-[#565b61] mt-0.5">
-            Full analytics, scheduled Cambridge mock exams, and skill progress.
+            Full analytics, scheduled IELTS-style mock exams, and skill progress.
           </p>
         </div>
 
@@ -293,7 +293,7 @@ export default function StudentDashboard() {
             {counts.assigned ?? 0}
           </p>
           <p className="mt-1 text-[11px] text-[#5f6368]">
-            Full Cambridge exams assigned
+            Full IELTS-style exams assigned
           </p>
         </div>
 
@@ -370,7 +370,7 @@ export default function StudentDashboard() {
               </span>
             </div>
             <p className="mt-2 text-xs text-[#565b61] leading-relaxed">
-              Split-screen Cambridge interface with True/False/Not Given, Heading Matching, and instant scoring.
+              Split-screen IELTS-style interface with True/False/Not Given, Heading Matching, and instant scoring.
             </p>
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-[#f1f3f4] pt-2.5 text-xs font-semibold text-[#1967d2]">
@@ -577,7 +577,7 @@ export default function StudentDashboard() {
           Ready to practice individual modules?
         </h3>
         <p className="mt-1 text-[11px] text-[#565b61] max-w-sm mx-auto">
-          Take Cambridge reading passages, listening audio tests, or get AI evaluations for writing essays.
+          Take IELTS-style reading passages, listening audio tests, or get AI evaluations for writing essays.
         </p>
         <div className="mt-3 flex items-center justify-center gap-2">
           <Link

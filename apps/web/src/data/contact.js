@@ -4,13 +4,13 @@ export const offices = [
   {
     name: 'GHATLODIA HQ (AHMEDABAD)',
     address: 'Ghatlodia, Ahmedabad, Gujarat 380061',
-    email: 'info@preppath.in',
+    email: 'info@ieltsedge.in',
     phone: '+91 97257 52663',
   },
   {
     name: 'GANDHINAGAR BRANCH',
     address: 'Sector 11, Gandhinagar, Gujarat',
-    email: 'info@preppath.in',
+    email: 'info@ieltsedge.in',
     phone: '+91 97257 52663',
   },
 ];

@@ -69,7 +69,7 @@ export default function MockTestsAdmin() {
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[#C86D3B]/30 bg-[#F4E8E1] px-2.5 py-0.5 text-[10.5px] font-bold text-[#C86D3B] mb-2">
             <span>◆</span>
-            <span>Cambridge CBT Engine</span>
+            <span>IELTS CBT Engine</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-[#1f2328] sm:text-3xl">
             Mock Tests Manager

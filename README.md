@@ -1,6 +1,6 @@
 # IELTS CBT OS
 
-Monorepo for the PrepPath IELTS CBT practice platform.
+Monorepo for the IeltsEdge IELTS CBT practice platform.
 
 ## Structure
 
@@ -46,9 +46,9 @@ npm run dev:web
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin | admin@preppath.in | Admin123! |
-| Faculty | faculty@preppath.in | Faculty123! |
-| Student | student@preppath.in | Student123! |
+| Admin | admin@ieltsedge.in | Admin123! |
+| Faculty | faculty@ieltsedge.in | Faculty123! |
+| Student | student@ieltsedge.in | Student123! |
 
 ### Neon → local transfer (optional)
 

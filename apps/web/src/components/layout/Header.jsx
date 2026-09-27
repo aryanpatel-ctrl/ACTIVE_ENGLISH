@@ -45,7 +45,7 @@ export default function Header() {
           }}
         >
           <div className="flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr]">
-            <Link className="flex items-center" aria-label="PrepPath home" href="/">
+            <Link className="flex items-center" aria-label="IeltsEdge home" href="/">
               <SiteLogo height={36} priority />
             </Link>
 

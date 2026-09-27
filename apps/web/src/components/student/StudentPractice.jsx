@@ -290,8 +290,8 @@ export default function StudentPractice({ skill = 'reading' }) {
           </div>
           <p className="text-xs text-[#565b61] mt-0.5">
             {listening
-              ? 'Official four-part Cambridge listening papers with high-fidelity audio, question palette, and instant score checking.'
-              : 'Official Cambridge academic reading tests with split-screen passage reader, timer, and automated band conversion.'}
+              ? 'IELTS-style four-part listening papers with high-fidelity audio, question palette, and instant score checking.'
+              : 'IELTS-style academic reading tests with split-screen passage reader, timer, and automated band conversion.'}
           </p>
         </div>
 

@@ -42,7 +42,7 @@ export default function Hero() {
             <div className="border-charcoal/15 bg-paper/70 inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1.5 backdrop-blur-sm shadow-2xs">
               <span className="text-charcoal text-xs font-medium">Built for</span>
               <span className="text-accent text-xs font-bold">◆</span>
-              <span className="text-ink text-xs font-semibold">Official Cambridge CBT Standards</span>
+              <span className="text-ink text-xs font-semibold">IELTS-Style CBT Simulation</span>
             </div>
           </div>
 
