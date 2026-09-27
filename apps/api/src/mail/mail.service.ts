@@ -24,7 +24,7 @@ export class MailService {
     this.from =
       this.config.get<string>('SMTP_FROM') ??
       user ??
-      'PrepPath <noreply@localhost>';
+      'IeltsEdge <noreply@localhost>';
 
     if (!host) {
       this.transporter = null;

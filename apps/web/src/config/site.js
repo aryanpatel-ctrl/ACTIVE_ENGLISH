@@ -1,11 +1,11 @@
 export const siteConfig = {
-  name: 'PrepPath',
-  productName: 'IELTS CBT OS',
-  tagline: 'Computer-Delivered IELTS Practice Platform',
+  name: 'IeltsEdge',
+  productName: 'IeltsEdge',
+  tagline: 'AI-Powered IELTS CBT Practice & Mock Tests',
   description:
-    'Professional landing page for an online IELTS CBT practice platform with realistic exam modules, institute workflows and strict marking.',
-  url: 'https://preppath.in',
-  email: 'info@preppath.in',
+    'Practice IELTS Reading, Listening and Writing on a realistic computer-delivered exam interface, with instant AI-scored essays, timed mock tests, and band-score tracking.',
+  url: 'https://ieltsedge.in',
+  email: 'info@ieltsedge.in',
   phone: '+91 97257 52663',
   logo: '/logo-black.png',
   social: {

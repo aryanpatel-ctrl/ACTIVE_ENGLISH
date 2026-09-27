@@ -128,7 +128,7 @@ function UserFormDialog({ open, onOpenChange, role, onCreated }) {
           </div>
           <div className="space-y-1">
             <label className="font-semibold text-[#1f2328]">Email Address</label>
-            <Input className="h-10 rounded-xl" type="email" {...form.register('email')} placeholder="student@preppath.in" />
+            <Input className="h-10 rounded-xl" type="email" {...form.register('email')} placeholder="student@ieltsedge.in" />
             {form.formState.errors.email && (
               <p className="text-rose-600 text-[11px]">{form.formState.errors.email.message}</p>
             )}
@@ -282,7 +282,7 @@ function UserDetailsDialog({ userId, onOpenChange }) {
               </p>
               <p className="mt-1 text-[11.5px] leading-relaxed text-[#6E6A63]">
                 {user.role === 'student'
-                  ? 'Official Cambridge CBT attempts and 4-criterion AI writing evaluations.'
+                  ? 'IELTS-style CBT attempts and 4-criterion AI writing evaluations.'
                   : 'Assigned writing essays and turnaround scoring records.'}
               </p>
             </div>

@@ -30,7 +30,7 @@ export default function Features() {
           </div>
           <div className="mb-10 lg:mb-14">
             <h2 className="text-ink max-w-2xl text-2xl leading-tight font-normal tracking-tight sm:text-3xl lg:text-4xl">
-              An AI platform that simulates official Cambridge CBT and evaluates essays in seconds.
+              An AI platform that simulates the IELTS CBT exam format and evaluates essays in seconds.
             </h2>
           </div>
 
@@ -84,9 +84,9 @@ export default function Features() {
                   strict 60-min server timer
                 </div>
 
-                {/* Center PrepPath Node */}
+                {/* Center IeltsEdge Node */}
                 <div className="border-accent bg-paper absolute top-1/2 left-1/2 z-25 -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 px-6 py-4 text-center shadow-lg">
-                  <p className="text-accent text-base font-bold tracking-wider">PrepPath CBT</p>
+                  <p className="text-accent text-base font-bold tracking-wider">IeltsEdge CBT</p>
                 </div>
               </div>
 
@@ -101,7 +101,7 @@ export default function Features() {
                   <span className="border-charcoal/20 bg-paper rounded-full border px-3 py-1 text-[11px] text-ink font-medium">Band 9.0 rating</span>
                 </div>
                 <div className="border-accent bg-paper mx-auto rounded-xl border-2 px-5 py-3 text-center shadow-lg">
-                  <p className="text-accent text-sm font-bold tracking-wider">PrepPath CBT</p>
+                  <p className="text-accent text-sm font-bold tracking-wider">IeltsEdge CBT</p>
                 </div>
                 <div className="border-charcoal/25 bg-paper mx-auto mt-4 rounded-xl border px-4 py-2.5 text-center shadow-md">
                   <p className="text-ink text-sm font-bold tracking-wider">Faculty / Institute</p>
@@ -126,7 +126,7 @@ export default function Features() {
                   Candidates master CBT exams. Finally.
                 </h2>
                 <p className="text-charcoal mt-4 max-w-lg text-base leading-normal sm:text-lg">
-                  True Cambridge split-screen reader. Instant highlighter. Real-time timer. Zero exam day surprises.
+                  True-to-format IELTS split-screen reader. Instant highlighter. Real-time timer. Zero exam day surprises.
                 </p>
               </div>
 
@@ -189,13 +189,13 @@ export default function Features() {
                           f1Tab === 'upload' ? 'text-ink translate-x-4' : 'text-charcoal',
                         )}
                       >
-                        Official split-screen layout
+                        IELTS-style split-screen layout
                       </h4>
                     </div>
                     {f1Tab === 'upload' && (
                       <div className="overflow-hidden mt-1 pl-4">
                         <p className="text-charcoal text-sm">
-                          Independent scrolling between passages and question palettes matches the British Council and IDP desktop interface.
+                          Independent scrolling between passages and question palettes mirrors the real IELTS computer-delivered desktop interface.
                         </p>
                       </div>
                     )}
@@ -326,7 +326,7 @@ export default function Features() {
                 </h2>
               </div>
               <p className="text-charcoal mt-6 max-w-lg text-base leading-normal sm:text-lg lg:mt-0">
-                PrepPath inspects every essay submission across the official Cambridge public band descriptors. Grammatical flaws and lexical upgrades are pinpointed in seconds.
+                IeltsEdge inspects every essay submission against the publicly published IELTS band descriptors. Grammatical flaws and lexical upgrades are pinpointed in seconds.
               </p>
             </div>
           </section>
@@ -402,7 +402,7 @@ export default function Features() {
 
                   <div className="flex flex-col gap-3 text-xs">
                     <div className="rounded-lg bg-sand p-3 border border-cream">
-                      <p className="text-ink font-medium">@PrepPath What is the average weak criterion for Batch A&apos;s Task 2 essays?</p>
+                      <p className="text-ink font-medium">@IeltsEdge What is the average weak criterion for Batch A&apos;s Task 2 essays?</p>
                     </div>
                     <div className="rounded-lg bg-accent/5 p-3 border border-accent/15">
                       <p className="text-accent font-semibold mb-1">AI Academic Co-pilot:</p>

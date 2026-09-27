@@ -9,13 +9,20 @@
   overflow: hidden;
 }
 
+/* The Task 1 chart/diagram is the whole prompt: it needs to be read closely
+   (axis labels, table figures, small numbers), so it gets its own, larger,
+   independent sizing here rather than sharing the Reading passage figure
+   rule (.ielts-reading-transcript img, capped much smaller for a different
+   reason — see ielts-cbt-app.css). Keep these two rules separate. */
 .ielts-writing-chart {
   display: block;
   width: 100%;
   max-width: 640px;
-  margin: 16px 0 8px;
+  margin: 20px auto 16px;
   border: 1px solid #ddd;
+  border-radius: 8px;
   background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
 .ielts-writing-answer-box {

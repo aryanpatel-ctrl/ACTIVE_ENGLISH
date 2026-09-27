@@ -139,7 +139,7 @@ export default function ProfileSettings() {
                     className="h-9 w-full rounded-lg border border-[#d8dce0] bg-white px-3 text-xs text-[#1f2328] focus:border-[#1f2328] focus:outline-none"
                   />
                   <p className="text-[11px] text-[#71767d]">
-                    This name is shown on official test reports and mock reviews.
+                    This name is shown on your mock test reports and reviews.
                   </p>
                 </div>
 

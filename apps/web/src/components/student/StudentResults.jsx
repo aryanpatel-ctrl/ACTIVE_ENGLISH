@@ -171,7 +171,7 @@ export default function StudentResults() {
           Results & Progress
         </h1>
         <p className="text-xs text-[#565b61] mt-0.5">
-          Official Cambridge mock bands, evaluation history, and skill performance trends.
+          IELTS-style mock bands, evaluation history, and skill performance trends.
         </p>
       </div>
 
@@ -251,7 +251,7 @@ export default function StudentResults() {
 
       {/* ── Mock Results List ── */}
       <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-[#1f2328]">Official Mock Results</h2>
+        <h2 className="text-sm font-semibold text-[#1f2328]">Mock Results</h2>
         {scored.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#d8dce0] bg-[#f8f9fa] px-6 py-10 text-center text-xs text-[#6b7280]">
             No scored mocks yet. Complete a mock or wait for writing evaluation.

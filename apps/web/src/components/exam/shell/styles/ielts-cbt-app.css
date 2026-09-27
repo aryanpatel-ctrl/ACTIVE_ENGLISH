@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Quicksand:wght@600;700&display=swap");
 
 .ielts-cbt-app {
   --ielts-cbt-font: var(--font-dm-sans), "DM Sans", Arial, Helvetica, sans-serif;
@@ -391,8 +391,11 @@ span.prim-inline-blank.ielts-reading-question-item {
 /* Figures inside a passage: never wider than the reading column, and never
    pushing the passage into a horizontal scroll on a narrow split-pane. A
    Cambridge figure is an inline illustration, not a hero image, so cap it well
-   below the column width — a 520px square otherwise fills the whole pane. */
-.ielts-cbt-app .ielts-reading-transcript img {
+   below the column width — a 520px square otherwise fills the whole pane.
+   Excludes .ielts-writing-chart: WritingCbtLayout reuses this same
+   .ielts-reading-transcript wrapper for its Task 1 content, and that chart
+   needs its own (larger) sizing rules in WritingCbtLayout.css instead. */
+.ielts-cbt-app .ielts-reading-transcript img:not(.ielts-writing-chart) {
   max-width: min(100%, 320px);
   height: auto;
   display: block;

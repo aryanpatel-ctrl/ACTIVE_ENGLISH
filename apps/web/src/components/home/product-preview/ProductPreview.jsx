@@ -18,7 +18,7 @@ const AUDIENCE_TABS = [
     label: 'Candidates',
     headline: 'Stop guessing your readiness.',
     subline: 'Start achieving Band 8.0.',
-    desc: 'PrepPath delivers true 1:1 Cambridge computer-delivered test conditions with instant sub-second AI essay evaluations.',
+    desc: 'IeltsEdge delivers true-to-format IELTS computer-delivered test conditions with instant sub-second AI essay evaluations.',
   },
   {
     id: 'teachers',
@@ -102,7 +102,7 @@ export default function ProductPreview() {
                         <div className="size-6 rounded-full bg-[#C86D3B] flex items-center justify-center text-white font-bold text-xs">
                           ◆
                         </div>
-                        <span className="font-bold text-base text-[#141312] tracking-tight">PrepPath</span>
+                        <span className="font-bold text-base text-[#141312] tracking-tight">IeltsEdge</span>
                       </div>
 
                       {/* Back Link */}
@@ -181,7 +181,7 @@ export default function ProductPreview() {
                           <div>
                             <h3 className="text-sm font-bold text-[#141312]">Test Details</h3>
                             <p className="text-xs text-[#6E6A63]">
-                              Official Cambridge Practice Exam
+                              IELTS-Style Practice Exam
                             </p>
                           </div>
                         </div>
@@ -306,7 +306,7 @@ export default function ProductPreview() {
                         {/* User Question */}
                         <div className="flex justify-end">
                           <div className="bg-[#FAF7F2] border border-[#EAE4DC] text-[#141312] rounded-2xl rounded-tr-sm p-3.5 max-w-[90%] leading-relaxed text-[11px]">
-                            Can you explain why Question 1 is FALSE instead of NOT GIVEN? I want to make sure I understand the Cambridge rubric difference.
+                            Can you explain why Question 1 is FALSE instead of NOT GIVEN? I want to make sure I understand the IELTS rubric difference.
                           </div>
                         </div>
 
@@ -317,7 +317,7 @@ export default function ProductPreview() {
                             <span className="text-[10px] text-[#6E6A63]">· Sep 3, 11:17 AM</span>
                           </div>
                           <div className="bg-[#F4E8E1]/50 border border-[#C86D3B]/20 text-[#141312] rounded-2xl rounded-tl-sm p-3.5 leading-relaxed text-[11px]">
-                            On the Cambridge CBT exam, <strong>FALSE</strong> means the statement directly contradicts fact in the passage:
+                            On the IELTS CBT exam, <strong>FALSE</strong> means the statement directly contradicts fact in the passage:
                             <ul className="mt-2 space-y-1 list-disc pl-4 text-[#2C2B29]">
                               <li>The passage states aqueducts operated <em>solely by gravitational slope</em>.</li>
                               <li>The question states they required <em>steam pumps</em>.</li>
@@ -351,12 +351,12 @@ export default function ProductPreview() {
 
           {/* ── Bottom 12-Column Bar matching Copperlane ── */}
           <div className="border-charcoal/10 grid grid-cols-12 border-t">
-            {/* Left 9-col: How PrepPath helps + Tabs + Statement */}
+            {/* Left 9-col: How IeltsEdge helps + Tabs + Statement */}
             <div className="col-span-12 lg:col-span-9">
               <div className="flex h-full flex-col">
                 <div className="border-charcoal/10 flex flex-wrap items-center gap-4 border-b px-6 py-4">
                   <span className="text-charcoal/50 text-sm font-medium">
-                    How PrepPath helps
+                    How IeltsEdge helps
                   </span>
                   <div
                     role="tablist"

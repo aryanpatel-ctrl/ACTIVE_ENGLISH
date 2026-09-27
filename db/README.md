@@ -82,9 +82,9 @@ Open http://localhost:3000
 
 | Role | Email | Password |
 |------|--------|----------|
-| Admin | `admin@preppath.in` | `Admin123!` |
-| Faculty | `faculty@preppath.in` | `Faculty123!` |
-| Student | `student@preppath.in` | `Student123!` |
+| Admin | `admin@ieltsedge.in` | `Admin123!` |
+| Faculty | `faculty@ieltsedge.in` | `Faculty123!` |
+| Student | `student@ieltsedge.in` | `Student123!` |
 
 ---
 

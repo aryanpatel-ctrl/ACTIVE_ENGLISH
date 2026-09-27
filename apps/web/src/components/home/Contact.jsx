@@ -9,12 +9,12 @@ const FAQ_ITEMS = [
   {
     question: 'How closely does the platform mirror actual test day?',
     answer:
-      'The platform provides a 1:1 replica of the official computer-delivered IELTS exam software used worldwide by IDP and the British Council. This includes identical split-screen passage readers, text highlighters, question navigation bars, audio volume controls, and strict server-side timers.',
+      'The platform closely mirrors the look and feel of the real computer-delivered IELTS exam interface: split-screen passage readers, text highlighters, question navigation bars, audio volume controls, and strict server-side timers. It is an independent practice tool, not the official exam software, and is not affiliated with IDP or the British Council.',
   },
   {
     question: 'How does the 4-Criterion AI Writing Evaluation work?',
     answer:
-      'Our AI model evaluates essay submissions across the official Cambridge IELTS public band descriptors: Task Achievement/Response, Coherence & Cohesion, Lexical Resource, and Grammatical Range & Accuracy. It provides instant band scores, grammatical corrections, and targeted vocabulary suggestions. Teachers can also review and override scores anytime.',
+      'Our AI model evaluates essay submissions against the publicly published IELTS band descriptors: Task Achievement/Response, Coherence & Cohesion, Lexical Resource, and Grammatical Range & Accuracy. It provides instant band scores, grammatical corrections, and targeted vocabulary suggestions. Teachers can also review and override scores anytime.',
   },
   {
     question: 'Can institutes upload their own mock papers and audio?',
@@ -91,7 +91,7 @@ export default function Contact() {
                 Request Institutional Demo
               </h3>
               <p className="mt-1 text-xs text-[#6E6A63]">
-                Talk to our academic team to deploy PrepPath for your coaching center or academy.
+                Talk to our academic team to deploy IeltsEdge for your coaching center or academy.
               </p>
             </div>
 

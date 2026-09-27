@@ -26,7 +26,7 @@ export default function LoginPreview() {
       <div className="relative z-10">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm mb-4">
           <span className="text-[#C86D3B]">◆</span>
-          <span>Official Cambridge CBT Architecture</span>
+          <span>IELTS-Style CBT Architecture</span>
         </div>
         <h2 className="text-2xl font-normal tracking-tight sm:text-3xl text-white">
           The Intelligent CBT Platform for IELTS Assessment.
@@ -45,7 +45,7 @@ export default function LoginPreview() {
                 <BookOpenCheck className="size-4" />
               </div>
               <div>
-                <p className="text-xs font-bold text-white">1:1 Cambridge CBT Simulation</p>
+                <p className="text-xs font-bold text-white">IELTS-Style CBT Simulation</p>
                 <p className="text-[11px] text-white/60">Split-screen passages &amp; live timers</p>
               </div>
             </div>
