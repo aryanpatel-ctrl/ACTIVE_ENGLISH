@@ -194,6 +194,8 @@ export default function CbtShell({
   const audioRef = useRef(null);
   const [audioDurations, setAudioDurations] = useState({});
   const [currentAudioTime, setCurrentAudioTime] = useState(0);
+  // '' = fine, 'blocked' = the browser would not start it by itself, 'error' = it failed to load.
+  const [audioProblem, setAudioProblem] = useState('');
   const [gracePeriodStart, setGracePeriodStart] = useState(null);
   const [graceRemaining, setGraceRemaining] = useState(GRACE_SECONDS);
   
@@ -225,6 +227,41 @@ export default function CbtShell({
   // Is the student actively taking the test (not reviewing)
   const isTesting = !readOnly && !submitted;
   const [submitting, setSubmitting] = useState(false);
+
+  // The audio element is hidden and starts by itself. If the browser refuses to
+  // start it (autoplay policies), or the file will not load, the student got
+  // silence with no way to tell why or to fix it. Surface both, with a button.
+  const playingAudioUrl =
+    parts[playingAudioIndex]?.section?.cmsListeningPart?.audioUrl ||
+    parts[playingAudioIndex]?.section?.audioUrl;
+  useEffect(() => {
+    if (skill !== 'listening' || !isTesting || !playingAudioUrl) return;
+    const el = audioRef.current;
+    if (!el || typeof el.play !== 'function') return;
+    let result;
+    try {
+      result = el.play();
+    } catch {
+      return;
+    }
+    result?.catch?.((err) => {
+      if (err?.name === 'NotAllowedError') setAudioProblem('blocked');
+    });
+  }, [skill, isTesting, playingAudioUrl]);
+
+  const retryAudio = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (audioProblem === 'error') el.load?.();
+    let result;
+    try {
+      result = el.play();
+    } catch {
+      setAudioProblem('error');
+      return;
+    }
+    result?.then?.(() => setAudioProblem('')).catch?.(() => setAudioProblem('error'));
+  };
   // Both automatic submits (the reading deadline and the listening grace period)
   // share this: the effects depend on callbacks and answers that change on every
   // render, so without it each re-render could start another submit.
@@ -511,6 +548,35 @@ export default function CbtShell({
         </div>
       </header>
 
+      {skill === 'listening' && isTesting && audioProblem ? (
+        <div
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
+            padding: '10px 16px',
+            background: '#fff4cc',
+            borderBottom: '1px solid #e6c200',
+            fontSize: 15,
+          }}
+        >
+          <span>
+            {audioProblem === 'blocked'
+              ? 'The audio has not started. Press Play to begin.'
+              : 'The audio could not be loaded.'}
+          </span>
+          <button
+            type="button"
+            onClick={retryAudio}
+            style={{ padding: '4px 14px', cursor: 'pointer', fontWeight: 600 }}
+          >
+            {audioProblem === 'blocked' ? 'Play audio' : 'Try again'}
+          </button>
+        </div>
+      ) : null}
+
       <div
         className="ielts-reading-page-content"
         ref={contentRef}
@@ -522,7 +588,7 @@ export default function CbtShell({
           {parts.map((part, idx) => (
             <audio
               key={part.section.id || idx}
-              preload="metadata"
+              preload={idx === playingAudioIndex + 1 ? 'auto' : 'metadata'}
               src={part.section?.cmsListeningPart?.audioUrl || part.section?.audioUrl}
               onLoadedMetadata={(e) => {
                 setAudioDurations(prev => ({ ...prev, [idx]: e.target.duration }));
@@ -536,6 +602,8 @@ export default function CbtShell({
               ref={audioRef}
               src={parts[playingAudioIndex].section?.cmsListeningPart?.audioUrl || parts[playingAudioIndex].section?.audioUrl}
               autoPlay
+              onPlaying={() => setAudioProblem('')}
+              onError={() => setAudioProblem('error')}
               onTimeUpdate={(e) => setCurrentAudioTime(e.target.currentTime)}
               onEnded={() => {
                 if (playingAudioIndex < parts.length - 1) {
