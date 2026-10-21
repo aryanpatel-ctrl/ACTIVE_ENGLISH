@@ -148,7 +148,22 @@ describe('student attempt payload: answer keys after the sitting', () => {
     expect(JSON.stringify(done.paper.paperQuestions)).toContain('correct_answer');
   });
 
-  it.fails('[KNOWN BUG -> plan 1.3] does not reveal keys after leaving without submitting', async () => {
+  it('reveals keys for an auto-submitted sitting too (review mode)', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+    await prisma.testAttempt.update({
+      where: { id: attempt.id },
+      data: { serverDeadline: new Date(Date.now() - 1000) },
+    });
+
+    await service.autoSubmitExpired(attempt.id);
+    const view = await service.getForStudent(studentId, attempt.id);
+
+    expect(view.status).toBe('auto_submitted');
+    expect(JSON.stringify(view.paper.paperQuestions)).toContain('correct_answer');
+  });
+
+  it('does not reveal keys after leaving without submitting', async () => {
     const { studentId, readingPaperId } = await seedReadingPaper(prisma);
     const attempt = await service.start(studentId, { paperId: readingPaperId });
 

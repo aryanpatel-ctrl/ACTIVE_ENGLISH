@@ -314,8 +314,12 @@ export class AttemptsService implements OnModuleInit {
       answersMap[row.questionId] = row.studentAnswer;
     }
 
+    // Review data (answer keys, transcript, integrity log) is for a sitting the
+    // student actually finished. An abandoned (expired) attempt must not unlock
+    // it, or leaving the exam would be a way to read the answers.
     const includeKeys =
-      attempt.status !== AttemptStatus.in_progress;
+      attempt.status === AttemptStatus.submitted ||
+      attempt.status === AttemptStatus.auto_submitted;
 
     const leaveCount = await this.prisma.attemptIntegrityEvent.count({
       where: {
