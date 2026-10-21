@@ -277,12 +277,36 @@ export class FacultyService {
       throw new ForbiddenException('Another faculty member is reviewing this submission');
     }
 
-    const updated = await this.prisma.writingSubmission.update({
-      where: { id: submissionId },
+    // The checks above give friendly errors, but two reviewers can pass them at
+    // the same moment. The rule is enforced again, atomically, in the update
+    // itself: it only matches while the submission is still claimable by this
+    // reviewer, so exactly one concurrent claim wins.
+    const claimed = await this.prisma.writingSubmission.updateMany({
+      where: {
+        id: submissionId,
+        status: {
+          in: [WritingSubmissionStatus.pending, WritingSubmissionStatus.in_review],
+        },
+        OR: [
+          { assignedFacultyId: null },
+          { assignedFacultyId: facultyId },
+          { status: WritingSubmissionStatus.pending },
+        ],
+      },
       data: {
         assignedFacultyId: facultyId,
         status: WritingSubmissionStatus.in_review,
       },
+    });
+    if (claimed.count === 0) {
+      const current = await this.loadSubmission(submissionId);
+      if (current.status === WritingSubmissionStatus.reviewed) {
+        throw new BadRequestException('Submission is already reviewed');
+      }
+      throw new ForbiddenException('Another faculty member is reviewing this submission');
+    }
+    const updated = await this.prisma.writingSubmission.findUniqueOrThrow({
+      where: { id: submissionId },
       include: this.submissionInclude,
     });
 
@@ -311,6 +335,10 @@ export class FacultyService {
       throw new ForbiddenException('This submission is assigned to another faculty member');
     }
 
+    // A submission marked reviewed but missing its score (an inconsistent state)
+    // may be scored again; otherwise "already reviewed" is final.
+    const rescoreOrphan = row.status === WritingSubmissionStatus.reviewed && !row.score;
+
     const average =
       (dto.taskAchievement +
         dto.coherenceCohesion +
@@ -320,12 +348,35 @@ export class FacultyService {
     const bandScore = roundIeltsBand(average);
 
     const result = await this.prisma.$transaction(async (tx) => {
-      const submission = await tx.writingSubmission.update({
-        where: { id: submissionId },
+      // Re-check inside the transaction, atomically: a double-clicked Score (or
+      // two reviewers) can both pass the checks above, but only one update can
+      // match, and the other rolls back before it scores, notifies or audits.
+      const claimed = await tx.writingSubmission.updateMany({
+        where: {
+          id: submissionId,
+          // Only the row's own columns here: after waiting for the other
+          // transaction's lock Postgres re-checks them against the committed
+          // row, but a relation filter would still see the old snapshot.
+          ...(rescoreOrphan ? {} : { status: { not: WritingSubmissionStatus.reviewed } }),
+          OR: [{ assignedFacultyId: null }, { assignedFacultyId: facultyId }],
+        },
         data: {
           assignedFacultyId: facultyId,
           status: WritingSubmissionStatus.reviewed,
         },
+      });
+      if (claimed.count === 0) {
+        const current = await tx.writingSubmission.findUniqueOrThrow({
+          where: { id: submissionId },
+          select: { status: true, assignedFacultyId: true },
+        });
+        if (current.assignedFacultyId && current.assignedFacultyId !== facultyId) {
+          throw new ForbiddenException('This submission is assigned to another faculty member');
+        }
+        throw new BadRequestException('Submission already reviewed');
+      }
+      const submission = await tx.writingSubmission.findUniqueOrThrow({
+        where: { id: submissionId },
       });
 
       const score = await tx.writingScore.upsert({

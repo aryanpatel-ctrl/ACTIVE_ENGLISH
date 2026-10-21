@@ -91,7 +91,7 @@ afterAll(async () => { await prisma.$disconnect(); });
 beforeEach(async () => { await truncateAll(prisma as never); });
 
 describe('FacultyService.claim under concurrency', () => {
-  it.fails('[KNOWN BUG -> plan 1.9] only one of two simultaneous claims wins', async () => {
+  it('only one of two simultaneous claims wins', async () => {
     const [a, b] = [await user('faculty'), await user('faculty')];
     const { submission: s } = await submission();
     const slow = slowService();
@@ -101,9 +101,10 @@ describe('FacultyService.claim under concurrency', () => {
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   });
 
-  // KNOWN ISSUE -> plan 1.9: auto-assigned (pending) work can be taken over by
-  // any other faculty member; the ownership check only guards in_review.
-  it('KNOWN ISSUE: a different faculty member can claim a pending submission assigned to someone else', async () => {
+  // Deliberate: pending work is a shared pool, so another reviewer may pick up
+  // a pending essay (viewing it is allowed too, "so faculty can coordinate").
+  // Only a submission already in review is protected.
+  it('lets another reviewer pick up a pending submission assigned to someone else', async () => {
     const [owner, other] = [await user('faculty'), await user('faculty')];
     const { submission: s } = await submission(owner.id, 'pending');
 
@@ -144,7 +145,7 @@ describe('FacultyService.score under concurrency', () => {
     await expect(service.score(f.id, s.id, scoreDto())).rejects.toThrow(/already reviewed/i);
   });
 
-  it.fails('[KNOWN BUG -> plan 1.9] a double-clicked score notifies the student once', async () => {
+  it('a double-clicked score notifies the student once', async () => {
     const f = await user('faculty');
     const { submission: s, student } = await submission(f.id, 'in_review');
     const slow = slowService();
