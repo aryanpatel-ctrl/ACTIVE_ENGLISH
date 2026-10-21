@@ -122,14 +122,13 @@ const ANY_SIGNED_IN = new Set([
 ]);
 
 /**
- * KNOWN GAPS — routes that are signed-in-only today but should be role
- * restricted. Fixing one makes the "no unexpected gaps" test fail on purpose:
- * delete the entry here when you add the @Roles decorator (plan item 1.2).
+ * KNOWN GAPS — routes that are signed-in-only but should be role restricted.
+ * Empty: any new gap must be fixed, not added here.
  */
-const KNOWN_GAPS = new Set([
-  'POST /ai-eval/submissions/:submissionId/evaluate',
-  'GET /ai-eval/submissions/:submissionId',
-]);
+const KNOWN_GAPS = new Set<string>();
+
+/** Controllers deliberately open to faculty and admin only. */
+const STAFF_ONLY_CONTROLLERS = new Set(['AiEvalController']);
 
 const key = (r: Route) => `${r.method} ${r.path}`;
 
@@ -222,9 +221,13 @@ describe('RBAC matrix', () => {
       }
     });
 
-    it('no role can reach another role\'s routes', () => {
+    it('routes list one role, except the documented staff-only ones', () => {
       for (const r of ROUTES) {
         if (!r.roles || r.roles.length === 0) continue;
+        if (STAFF_ONLY_CONTROLLERS.has(r.controller)) {
+          expect([...r.roles].sort(), label(r)).toEqual([UserRole.ADMIN, UserRole.FACULTY].sort());
+          continue;
+        }
         expect(r.roles.length, `${label(r)} lists several roles`).toBe(1);
       }
     });

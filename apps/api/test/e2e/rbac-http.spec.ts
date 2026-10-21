@@ -151,10 +151,18 @@ describe('ai-eval routes over real HTTP', () => {
     expect((await anon().get(route)).status).toBe(401);
   });
 
-  // KNOWN BUG -> plan 1.2: no @Roles on the controller, so a student passes the
-  // role guard and gets as far as the handler (a missing submission => 404/500).
-  it.fails('[KNOWN BUG -> plan 1.2] a student is refused (403)', async () => {
+  it('a student is refused (403)', async () => {
     const res = await clients.student.get(route);
     expect(res.status).toBe(403);
+  });
+
+  it('a student cannot trigger an evaluation either', async () => {
+    const res = await clients.student.post(`${route}/evaluate`, {});
+    expect(res.status).toBe(403);
+  });
+
+  it.each(['faculty', 'admin'] as const)('%s reaches the handler', async (role) => {
+    const res = await clients[role].get(route);
+    expect([401, 403]).not.toContain(res.status);
   });
 });
