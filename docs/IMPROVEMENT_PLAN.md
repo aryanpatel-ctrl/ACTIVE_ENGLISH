@@ -6,15 +6,15 @@ Findings come from reading the code; nothing was run. Items marked **(verified)*
 
 ## Progress tracker (updated 2026-10-22)
 
-**24 of 95 items resolved (about 25%).** Weighted by risk (Phases 0-1 hold the most dangerous findings) that is
-roughly 35-40%. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
+**34 of 95 items resolved (about 36%).** Weighted by risk (Phases 0-2 hold the most dangerous findings) that is
+roughly 55-60%. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
 run on any of it yet.
 
 | Phase | Items | Done | State |
 |---|---|---|---|
 | 0 Safety net | 8 | 8 | Done. Browser test not yet in CI. |
 | 1 Exam integrity | 10 | 10 | Done. 1.4 closed by decision (retake after leaving stays allowed). |
-| 2 Exam reliability | 17 | 6 | Server side done (2.1, 2.2, 2.4, 2.5; 2.6 closed, 2.11 resolved); 2.3 on hold; exam-page items 2.7-2.10, 2.12-2.17 next. Branch `fix/phase-2-exam-reliability`. |
+| 2 Exam reliability | 17 | 16 | Done except 2.3 (on hold for an owner decision). Branch `fix/phase-2-exam-reliability`. |
 | 3 Scoring correctness | 7 | 0 | Needs IELTS-rule decisions from the owner. |
 | 4 Admin / CMS / API hardening | 19 | 0 | Not started. |
 | 5 Performance | 23 | 0 | Not started. 5.5 should win back the ~125ms submit slowdown. |
@@ -29,11 +29,11 @@ Legend: done, deferred, not started.
 
 | Check | Status |
 |---|---|
-| Unit and integration tests (shared 152, API 269 + 1 expected fail, web 249 + 6 expected fail) | Passing |
+| Unit and integration tests (shared 152, API 309, web 311, no expected failures left) | Passing |
 | Typecheck, lint, build, `qa:grading` | Passing |
 | New tests fail on the previous code with the exact symptom | Shown for 1.1, 1.5-1.8, 1.9, 1.10 |
 | Race conditions reproduced against a real Postgres (not mocks) | Done |
-| Browser tests (Playwright): Reading and Writing, local | Passing, stable over 5 runs each |
+| Browser tests (Playwright): Reading, Writing, refresh rule; local | Passing, stable over repeated runs |
 | CMS scrubber vs all real passages (957) and listening parts (336), **local DB** | 0 differ, 0 newly failing |
 | Grading vs the plain grader on 24 real papers / 438 real questions, **local DB** | All match (diagram labels not in the sample) |
 | Load: 1,500 students, 0 errors, exactly one submit audit each | Done (laptop numbers, relative only) |
@@ -50,9 +50,6 @@ Legend: done, deferred, not started.
 
 ### Known problems confirmed but not yet fixed
 - A stale attempt (no heartbeat for 3 minutes) is expired without being graded (2.3, on hold, see below).
-- The writing exam does not lock or auto-submit at the deadline (2.8).
-- A failed save is never retried, a failed essay save can overwrite newer typing, and a failed Task 1 save is dropped
-  when Task 2 is edited (2.9). Token refresh races can log a student out mid-exam (2.7).
 - **Nine published Reading papers silently lose marks** (found 2026-10-22 by comparing each passage's live content
   with the stored questions, local database). The exam shows questions built live from the passage; where the stored
   paper has no matching question the answers cannot be kept or graded, and the server used to drop them without a
@@ -226,7 +223,7 @@ Goal: a flaky network, a slow server, or a Redis blip never destroys a sitting.
 
 Exit criteria: fake-timer and offline tests pass; manually test: kill network mid-exam, reload mid-exam, let the deadline pass in each skill.
 
-### Phase 2 status — server side done, exam page next (2026-10-22)
+### Phase 2 status — done except 2.3 (2026-10-22)
 
 Branch `fix/phase-2-exam-reliability`.
 
@@ -239,7 +236,20 @@ Branch `fix/phase-2-exam-reliability`.
 | 2.5 | Done. A question with an unreadable payload keeps its marks in the maximum (none awarded) instead of being skipped, which used to inflate every other answer's value. It is logged as an error. (No real paper in the local database has one.) |
 | 2.6 | **Closed, no change needed.** The audit's premise was wrong: the throttler keys every counter by controller + handler + student, so each exam endpoint already has its own bucket. A real-HTTP test exhausts one endpoint and shows heartbeat, save and the final submit still work. |
 | 2.11 | **Resolved by decision**: refresh/leave ends the sitting and the student starts a new one. |
-| 2.7-2.10, 2.12-2.17 | Not started (exam page / browser side). |
+| 2.7 | Done. Concurrent 401s share one token refresh (a failed refresh fails them together once), so a student is not logged out mid-exam. |
+| 2.8 | Done. The writing exam locks and auto-submits at zero, once. |
+| 2.9 | Done. Failed saves retry on their own (2s, 4s ... 15s); essay text is kept per task and newer typing always wins; saves go out one at a time, in order. |
+| 2.10 | Done. The reading/listening auto-submits share one guard (no double submit); the exam is marked submitted only after the submit really succeeded. |
+| 2.12 | Done. The deadline is corrected for a wrong device clock using the server time from the heartbeat/poll. |
+| 2.13 | Done. A visible banner with Play / Try again when the listening audio is blocked or fails; the next part pre-loads. |
+| 2.14 | Done. Saves, heartbeat and poll give up after 15s / 10s so the page retries instead of hanging. |
+| 2.15 | Done. A rejected CSRF token is renewed once; the leave beacon no longer carries the token in its URL. |
+| 2.16 | Done. Drag-and-drop blocks bind only to their own group (the audit's "scope to the component" was wrong: a headings block's zones live in the passage, so the fix is a group filter). |
+| 2.17 | Done as a safety net: answers the stored paper has no question for are logged, reported back and shown to the student as a notice. **The underlying data problem remains: nine Reading papers must be re-published from the CMS** (see below). |
+
+Verification: shared 152, API 309 and web 311 tests pass; three browser tests (Reading, Writing, refresh rule) pass
+and run beside a developer's own dev server; every new test was shown to fail on the previous code; the real-data
+grading check (24 real papers, 438 questions, half closed by the sweeper after the grace window) matches the plain grader.
 
 ---
 
