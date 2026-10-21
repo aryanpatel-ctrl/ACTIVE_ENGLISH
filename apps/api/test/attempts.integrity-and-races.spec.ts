@@ -193,18 +193,18 @@ describe('mock retake rules', () => {
     ).rejects.toThrow(/no retake/i);
   });
 
-  // DEFERRED (decision 2026-10-22): retaking after leaving stays allowed until Phase 2
-  // makes leaving non-destructive (2.3, 2.11). Then flip this to `it`.
-  it.fails('[DEFERRED -> after Phase 2] blocks a retake after the mock attempt was abandoned (expired)', async () => {
+  // Decision 2026-10-22: leaving a mock ends that sitting and the student may
+  // start a new one. (The key leak that made blocking this attractive is closed.)
+  it('lets a student start a new sitting after leaving a mock without submitting', async () => {
     const { studentId, readingPaperId } = await seedReadingPaper(prisma);
     const { mockTestId } = await seedMock(prisma, { readingPaperId, studentId });
 
-    const a = await service.start(studentId, { paperId: readingPaperId, mockTestId });
-    await service.leave(studentId, a.id);
+    const first = await service.start(studentId, { paperId: readingPaperId, mockTestId });
+    await service.leave(studentId, first.id);
+    const second = await service.start(studentId, { paperId: readingPaperId, mockTestId });
 
-    await expect(
-      service.start(studentId, { paperId: readingPaperId, mockTestId }),
-    ).rejects.toThrow();
+    expect(second.id).not.toBe(first.id);
+    expect(second.status).toBe('in_progress');
   });
 });
 

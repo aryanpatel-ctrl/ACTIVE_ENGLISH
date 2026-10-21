@@ -6,15 +6,15 @@ Findings come from reading the code; nothing was run. Items marked **(verified)*
 
 ## Progress tracker (updated 2026-10-22)
 
-**17 of 95 items done (about 18%).** Weighted by risk (Phases 0-1 hold the most dangerous findings) that is
+**18 of 95 items resolved (about 19%).** Weighted by risk (Phases 0-1 hold the most dangerous findings) that is
 roughly 35-40%. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
 run on any of it yet.
 
 | Phase | Items | Done | State |
 |---|---|---|---|
 | 0 Safety net | 8 | 8 | Done. Browser test not yet in CI. |
-| 1 Exam integrity | 10 | 9 | Done except 1.4 (deferred by decision, see below). |
-| 2 Exam reliability | 17 | 0 | Next. 2.11 and 2.3 first (see "Open decisions"). |
+| 1 Exam integrity | 10 | 10 | Done. 1.4 closed by decision (retake after leaving stays allowed). |
+| 2 Exam reliability | 17 | 1 | In progress (2.11 resolved by decision, 2.3 on hold). Branch `fix/phase-2-exam-reliability`. |
 | 3 Scoring correctness | 7 | 0 | Needs IELTS-rule decisions from the owner. |
 | 4 Admin / CMS / API hardening | 19 | 0 | Not started. |
 | 5 Performance | 23 | 0 | Not started. 5.5 should win back the ~125ms submit slowdown. |
@@ -23,7 +23,7 @@ run on any of it yet.
 Legend: done, deferred, not started.
 
 **Phase 0:** 0.1 done, 0.2 done, 0.3 done, 0.4 done, 0.5 done, 0.6 done, 0.7 done (CI wiring pending), 0.8 done.
-**Phase 1:** 1.1 done, 1.2 done, 1.3 done, 1.4 deferred, 1.5 done, 1.6 done, 1.7 done, 1.8 done, 1.9 done, 1.10 done.
+**Phase 1:** 1.1 done, 1.2 done, 1.3 done, 1.4 closed by decision, 1.5 done, 1.6 done, 1.7 done, 1.8 done, 1.9 done, 1.10 done.
 
 ### What has been verified, and how
 
@@ -44,21 +44,23 @@ Legend: done, deferred, not started.
 | Behaviour with Azure database latency | **Not measured** (grading now holds a connection for the whole close transaction) |
 | Deployed anywhere | **No** |
 
+### Known behaviour kept on purpose
+- Refreshing, closing or backgrounding the exam page ends the sitting ("This sitting has ended"); the student clicks
+  "Start a new sitting". Owner decision 2026-10-22: this is the intended rule.
+
 ### Known problems confirmed but not yet fixed
-- Refreshing, closing or backgrounding the exam page ends the sitting ("This sitting has ended"), and for a mock that
-  forfeits the module. Original behaviour; seen by the owner on 2026-10-22. Plan items 2.11 and 2.3.
-- A stale attempt (no heartbeat for 3 minutes) is expired without being graded (2.3).
+- A stale attempt (no heartbeat for 3 minutes) is expired without being graded (2.3, on hold, see below).
 - The writing exam does not lock or auto-submit at the deadline (2.8).
 - A failed save is never retried, a failed essay save can overwrite newer typing, and a failed Task 1 save is dropped
   when Task 2 is edited (2.9). Token refresh races can log a student out mid-exam (2.7).
 - Seven authored content parts have an answer that is not one of their options (Reading: PTP289, Practice Tests Plus 2
   Test 3; Listening: Cambridge 21 Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2). Fix in the CMS.
 
-### Open decisions
-- **Refresh / page-hide rule (blocks Phase 2 start):** proposal is that hiding or refreshing the page no longer ends
-  the sitting, pending answers are flushed on hide, and an attempt with no heartbeat for several minutes is graded on
-  its saved answers instead of discarded. Waiting for the owner's yes.
-- **1.4 mock retake after leaving:** deferred until Phase 2 lands; then decide whether leaving forfeits the paper.
+### Decisions
+- **Decided 2026-10-22:** leaving or refreshing ends the sitting and the student starts a new one (also for mocks).
+  So 2.11 needs no change and 1.4 is closed.
+- **Open:** 2.3 — should a network-drop expiry (no heartbeat for 3 minutes) be graded on its saved answers, or end the
+  sitting like a refresh? On hold until answered.
 - **Phase 3 scoring rules:** confirm with the content owner (Task 2 double weight, multi-select partial credit,
   word-limit enforcement, hyphen and decimal handling).
 - **Deferred secrets work:** Cloudinary key, JWT secret strength, demo credentials, the committed data dump and the
@@ -68,7 +70,7 @@ Legend: done, deferred, not started.
 1. Owner finishes the manual checks above and opens pull requests for `chore/phase-0-safety-net` and
    `fix/phase-1-exam-integrity` so CI runs; then wire the browser tests into CI.
 2. Run the real-data checks against a copy of the production content.
-3. Answer the refresh-rule decision, then start Phase 2.
+3. Phase 2 is under way on `fix/phase-2-exam-reliability`; answer the 2.3 question when it comes up.
 
 ## Deferred (explicitly out of scope for now)
 
@@ -161,7 +163,7 @@ normal test, and the new tests were checked to FAIL on the previous code.
 | 1.1 | Done. `scrubCmsBlocksForStudent` (shared) hides CMS answers mid-sitting. It is block-type aware: the exam rebuilds questions from the blocks and the payload schema needs answers to be valid options, so values are replaced by a fixed dummy, not removed. Tests prove the converter and `CbtShell` produce identical output for every block type. |
 | 1.2 | Done. AI-eval routes are faculty/admin only; `RolesGuard` now fails closed. |
 | 1.3 | Done. Keys/transcript only for `submitted` and `auto_submitted`. |
-| 1.4 | **Deferred by decision (2026-10-22).** Retaking a mock after leaving stays allowed until Phase 2 lands (2.3 grades a stale attempt, 2.11 stops page-hide from ending the sitting). Forfeiting a paper before then would punish students for network drops. The exploit value is already gone because keys are hidden (1.3). Revisit after Phase 2; the pinned test is still `it.fails`. |
+| 1.4 | **Closed by decision (2026-10-22): no change.** Leaving or refreshing ends a sitting and the student may start a new one, including on a mock. The answer-key exploit that motivated blocking it is already gone (1.3). The test now asserts that a new sitting can be started. |
 | 1.5 | Done. `finalizeAttempt` claims the attempt with a conditional update; grading, mock score, writing submissions and the audit row commit in one transaction. |
 | 1.6 | Done. Both autosave paths take the attempt row lock and refuse after the close; essay saves merge under the lock (this also fixed a real lost-Task-1 race). |
 | 1.7 | Done. Writing submissions are created in the closing transaction; reviewer notifications and AI evaluation run after commit. |
@@ -192,7 +194,7 @@ Goal: a flaky network, a slow server, or a Redis blip never destroys a sitting.
 |---|-------|-----|
 | 2.1 | Redis down ⇒ `start`/`submit`/`leave` hang forever (`maxRetriesPerRequest:null`, awaited calls) | Wrap Redis/BullMQ calls in try/catch with a short timeout; failures are logged and never block the request. Postgres stays the authority |
 | 2.2 | Auto-submit exists only as delayed BullMQ jobs; no reconciliation; job has no retries | Add retries + backoff to the job. Add a **sweeper** (cron / interval) that finds `in_progress` attempts with `server_deadline < now` (uses the existing `(server_deadline,status)` index) and finalizes them. Works even when Redis is off |
-| 2.3 | Attempts expire 3 min after the last heartbeat and are never graded | Make heartbeat-expiry **auto-submit** (grade what's saved) instead of `expired`; move the side effect out of `GET`. Keep a flag to preserve old behaviour |
+| 2.3 | Attempts expire 3 min after the last heartbeat and are never graded | **ON HOLD (owner decision 2026-10-22):** leaving or refreshing ends the sitting and the student starts a new one, so an expired attempt is not graded. Still to confirm with the owner: should a *network-drop* expiry (no heartbeat for 3 min, student did not leave) be graded on its saved answers, or also just end the sitting? Do not implement until confirmed. |
 | 2.4 | No grace window — last autosave after deadline is rejected | Accept autosave for a small grace (e.g. 5–10 s) past the deadline |
 | 2.5 | Unparseable question payload silently shrinks `maxScore` | Fail loudly / log + exclude from publish; never rescale silently |
 | 2.6 | Autosave and heartbeat share the 120/min throttle with everything else | Separate, higher bucket for exam endpoints (`heartbeat`, `answers`, `remaining`); keep submit unthrottled-ish |
@@ -205,7 +207,7 @@ Goal: a flaky network, a slow server, or a Redis blip never destroys a sitting.
 | 2.8 | Writing never locks/auto-submits at deadline | Add the same deadline effect as `CbtShell`: lock textarea, flush, submit |
 | 2.9 | Essay autosave overwrites newer text on failure; single pending slot clobbers Task 1 when switching | Per-task pending map; on failure merge only if no newer edit; retry timer with backoff for answers and essays |
 | 2.10 | Auto-submit effect re-fires; grace-path marks submitted even on failure | Guard with a `submittingRef`; stabilise callbacks with `useCallback`; set `submitted` only on success; handle rejection |
-| 2.11 | `pagehide`/`beforeunload` sends `/leave` and abandons the sitting; pending answers not flushed | Flush pending answers with `sendBeacon` first; make `leave` non-destructive (or remove on mobile backgrounding); add a "Leave site?" prompt |
+| 2.11 | `pagehide`/`beforeunload` sends `/leave` and abandons the sitting | **RESOLVED by owner decision (2026-10-22): keep the rule.** Refreshing or leaving ends the sitting and the student starts a new sitting. No change to the behaviour. Optional, only if the owner wants it: a "Leave this page? Your sitting will end" confirmation. |
 | 2.12 | No clock-skew correction | Use `serverNow`/`remainingSeconds` from the API to compute an offset |
 | 2.13 | Exam audio: no error / autoplay-blocked handling; next part not preloaded | `onError`/`play()` rejection UI with a manual play button; preload next part |
 | 2.14 | No request timeouts/abort; out-of-order autosaves | `AbortController` timeout; sequence number per question so older writes can't overwrite newer |
