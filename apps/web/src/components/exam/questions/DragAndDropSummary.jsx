@@ -90,6 +90,7 @@ export default function DragAndDropSummary({
         document.body,
         {
           disabled,
+          group: groupId,
           saved: answers,
           onChange: (number, value) => {
             onAnswerChangeRef.current?.(number, value);
