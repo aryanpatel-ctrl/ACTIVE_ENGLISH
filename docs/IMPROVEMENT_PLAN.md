@@ -85,6 +85,28 @@ Goal: students cannot see answers or cheat the attempt rules; no cross-user data
 
 Exit criteria: all Phase-0 "known-failing" tests now pass; manual check that Reading/Listening/Writing exams still render and submit.
 
+### Phase 1 status — done except 1.4 (2026-10-22)
+
+Branch `fix/phase-1-exam-integrity`, one commit per fix. Each fix flipped its `it.fails` test to a
+normal test, and the new tests were checked to FAIL on the previous code.
+
+| Item | Result |
+|---|---|
+| 1.1 | Done. `scrubCmsBlocksForStudent` (shared) hides CMS answers mid-sitting. It is block-type aware: the exam rebuilds questions from the blocks and the payload schema needs answers to be valid options, so values are replaced by a fixed dummy, not removed. Tests prove the converter and `CbtShell` produce identical output for every block type. |
+| 1.2 | Done. AI-eval routes are faculty/admin only; `RolesGuard` now fails closed. |
+| 1.3 | Done. Keys/transcript only for `submitted` and `auto_submitted`. |
+| 1.4 | **Deferred by decision (2026-10-22).** Retaking a mock after leaving stays allowed until Phase 2 lands (2.3 grades a stale attempt, 2.11 stops page-hide from ending the sitting). Forfeiting a paper before then would punish students for network drops. The exploit value is already gone because keys are hidden (1.3). Revisit after Phase 2; the pinned test is still `it.fails`. |
+| 1.5 | Done. `finalizeAttempt` claims the attempt with a conditional update; grading, mock score, writing submissions and the audit row commit in one transaction. |
+| 1.6 | Done. Both autosave paths take the attempt row lock and refuse after the close; essay saves merge under the lock (this also fixed a real lost-Task-1 race). |
+| 1.7 | Done. Writing submissions are created in the closing transaction; reviewer notifications and AI evaluation run after commit. |
+| 1.8 | Done. The mock assignment row is locked before its bands are read and written (a lost overall band was reproduced and fixed). |
+| 1.9 | Done for atomic claim and score. Visibility rules were **left as they are on purpose**: pending work is a shared pool other reviewers may view and pick up. Weighting Task 2 double stays in Phase 3 (3.6). |
+| 1.10 | Done. AI replies are validated and clamped before storing; failures are recorded as `failed`; each provider reports its own name (Gemini results were stored as "openai"). |
+
+Measured cost (1,500-student load test, same setup as the Phase 0 baseline): 0 errors, all 1,500 attempts
+submitted with exactly one submit audit each. Submit p50 606ms -> 731ms (p95 678ms -> 809ms) because
+grading now runs inside one held transaction; plan item 5.5 (bulk answer update) should win that back.
+
 ---
 
 ## Phase 2 — Exam reliability (don't lose students' work)

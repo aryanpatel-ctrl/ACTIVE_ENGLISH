@@ -193,7 +193,9 @@ describe('mock retake rules', () => {
     ).rejects.toThrow(/no retake/i);
   });
 
-  it.fails('[KNOWN BUG -> plan 1.4] blocks a retake after the mock attempt was abandoned (expired)', async () => {
+  // DEFERRED (decision 2026-10-22): retaking after leaving stays allowed until Phase 2
+  // makes leaving non-destructive (2.3, 2.11). Then flip this to `it`.
+  it.fails('[DEFERRED -> after Phase 2] blocks a retake after the mock attempt was abandoned (expired)', async () => {
     const { studentId, readingPaperId } = await seedReadingPaper(prisma);
     const { mockTestId } = await seedMock(prisma, { readingPaperId, studentId });
 
