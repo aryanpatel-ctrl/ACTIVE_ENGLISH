@@ -1,0 +1,227 @@
+# IeltsEdge — Code Improvement Plan
+
+Source: a full read-only audit of `apps/api`, `apps/web`, `packages/shared`, `scripts/`, `deploy/` and CI.
+Scope: **code only** — correctness, security-in-code, performance, structure.
+Findings come from reading the code; nothing was run. Items marked **(verified)** were re-checked directly in the code, the rest come from the audits and must be re-confirmed by a failing test **before** being fixed.
+
+## Deferred (explicitly out of scope for now)
+
+- Cloudinary key rotation / removing the hardcoded fallback in `scripts/upload-ptp-diagrams-to-cloudinary.mjs`
+- JWT secret strength enforcement, seeded demo credentials, the committed `db/ielts_cbt_full.sql` dump
+- Azure network exposure (`--public-access 0.0.0.0`), repo visibility / history purge
+
+Revisit these as a separate "secrets & ops" phase.
+
+## Working rules (apply to every phase)
+
+These are what keep existing features from breaking.
+
+1. **Test first.** For every bug: write a failing test that reproduces it, then fix, then watch it pass. No test, no fix.
+2. **One concern per PR/commit.** Small, reviewable, revertable. Never mix a refactor with a behaviour fix.
+3. **Behaviour-preserving refactors only in Phases 5–6**, protected by snapshot/characterization tests written *before* the move.
+4. **Before every merge:** `npm run typecheck && npm test && npm run build` (and `npm run qa:grading` for anything touching `packages/shared`).
+5. **Migrations are additive.** New indexes/columns only; no drops or renames in this plan. Use `CREATE INDEX CONCURRENTLY` for large tables.
+6. **Risky behaviour changes go behind an env flag** (default = old behaviour) until verified on staging, then flip the default.
+7. **Manual smoke checklist** after each phase (see end of file).
+8. Next.js in this repo has breaking changes — read `node_modules/next/dist/docs/` before touching routing, caching, `proxy.js` or headers.
+
+---
+
+## Phase 0 — Safety net (tests & tooling, no behaviour change)
+
+Goal: make the later phases safe. Nothing user-visible changes.
+
+| # | Task | Where |
+|---|------|-------|
+| 0.1 | Characterization tests for grading: current outputs for every question type, so later fixes show exactly what changed | `packages/shared/src/grading.test.ts`, `answer-match` (new), `ptp-mapper` (new) |
+| 0.2 | Tests for `stripAnswerKeys` and the full student attempt payload (assert no answer keys, incl. CMS `blocks`, transcript) — **these will fail today; mark `it.fails`/skip until Phase 1** | `apps/api/test/attempts.service.spec.ts` |
+| 0.3 | RBAC matrix test: every controller × every role → expected 200/403. Auto-discover routes so a new controller without `@Roles` fails CI | `apps/api/test/e2e` |
+| 0.4 | Tests for `CsrfGuard`, `RolesGuard`, `validateEnv` | `apps/api/test` |
+| 0.5 | Race/concurrency tests: double submit, submit vs auto-submit, autosave vs finalize, concurrent claim/score | `apps/api/test` (real Postgres) |
+| 0.6 | Web: fake-timer tests for `CbtShell` timer + auto-submit, offline/reconnect, autosave retry; tests for `auth-client` refresh | `apps/web/test` |
+| 0.7 | Add a Playwright (or similar) smoke E2E: login → start Reading → answer → submit → result. Run in CI | new |
+| 0.8 | Baseline performance numbers: run `scripts/load-test-mock-launch.mjs`, record p50/p95 for start / autosave / heartbeat / submit and the auto-submit tail at N simultaneous deadlines | `docs/LOAD_TESTING.md` |
+
+Exit criteria: CI green; new tests that expose known bugs are tracked (skipped with a link to the phase that fixes them).
+
+---
+
+## Phase 1 — Exam integrity (highest priority correctness/security)
+
+Goal: students cannot see answers or cheat the attempt rules; no cross-user data access.
+
+| # | Issue | Fix | Verify |
+|---|-------|-----|--------|
+| 1.1 | **(verified)** `loadAttempt` includes `cmsPassage`/`cmsListeningPart` (`attempts.service.ts:1086`) and sends full `blocks` to the student; `stripAnswerKeys` only strips snake_case keys; `CbtShell.jsx:115` consumes those blocks | Build a sanitized student view of blocks server-side (strip `correctAnswer(s)`, `answer(s)`, `acceptableVariants`, `explanation`, etc. — use an allowlist, not a denylist). Hide `cmsListeningPart.transcript` while `in_progress` | Test 0.2 passes; exam still renders every question type |
+| 1.2 | **(verified)** AI-eval controller has no `@Roles`; `RolesGuard` allows when no roles are set | `@Roles(faculty, admin)` on the controller; ownership check in service; make `RolesGuard` **deny by default** when a controller lacks `@Roles` (after auditing all controllers) | RBAC matrix test (0.3) |
+| 1.3 | **(verified)** `includeKeys = status !== in_progress` also exposes keys for `expired` | Show keys only for `submitted`/`auto_submitted`, and only when the mock/practice rules allow review | Test: leave → GET returns no keys |
+| 1.4 | `expired` attempts don't count toward mock no-retake; `start` doesn't block papers reserved for an unreleased mock | Count `expired` toward the retake rule; block starting papers attached to a not-yet-available mock | Test on `assertMockAccess` |
+| 1.5 | `finalizeAttempt` not atomic → double grading / duplicate AI calls / duplicate notifications | Claim the attempt with `updateMany({ where:{id,status:in_progress}, data:{status:submitting} })`; proceed only if `count===1`. Wrap grading writes in one transaction | Race tests (0.5) |
+| 1.6 | Autosave can write after finalize | Re-check status inside the autosave transaction (or reject when status ≠ in_progress at write time) | Race test |
+| 1.7 | Writing submissions can be lost after the attempt is marked submitted | Create `WritingSubmission` rows in the same transaction as the status change (or outbox row + retry job) | Test: failure injection leaves attempt retryable |
+| 1.8 | `syncMockAssignmentScore` read-modify-write race | Single `UPDATE` with computed values, or row lock (`SELECT … FOR UPDATE`) | Concurrent-submit test |
+| 1.9 | Faculty: any faculty can read any pending essay; claim/score not atomic | Restrict `assertCanView`; claim via conditional `updateMany`; score inside the transaction with the "already reviewed" check | Faculty spec |
+| 1.10 | AI provider JSON is `JSON.parse`d unvalidated; bands could be out of range | Zod-validate and clamp to 0–9 in 0.5 steps; reject otherwise. Fix provider label (`gemini` vs `openai`) | Unit test with malformed output |
+
+Exit criteria: all Phase-0 "known-failing" tests now pass; manual check that Reading/Listening/Writing exams still render and submit.
+
+---
+
+## Phase 2 — Exam reliability (don't lose students' work)
+
+Goal: a flaky network, a slow server, or a Redis blip never destroys a sitting.
+
+### API
+
+| # | Issue | Fix |
+|---|-------|-----|
+| 2.1 | Redis down ⇒ `start`/`submit`/`leave` hang forever (`maxRetriesPerRequest:null`, awaited calls) | Wrap Redis/BullMQ calls in try/catch with a short timeout; failures are logged and never block the request. Postgres stays the authority |
+| 2.2 | Auto-submit exists only as delayed BullMQ jobs; no reconciliation; job has no retries | Add retries + backoff to the job. Add a **sweeper** (cron / interval) that finds `in_progress` attempts with `server_deadline < now` (uses the existing `(server_deadline,status)` index) and finalizes them. Works even when Redis is off |
+| 2.3 | Attempts expire 3 min after the last heartbeat and are never graded | Make heartbeat-expiry **auto-submit** (grade what's saved) instead of `expired`; move the side effect out of `GET`. Keep a flag to preserve old behaviour |
+| 2.4 | No grace window — last autosave after deadline is rejected | Accept autosave for a small grace (e.g. 5–10 s) past the deadline |
+| 2.5 | Unparseable question payload silently shrinks `maxScore` | Fail loudly / log + exclude from publish; never rescale silently |
+| 2.6 | Autosave and heartbeat share the 120/min throttle with everything else | Separate, higher bucket for exam endpoints (`heartbeat`, `answers`, `remaining`); keep submit unthrottled-ish |
+
+### Web
+
+| # | Issue | Fix |
+|---|-------|-----|
+| 2.7 | Concurrent refresh with single-use refresh tokens ⇒ spurious logout mid-exam (`auth-client.js:121-180`) | Single-flight refresh promise shared by all callers; don't `clearAuth`/logout on a transient refresh failure |
+| 2.8 | Writing never locks/auto-submits at deadline | Add the same deadline effect as `CbtShell`: lock textarea, flush, submit |
+| 2.9 | Essay autosave overwrites newer text on failure; single pending slot clobbers Task 1 when switching | Per-task pending map; on failure merge only if no newer edit; retry timer with backoff for answers and essays |
+| 2.10 | Auto-submit effect re-fires; grace-path marks submitted even on failure | Guard with a `submittingRef`; stabilise callbacks with `useCallback`; set `submitted` only on success; handle rejection |
+| 2.11 | `pagehide`/`beforeunload` sends `/leave` and abandons the sitting; pending answers not flushed | Flush pending answers with `sendBeacon` first; make `leave` non-destructive (or remove on mobile backgrounding); add a "Leave site?" prompt |
+| 2.12 | No clock-skew correction | Use `serverNow`/`remainingSeconds` from the API to compute an offset |
+| 2.13 | Exam audio: no error / autoplay-blocked handling; next part not preloaded | `onError`/`play()` rejection UI with a manual play button; preload next part |
+| 2.14 | No request timeouts/abort; out-of-order autosaves | `AbortController` timeout; sequence number per question so older writes can't overwrite newer |
+| 2.15 | CSRF 403 not recovered; beacon puts CSRF in the URL | One retry after re-fetching the CSRF token; send beacon CSRF in body/header-compatible way and stop logging query strings |
+| 2.16 | `bindArchiveDnd(document.body)` cross-binds multiple DnD questions | Scope to the component's root ref |
+| 2.17 | `fake-live-N` question ids for CMS-only questions are never persisted | Confirm whether any live paper hits this; if so, map to real `questionId`s at publish time |
+
+Exit criteria: fake-timer and offline tests pass; manually test: kill network mid-exam, reload mid-exam, let the deadline pass in each skill.
+
+---
+
+## Phase 3 — Grading & scoring correctness
+
+Do this behind characterization tests from 0.1 so every changed score is intentional. Ask the content owner to confirm the rules below.
+
+| # | Issue | Fix |
+|---|-------|-----|
+| 3.1 | `normalizeAnswerText` strips all punctuation: "3.5"≈"35", "well-known"≠"well known", accents dropped | Normalize per type: keep digits' decimal point; treat hyphen as space-or-nothing (accept both); Unicode-aware |
+| 3.2 | `word_limit` never enforced | Enforce per question (configurable: exact IELTS rule is "NO MORE THAN N WORDS") |
+| 3.3 | Multi-select all-or-nothing | One mark per correct letter (IELTS convention); `slotResults` per slot |
+| 3.4 | Missing key defaults (radio → option 1; blank → `'_'`) in `cms-blocks.ts` | Validate at **publish time**: refuse to publish a question without a key, with a clear admin error |
+| 3.5 | Duplicate ids in `correct_answers` | De-duplicate before comparing |
+| 3.6 | Writing band: Task 1 and Task 2 averaged equally; partial writing/overall band written after one task | Weight Task 2 ×2 (confirm with owner); only write the band once all tasks are reviewed; don't show unreviewed AI band as official |
+| 3.7 | Mock overall band logic | Re-verify against IELTS rounding with tests |
+
+Exit criteria: the diff of characterization-test outputs is reviewed and approved line by line.
+
+---
+
+## Phase 4 — Admin / CMS / API hardening
+
+| # | Issue | Fix |
+|---|-------|-----|
+| 4.1 | CMS stores raw HTML; sanitization is client-render-only | Sanitize on the API write path (`sanitize-html`/DOMPurify with same policy); keep client sanitization too |
+| 4.2 | CMS DTOs unbounded (`blocks: unknown[]`, no `MaxLength`, no `@IsUUID`/`@IsUrl`) | Add limits and validators; validate `blocks` against a Zod schema from `packages/shared`; 400 instead of 500 for bad IDs |
+| 4.3 | Publish: `sourceKey = cms-…-${Date.now()}` can collide; double-click duplicates papers; payloads not validated | Use UUID/idempotency key; run `safeParseQuestionPayload` on generated payloads; disable button while pending |
+| 4.4 | Publish transaction does ~80 sequential inserts | `createMany` for questions and paper-questions |
+| 4.5 | `papers.update` allows skill change / published→draft with attempts | Add transition rules; block skill change once sections exist |
+| 4.6 | Dead code in `PapersService` (`addSection`, `createQuestion`, `attachQuestions`, `listQuestions`) | Remove after confirming no callers |
+| 4.7 | Mock create/update: notifications run outside the tx; audience update wipes all assignments; `scheduled` with null launch time bypasses `launch` | Use `tx` for notification lookup (or notify after commit); upsert/diff assignments instead of delete-all; require `scheduledLaunchAt` or run readiness checks |
+| 4.8 | Mock launch sends one email per student concurrently | Queue emails (BullMQ) with concurrency limit |
+| 4.9 | Input validation 500s: `skill` query unvalidated, `page=NaN` on audit logs, no max password length, `bulkImportStudents` unbounded | Validate with DTOs/pipes; `ArrayMaxSize`; password max length; batch/limit bulk import |
+| 4.10 | Auth: timing enumeration; login throttle keyed only by email; refresh not atomic; no index on `refresh_tokens.token_hash`; never purged | Dummy argon2 verify on unknown user; throttle by IP+email; atomic refresh (`updateMany where revokedAt null`); index; purge job |
+| 4.11 | CSRF: `?csrf=` accepted; `endsWith` exemptions; `/leave` exempt | Header-only (body for beacon); exact-path allowlist; revisit `/leave` exemption |
+| 4.12 | Logs include query strings (tokens) and reset links when SMTP unset | Log `path` only; never log reset URLs outside development |
+| 4.13 | `/api/health` heavy, unauthenticated stats, 500 when DB down | Cheap `/health/live`; `/health/ready` with try/catch; move counts behind admin |
+| 4.14 | `main.ts` custom SIGTERM handler calls `process.exit(0)`, bypassing graceful drain | Use `enableShutdownHooks` + `app.close()`; fix SSE interval leak in `session-events.service.ts` |
+| 4.15 | Upload checks trust client `mimetype` | Magic-byte sniffing; delete orphaned Cloudinary assets on removal |
+| 4.16 | AI eval: no timeout/retry/queue; unbounded concurrency; prompt injection from essay text; API key in Gemini URL | Move to a BullMQ queue with concurrency cap + retry; delimit essay text in the prompt; send key in header |
+| 4.17 | Telegram visitor tracker in `apps/web/src/proxy.js` (IP to third parties on every page hit, forces uncacheable HTML) | Remove, or gate behind an env flag that is off by default |
+| 4.18 | Contact form action returns success but discards the message | Implement delivery (mail/DB) or hide the form |
+| 4.19 | Add security headers in `next.config.mjs` (`headers()`), validate `linkUrl` in notification bell | Add CSP (report-only first), `X-Frame-Options`, `Referrer-Policy`; allow only same-origin/relative URLs |
+
+---
+
+## Phase 5 — Performance (measure against Phase-0 baselines)
+
+### API / DB (additive migrations)
+
+| # | Task |
+|---|------|
+| 5.1 | Indexes: `writing_submissions(submitted_at)`, `writing_scores(reviewed_at)`, `test_attempts(student_id,status,submitted_at)`, `refresh_tokens(token_hash)`, `sections(cms_passage_id)`, `sections(cms_listening_part_id)`, `writing_prompts(cms_*)`, trigram/`ILIKE` support for admin search if needed; drop the redundant `ai_evaluations.submission_id` index. Declare the raw-SQL partial unique index in a way `prisma migrate` won't drop |
+| 5.2 | Autosave hot path: cache the valid `questionId` set per paper (in-memory LRU / Redis); remove the redundant paper lookup; batch answer upserts with one SQL statement |
+| 5.3 | Heartbeat: collapse 3 queries to 1 (`UPDATE … WHERE id AND status AND deadline > now() RETURNING`) |
+| 5.4 | `GET /attempts/:id`: cache the stripped, student-safe paper graph per paper id (invalidate on republish); stop re-walking payloads on every load |
+| 5.5 | Submit: bulk-update answer grades (single `UPDATE … FROM (VALUES …)`) instead of N updates |
+| 5.6 | Auto-submit worker: raise concurrency, consider running it as a separate process/entrypoint so it doesn't compete with HTTP |
+| 5.7 | Integrity events: dedupe/throttle per attempt, cap `metadata` size, drop the extra `audit_logs` write + `count` per event |
+| 5.8 | Paginate: CMS lists (return summaries, not full `blocks`), student progress/practice lists, admin student detail, mock results (aggregate in SQL), faculty lists (cursor). Remove the 50-student / 100-paper silent caps in `MockBuilder` (searchable, paged selects) |
+| 5.9 | `audit_logs`: retention policy + index on `(action, created_at)`; replace `%ILIKE%` with prefix match |
+| 5.10 | Prisma: set explicit `connection_limit`/pool config per environment; document `max_connections` headroom |
+| 5.11 | JWT strategy does a DB read per request — add a short-TTL cache (Redis or in-process, ≤30 s) while keeping instant deactivation via the existing force-logout channel |
+
+### Web
+
+| # | Task |
+|---|------|
+| 5.12 | `CbtShell`: move timer, audio clock and resize-drag state into small leaf components so a tick/keystroke no longer re-renders the whole tree |
+| 5.13 | Memoise sanitized passage HTML (`useMemo` keyed on part+content); `React.memo` question blocks and `ExamFooter`; stabilise `questions` array and page callbacks; fix `DragAndDropSummary` effects that run every render |
+| 5.14 | `TextBlank`: sanitize once, not per keystroke |
+| 5.15 | Lazy-load Recharts (`next/dynamic`, `ssr:false`) in dashboards/results |
+| 5.16 | Remove the render-blocking Google Fonts `@import` from `ielts-cbt-app.css`; use `next/font` already in the layout |
+| 5.17 | Pause polling (heartbeat excepted) when the tab is hidden; dedupe `fetchMe` calls (shell + page) with a shared cache |
+| 5.18 | Images: replace 533 KB `logo-black.png` with SVG/WebP; delete unused `copperlane/*` assets; use `next/image` for exam figures where sizes are known |
+| 5.19 | Convert pure-presentation marketing components from `'use client'` to server components |
+| 5.20 | Admin lists: `AbortController`/request-id to stop stale debounced responses overwriting newer ones |
+
+### Build / CI
+
+| # | Task |
+|---|------|
+| 5.21 | Drop the duplicate compile: typecheck and build once (or use `tsc -b`); share `npm ci` cache between jobs |
+| 5.22 | Dockerfiles: copy manifests first for layer caching; prune web deps from the API image; extend `.dockerignore` (`docs/`, `db/*.sql`, `scripts/`, `plan.md`) |
+| 5.23 | Fix `deploy-aca-env.yml`: fail on migration timeout, check the specific execution, propagate background-job failures, add a version/sha to `/health` and compare it, avoid `cancel-in-progress` on production deploys |
+
+Exit criteria: re-run the Phase-0 load test; record before/after; no regression in the smoke checklist.
+
+---
+
+## Phase 6 — Structure & maintainability (behaviour-preserving)
+
+Do these last, each in its own PR, each protected by tests.
+
+| # | Task |
+|---|------|
+| 6.1 | Merge `ReadingBuilderForms` + `ListeningBuilderForms` (≈90% identical) into one component parameterised by skill; one `QUESTION_TYPES` source |
+| 6.2 | Share a `useCmsList` hook (list/search/pagination/delete) across the three builders; one shared Quill config in `lib/quill-modules.js` (fix the missing cancel guard) |
+| 6.3 | Split big files: `CbtShell.jsx` (944), `ReadingBuilder.jsx`, `ListeningBuilder.jsx`, `WritingBuilder.jsx`, `UsersAdmin.jsx`, `MockBuilder.jsx`, `MockResults.jsx` |
+| 6.4 | Extract shared exam chrome (header, timer, fullscreen, resizer, confirm dialog, footer) so `WritingCbtLayout` and `CbtShell` stop drifting |
+| 6.5 | Extract a shared portal shell (boot, skeleton, sidebar) for Admin/Faculty/Student; a `useRequireRole` hook replacing per-page `fetchMe` boilerplate |
+| 6.6 | Builder draft protection: `beforeunload` warning + local draft autosave; consistent post-save behaviour across builders |
+| 6.7 | Accessibility of the exam UI: real buttons/roles/labels for header controls, palette and part boxes; `aria-live` timer; dialog focus trap/Esc; labelled essay textarea; `prefers-reduced-motion` |
+| 6.8 | Continue the TypeScript migration, in this order: `lib/auth-client.js` (single API layer) → `lib/exam-results.js` → `student-utils` → leaf components → shells. Only convert files that have tests |
+| 6.9 | Dead code removal: unused components/config/data (`StudentCalendar`, `student-navigation`, `navigation`, `data/features|platform|footer`), unused `CbtShell` state/props, unused `getAiEvaluation`/`triggerAiEvaluation` or wire them up (poll AI status, handle `failed`) |
+| 6.10 | Repo hygiene: move `scripts/fix-*`, `deep-audit-*`, `import-ptp-*` and `apps/api/src/scripts/import-*.ts` into `scripts/archive/` (they delete student attempts and use hardcoded personal paths); delete `fix_prisma_writing.py`; add guards (`--apply`, dry-run default) to anything kept; move local `.git/info/exclude` entries into `.gitignore`; generate `ielts_question_types_reference.json` instead of tracking it |
+| 6.11 | Docs: mark `plan.md` as the original design (infra is Azure + Cloudinary); fix README/DEPLOY/`db/README` mismatches (email domains, `lint` job, health behaviour); update `PROGRESS.md` |
+
+---
+
+## Manual smoke checklist (run after every phase)
+
+- Login as admin / faculty / student; wrong password; logout
+- Admin: create passage → assemble → publish Reading; same for Listening and Writing; preview a paper
+- Admin: create mock, assign audience, launch; view results
+- Student: start Reading practice → answer every question type → submit → score and band correct
+- Student: Listening (audio plays through, grace period, submit); Writing (type, switch tasks, submit)
+- Student: refresh mid-exam; go offline then online; let timer expire
+- Faculty: claim, score a writing submission; student sees band and notification
+- Mock flow end to end including overall band
+- No answer keys visible in the browser network tab during a sitting
+
+## Suggested order
+
+Phase 0 → 1 → 2 → 3 → 4 → 5 → 6. Phases 4 and 5 can run in parallel once Phase 2 is done. Each phase ends only when its exit criteria and the smoke checklist pass.
