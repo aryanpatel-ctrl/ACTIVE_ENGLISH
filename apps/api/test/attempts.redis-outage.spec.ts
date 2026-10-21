@@ -117,7 +117,7 @@ describe.each([
     const attempt = await service.start(studentId, { paperId: readingPaperId });
     await prisma.testAttempt.update({
       where: { id: attempt.id },
-      data: { serverDeadline: new Date(Date.now() - 1_000) },
+      data: { serverDeadline: new Date(Date.now() - 30_000) },
     });
 
     const { ms } = await timed(() => service.remaining(studentId, attempt.id));
@@ -132,7 +132,7 @@ describe.each([
     const attempt = await service.start(studentId, { paperId: readingPaperId });
     await prisma.testAttempt.update({
       where: { id: attempt.id },
-      data: { serverDeadline: new Date(Date.now() - 1_000) },
+      data: { serverDeadline: new Date(Date.now() - 30_000) },
     });
 
     const { ms } = await timed(() => service.autoSubmitExpired(attempt.id));

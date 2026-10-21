@@ -50,7 +50,7 @@ beforeEach(async () => {
   writingCalls.length = 0;
 });
 
-const pastDeadline = (id: string, secondsAgo = 5) =>
+const pastDeadline = (id: string, secondsAgo = 30) =>
   prisma.testAttempt.update({ where: { id }, data: { serverDeadline: new Date(Date.now() - secondsAgo * 1000) } });
 
 const status = async (id: string) =>
@@ -150,7 +150,7 @@ describe('sweepExpiredAttempts', () => {
     for (let i = 0; i < 9; i += 1) {
       const s = await seedReadingPaper(prisma);
       const a = await service.start(s.studentId, { paperId: s.readingPaperId });
-      await pastDeadline(a.id, 10 + i);
+      await pastDeadline(a.id, 40 + i);
       ids.push(a.id);
     }
 
@@ -168,7 +168,7 @@ describe('sweepExpiredAttempts', () => {
     await prisma.paper.create({ data: { id: paperId, skill: 'writing', title: 'W', status: 'published' } });
     const broken = await service.start(s.studentId, { paperId });
     await pastDeadline(good.id);
-    await pastDeadline(broken.id, 30); // oldest first, so it is tried first
+    await pastDeadline(broken.id, 60); // oldest first, so it is tried first
     facultyFailsFor = broken.id;
 
     const handled = await service.sweepExpiredAttempts();

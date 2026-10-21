@@ -258,7 +258,7 @@ describe('AttemptsService deadline enforcement', () => {
     // Wind the server clock past the deadline.
     await prisma.testAttempt.update({
       where: { id: attempt.id },
-      data: { serverDeadline: new Date(Date.now() - 1000) },
+      data: { serverDeadline: new Date(Date.now() - 30_000) },
     });
 
     await service.autoSubmitExpired(attempt.id);
@@ -279,7 +279,7 @@ describe('AttemptsService deadline enforcement', () => {
 
     await prisma.testAttempt.update({
       where: { id: attempt.id },
-      data: { serverDeadline: new Date(Date.now() - 1000) },
+      data: { serverDeadline: new Date(Date.now() - 30_000) },
     });
 
     await expect(

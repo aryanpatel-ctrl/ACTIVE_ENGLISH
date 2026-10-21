@@ -199,6 +199,26 @@ export class AttemptsService implements OnModuleInit {
   }
 
   /**
+   * Grace after the deadline during which saves and the submit are still
+   * accepted. The browser submits when its clock reaches the deadline, and its
+   * last debounced save is sent in the same moment, so both routinely arrive a
+   * few hundred milliseconds late; without a grace window they were refused and
+   * the final answers lost. The student's timer still ends at the deadline; this
+   * only moves the moment the server closes the attempt. Set
+   * ATTEMPT_GRACE_SECONDS=0 for the strict behaviour.
+   */
+  private graceMs(): number {
+    const raw = process.env.ATTEMPT_GRACE_SECONDS;
+    const seconds = raw === undefined || raw === '' ? 5 : Number(raw);
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : 5_000;
+  }
+
+  /** When the server stops accepting work for an attempt and closes it. */
+  private closeAt(deadline: Date): Date {
+    return new Date(deadline.getTime() + this.graceMs());
+  }
+
+  /**
    * Redis and the job queue only speed up and back up the timer: the deadline in
    * Postgres is the authority. So calls to them are best-effort with a time
    * limit. With Redis down the client queues commands forever, which used to
@@ -321,7 +341,7 @@ export class AttemptsService implements OnModuleInit {
       this.redis.setAttemptDeadline(attempt.id, serverDeadline),
     );
     await this.bestEffort('Scheduling the auto-submit', attempt.id, () =>
-      this.jobs.scheduleAutoSubmit(attempt.id, serverDeadline),
+      this.jobs.scheduleAutoSubmit(attempt.id, this.closeAt(serverDeadline)),
     );
 
     await this.prisma.auditLog.create({
@@ -712,10 +732,11 @@ export class AttemptsService implements OnModuleInit {
     if (!attempt || attempt.status !== AttemptStatus.in_progress) {
       return;
     }
-    if (attempt.serverDeadline.getTime() > Date.now() + 500) {
+    const closeAt = this.closeAt(attempt.serverDeadline);
+    if (closeAt.getTime() > Date.now() + 500) {
       // Job fired early — reschedule
       await this.bestEffort('Rescheduling the auto-submit', attemptId, () =>
-        this.jobs.scheduleAutoSubmit(attemptId, attempt.serverDeadline),
+        this.jobs.scheduleAutoSubmit(attemptId, closeAt),
       );
       return;
     }
@@ -741,7 +762,7 @@ export class AttemptsService implements OnModuleInit {
         where: {
           status: AttemptStatus.in_progress,
           OR: [
-            { serverDeadline: { lte: now } },
+            { serverDeadline: { lte: new Date(now.getTime() - this.graceMs()) } },
             {
               mockTest: {
                 is: {
@@ -1090,7 +1111,7 @@ export class AttemptsService implements OnModuleInit {
           : 'Attempt is no longer open for answers',
       );
     }
-    if (attempt.serverDeadline.getTime() <= Date.now()) {
+    if (this.closeAt(attempt.serverDeadline).getTime() <= Date.now()) {
       await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
       throw new BadRequestException('Attempt deadline has passed');
     }
@@ -1112,7 +1133,7 @@ export class AttemptsService implements OnModuleInit {
     if (!attempt || attempt.status !== AttemptStatus.in_progress) return;
 
     const now = Date.now();
-    if (attempt.serverDeadline.getTime() <= now) {
+    if (this.closeAt(attempt.serverDeadline).getTime() <= now) {
       await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
       return;
     }

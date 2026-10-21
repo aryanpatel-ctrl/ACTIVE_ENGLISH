@@ -158,7 +158,7 @@ describe('student attempt payload: answer keys after the sitting', () => {
     const attempt = await service.start(studentId, { paperId: readingPaperId });
     await prisma.testAttempt.update({
       where: { id: attempt.id },
-      data: { serverDeadline: new Date(Date.now() - 1000) },
+      data: { serverDeadline: new Date(Date.now() - 30_000) },
     });
 
     await service.autoSubmitExpired(attempt.id);
@@ -281,7 +281,7 @@ describe('auto-submit job racing the student', () => {
     const attempt = await service.start(studentId, { paperId: readingPaperId });
     await prisma.testAttempt.update({
       where: { id: attempt.id },
-      data: { serverDeadline: new Date(Date.now() - 1000) },
+      data: { serverDeadline: new Date(Date.now() - 30_000) },
     });
     const slow = makeService(
       delayReads(prisma, [
@@ -310,7 +310,7 @@ describe('auto-submit job racing the student', () => {
     const attempt = await service.start(studentId, { paperId: readingPaperId });
     await prisma.testAttempt.update({
       where: { id: attempt.id },
-      data: { serverDeadline: new Date(Date.now() - 1000) },
+      data: { serverDeadline: new Date(Date.now() - 30_000) },
     });
 
     await service.autoSubmitExpired(attempt.id);
