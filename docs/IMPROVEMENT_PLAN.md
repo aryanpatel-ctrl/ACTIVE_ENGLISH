@@ -4,6 +4,72 @@ Source: a full read-only audit of `apps/api`, `apps/web`, `packages/shared`, `sc
 Scope: **code only** — correctness, security-in-code, performance, structure.
 Findings come from reading the code; nothing was run. Items marked **(verified)** were re-checked directly in the code, the rest come from the audits and must be re-confirmed by a failing test **before** being fixed.
 
+## Progress tracker (updated 2026-10-22)
+
+**17 of 95 items done (about 18%).** Weighted by risk (Phases 0-1 hold the most dangerous findings) that is
+roughly 35-40%. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
+run on any of it yet.
+
+| Phase | Items | Done | State |
+|---|---|---|---|
+| 0 Safety net | 8 | 8 | Done. Browser test not yet in CI. |
+| 1 Exam integrity | 10 | 9 | Done except 1.4 (deferred by decision, see below). |
+| 2 Exam reliability | 17 | 0 | Next. 2.11 and 2.3 first (see "Open decisions"). |
+| 3 Scoring correctness | 7 | 0 | Needs IELTS-rule decisions from the owner. |
+| 4 Admin / CMS / API hardening | 19 | 0 | Not started. |
+| 5 Performance | 23 | 0 | Not started. 5.5 should win back the ~125ms submit slowdown. |
+| 6 Structure and cleanup | 11 | 0 | Not started. Do last. |
+
+Legend: done, deferred, not started.
+
+**Phase 0:** 0.1 done, 0.2 done, 0.3 done, 0.4 done, 0.5 done, 0.6 done, 0.7 done (CI wiring pending), 0.8 done.
+**Phase 1:** 1.1 done, 1.2 done, 1.3 done, 1.4 deferred, 1.5 done, 1.6 done, 1.7 done, 1.8 done, 1.9 done, 1.10 done.
+
+### What has been verified, and how
+
+| Check | Status |
+|---|---|
+| Unit and integration tests (shared 152, API 269 + 1 expected fail, web 249 + 6 expected fail) | Passing |
+| Typecheck, lint, build, `qa:grading` | Passing |
+| New tests fail on the previous code with the exact symptom | Shown for 1.1, 1.5-1.8, 1.9, 1.10 |
+| Race conditions reproduced against a real Postgres (not mocks) | Done |
+| Browser tests (Playwright): Reading and Writing, local | Passing, stable over 5 runs each |
+| CMS scrubber vs all real passages (957) and listening parts (336), **local DB** | 0 differ, 0 newly failing |
+| Grading vs the plain grader on 24 real papers / 438 real questions, **local DB** | All match (diagram labels not in the sample) |
+| Load: 1,500 students, 0 errors, exactly one submit audit each | Done (laptop numbers, relative only) |
+| Auto-submit tail with Redis, 500 attempts | 9.2s (was 10.4s), one audit each |
+| Manual click-through by the owner | **Partial.** Barron's Reading Test 1 opened and rendered; the refresh behaviour was seen. Not yet confirmed by hand: answering, saving, submit, review, Listening, Writing + faculty review, mock, admin screens. |
+| CI on GitHub | **Not run** (no pull requests opened yet) |
+| Real-data check against the Azure / production content | **Not done** (only the local database was checked) |
+| Behaviour with Azure database latency | **Not measured** (grading now holds a connection for the whole close transaction) |
+| Deployed anywhere | **No** |
+
+### Known problems confirmed but not yet fixed
+- Refreshing, closing or backgrounding the exam page ends the sitting ("This sitting has ended"), and for a mock that
+  forfeits the module. Original behaviour; seen by the owner on 2026-10-22. Plan items 2.11 and 2.3.
+- A stale attempt (no heartbeat for 3 minutes) is expired without being graded (2.3).
+- The writing exam does not lock or auto-submit at the deadline (2.8).
+- A failed save is never retried, a failed essay save can overwrite newer typing, and a failed Task 1 save is dropped
+  when Task 2 is edited (2.9). Token refresh races can log a student out mid-exam (2.7).
+- Seven authored content parts have an answer that is not one of their options (Reading: PTP289, Practice Tests Plus 2
+  Test 3; Listening: Cambridge 21 Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2). Fix in the CMS.
+
+### Open decisions
+- **Refresh / page-hide rule (blocks Phase 2 start):** proposal is that hiding or refreshing the page no longer ends
+  the sitting, pending answers are flushed on hide, and an attempt with no heartbeat for several minutes is graded on
+  its saved answers instead of discarded. Waiting for the owner's yes.
+- **1.4 mock retake after leaving:** deferred until Phase 2 lands; then decide whether leaving forfeits the paper.
+- **Phase 3 scoring rules:** confirm with the content owner (Task 2 double weight, multi-select partial credit,
+  word-limit enforcement, hyphen and decimal handling).
+- **Deferred secrets work:** Cloudinary key, JWT secret strength, demo credentials, the committed data dump and the
+  open Azure database. Do at least the Cloudinary key before the repository is shared more widely.
+
+### Next actions
+1. Owner finishes the manual checks above and opens pull requests for `chore/phase-0-safety-net` and
+   `fix/phase-1-exam-integrity` so CI runs; then wire the browser tests into CI.
+2. Run the real-data checks against a copy of the production content.
+3. Answer the refresh-rule decision, then start Phase 2.
+
 ## Deferred (explicitly out of scope for now)
 
 - Cloudinary key rotation / removing the hardcoded fallback in `scripts/upload-ptp-diagrams-to-cloudinary.mjs`
