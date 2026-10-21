@@ -63,3 +63,4 @@ apps/web/public/audio/
 apps/web/e2e/.seed.json
 apps/web/test-results/
 apps/web/playwright-report/
+apps/web/.next-e2e/

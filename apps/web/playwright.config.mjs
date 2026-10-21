@@ -67,7 +67,8 @@ export default defineConfig({
       url: `${WEB_URL}/login`,
       timeout: 180_000,
       reuseExistingServer: false,
-      env: { NEXT_PUBLIC_API_URL: API_URL },
+      // Its own build folder, so it can run while a developer's `npm run dev` is up.
+      env: { NEXT_PUBLIC_API_URL: API_URL, NEXT_DIST_DIR: '.next-e2e' },
     },
   ],
 });
