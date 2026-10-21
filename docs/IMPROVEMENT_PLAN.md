@@ -53,6 +53,15 @@ Legend: done, deferred, not started.
 - The writing exam does not lock or auto-submit at the deadline (2.8).
 - A failed save is never retried, a failed essay save can overwrite newer typing, and a failed Task 1 save is dropped
   when Task 2 is edited (2.9). Token refresh races can log a student out mid-exam (2.7).
+- **Nine published Reading papers silently lose marks** (found 2026-10-22 by comparing each passage's live content
+  with the stored questions, local database). The exam shows questions built live from the passage; where the stored
+  paper has no matching question the answers cannot be kept or graded, and the server used to drop them without a
+  word. Marks affected: The Official Cambridge Guide to IELTS Reading Test 7 (18 of 35), Test 6 (13 of 27);
+  IELTS Recent Actual Tests Vol 2 Reading Test 1 (8 of 42); PTP54 (5 of 40, Q5-9); PTP60 (12 of 43); PTP68 (13 of 36);
+  PTP69 (6 of 40, Q35-40); PTP72 (9 of 36); PTP75 (7 of 36). Several totals are not 40, so the authored content itself
+  looks incomplete. **Fix: re-publish these papers from the CMS** (an admin task, no code). The code now logs it and
+  tells the student ("Some answers on this paper cannot be saved. Please tell your invigilator.") so it is no longer
+  silent. Re-run the check on the production content.
 - Seven authored content parts have an answer that is not one of their options (Reading: PTP289, Practice Tests Plus 2
   Test 3; Listening: Cambridge 21 Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2). Fix in the CMS.
 

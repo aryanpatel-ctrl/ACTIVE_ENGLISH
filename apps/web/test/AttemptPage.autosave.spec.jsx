@@ -535,3 +535,36 @@ describe('attempt page: device clock that is wrong', () => {
     expect(Math.abs(Date.parse(h.writing.current.serverDeadline) - Date.now() - 60 * MIN)).toBeLessThan(2_000);
   });
 });
+
+describe('attempt page: answers the server cannot keep', () => {
+  it('tells the student when some answers cannot be saved', async () => {
+    h.api.autosaveAttemptAnswers.mockResolvedValue({ ok: true, ignoredQuestionIds: ['fake-live-5'] });
+    await mount();
+    act(() => h.exam.current.onAnswerChange('fake-live-5', answer('A')));
+    await tick(900);
+
+    expect(status()).toMatch(/cannot be saved/i);
+    expect(status()).toMatch(/invigilator/i);
+  });
+
+  it('keeps showing the notice after later saves succeed', async () => {
+    h.api.autosaveAttemptAnswers.mockResolvedValueOnce({ ok: true, ignoredQuestionIds: ['fake-live-5'] });
+    await mount();
+    act(() => h.exam.current.onAnswerChange('fake-live-5', answer('A')));
+    await tick(900);
+    h.api.autosaveAttemptAnswers.mockResolvedValue({ ok: true });
+    act(() => h.exam.current.onAnswerChange('q1', answer('B')));
+    await tick(900);
+
+    expect(status()).toMatch(/^Saved/);
+    expect(status()).toMatch(/cannot be saved/i);
+  });
+
+  it('shows nothing extra when every answer was kept', async () => {
+    await mount();
+    act(() => h.exam.current.onAnswerChange('q1', answer('B')));
+    await tick(900);
+
+    expect(status()).toBe('Saved');
+  });
+});

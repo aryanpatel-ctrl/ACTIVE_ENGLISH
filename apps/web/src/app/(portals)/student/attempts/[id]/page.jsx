@@ -46,6 +46,8 @@ export default function StudentAttemptPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState('');
+  // Set when the server says it could not keep some answers (see the notice below).
+  const [someAnswersUnsavable, setSomeAnswersUnsavable] = useState(false);
   const [result, setResult] = useState(null);
   const [deadline, setDeadline] = useState(null);
   // server time minus this device's time, in milliseconds
@@ -110,6 +112,7 @@ export default function StudentAttemptPage() {
         const saved = await autosaveAttemptAnswers(attemptId, payload);
         noteSaveSucceeded();
         setSaveStatus("Saved");
+        if (saved.ignoredQuestionIds?.length) setSomeAnswersUnsavable(true);
         if (saved.serverDeadline) setDeadline(saved.serverDeadline);
       } catch (err) {
         // Put the answers back, but never over a newer answer typed meanwhile.
@@ -399,6 +402,13 @@ export default function StudentAttemptPage() {
     );
   }
 
+  // A paper whose published questions no longer match its content cannot keep
+  // some answers. That used to be silent; say so, so it is reported and fixed
+  // instead of quietly costing the student marks.
+  const shownStatus = someAnswersUnsavable
+    ? `${saveStatus ? `${saveStatus} · ` : ''}Some answers on this paper cannot be saved. Please tell your invigilator.`
+    : saveStatus;
+
   const paper = attempt.paper;
   const locked = attempt.status !== 'in_progress' || Boolean(result);
   const writing = isWritingSkill(paper.skill);
@@ -415,7 +425,7 @@ export default function StudentAttemptPage() {
         onBeforeTaskChange={locked ? null : handleBeforeTaskChange}
         onSubmitAttempt={locked ? null : handleSubmit}
         onRetake={handleRetake}
-        saveStatus={saveStatus}
+        saveStatus={shownStatus}
         result={result}
         readOnly={locked}
       />
@@ -439,7 +449,7 @@ export default function StudentAttemptPage() {
       onAnswerChange={locked ? null : handleAnswerChange}
       onSubmitAttempt={locked ? null : handleSubmit}
       onRetake={handleRetake}
-      saveStatus={saveStatus}
+      saveStatus={shownStatus}
       result={result}
       readOnly={locked}
       showTranscript={locked && paper.skill === 'listening'}

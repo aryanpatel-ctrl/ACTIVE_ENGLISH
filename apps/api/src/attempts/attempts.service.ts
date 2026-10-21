@@ -205,6 +205,20 @@ export class AttemptsService implements OnModuleInit {
     });
   }
 
+  private readonly ignoredAnswerWarned = new Set<string>();
+
+  /** One warning per attempt, so a student answering several such questions does not flood the log. */
+  private noteIgnoredAnswers(attemptId: string, paperId: string, questionIds: string[]) {
+    if (this.ignoredAnswerWarned.has(attemptId)) return;
+    if (this.ignoredAnswerWarned.size > 5_000) this.ignoredAnswerWarned.clear();
+    this.ignoredAnswerWarned.add(attemptId);
+    this.logger.warn(
+      `Attempt ${attemptId} on paper ${paperId} saved answers for ${questionIds.length} question(s) ` +
+        `that are not part of the stored paper (e.g. ${questionIds.slice(0, 3).join(', ')}); ` +
+        `they cannot be kept or graded. The paper's CMS content no longer matches its published questions: re-publish it.`,
+    );
+  }
+
   /**
    * Grace after the deadline during which saves and the submit are still
    * accepted. The browser submits when its clock reaches the deadline, and its
@@ -574,10 +588,14 @@ export class AttemptsService implements OnModuleInit {
       studentAnswer: Prisma.InputJsonValue;
     }> = [];
 
+    const ignoredQuestionIds: string[] = [];
     for (const item of dto.answers) {
       if (!paperQuestionIds.has(item.questionId)) {
-        // If a CMS admin added dynamic questions to a live paper, silently ignore saves for them
-        // rather than crashing the autosave for the rest of the legitimate snapshot questions.
+        // The exam builds some questions live from the passage's CMS content; when
+        // the stored paper has no matching question there is nowhere to keep or
+        // grade the answer. Do not fail the whole save over it, but do not hide it
+        // either: report the ids back so the page can warn, and log it for staff.
+        ignoredQuestionIds.push(item.questionId);
         continue;
       }
       const parsed = studentAnswerSchema.safeParse(item.studentAnswer);
@@ -614,9 +632,14 @@ export class AttemptsService implements OnModuleInit {
       }
     });
 
+    if (ignoredQuestionIds.length) {
+      this.noteIgnoredAnswers(attemptId, attempt.paperId, ignoredQuestionIds);
+    }
+
     return {
       ok: true,
       savedAt: new Date().toISOString(),
+      ...(ignoredQuestionIds.length ? { ignoredQuestionIds } : {}),
       remainingSeconds: this.remainingSeconds(
         attempt.serverDeadline,
         AttemptStatus.in_progress,

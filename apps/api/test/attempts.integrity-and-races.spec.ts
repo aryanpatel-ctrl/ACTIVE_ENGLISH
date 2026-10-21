@@ -558,3 +558,36 @@ describe('a question with an unreadable payload', () => {
     expect(answers[0].isCorrect).toBe(true);
   });
 });
+
+describe('answers for a question that is not in the stored paper', () => {
+  // docs/IMPROVEMENT_PLAN.md item 2.17. The exam builds some questions live from the
+  // passage's CMS content. Where the stored paper has no matching question, the
+  // answer cannot be kept or graded; that used to be dropped without a word.
+  it('keeps saving the rest and reports the ones it could not keep', async () => {
+    const { studentId, readingPaperId, questionIds } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+
+    const reply = await service.autosave(studentId, attempt.id, {
+      answers: [
+        { questionId: questionIds[0], studentAnswer: { primitive: 'radio_select', selected_option_id: 'B' } },
+        { questionId: 'fake-live-5', studentAnswer: { primitive: 'radio_select', selected_option_id: 'A' } },
+      ],
+    } as never);
+
+    expect(reply.ok).toBe(true);
+    expect((reply as { ignoredQuestionIds?: string[] }).ignoredQuestionIds).toEqual(['fake-live-5']);
+    const kept = await prisma.answer.findMany({ where: { attemptId: attempt.id } });
+    expect(kept.map((a) => a.questionId)).toEqual([questionIds[0]]);
+  });
+
+  it('says nothing extra when every answer belongs to the paper', async () => {
+    const { studentId, readingPaperId, questionIds } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+
+    const reply = await service.autosave(studentId, attempt.id, {
+      answers: [{ questionId: questionIds[0], studentAnswer: { primitive: 'radio_select', selected_option_id: 'B' } }],
+    } as never);
+
+    expect('ignoredQuestionIds' in reply).toBe(false);
+  });
+});
