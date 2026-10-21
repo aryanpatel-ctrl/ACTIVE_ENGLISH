@@ -8,6 +8,7 @@ import {
 
 @Injectable()
 export class GeminiProvider implements IAiProvider {
+  readonly providerName = 'gemini' as const;
   private readonly logger = new Logger(GeminiProvider.name);
   private readonly apiKey: string;
   private readonly modelName: string;

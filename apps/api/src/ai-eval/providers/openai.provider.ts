@@ -8,6 +8,7 @@ import {
 
 @Injectable()
 export class OpenAiProvider implements IAiProvider {
+  readonly providerName = 'openai' as const;
   private readonly logger = new Logger(OpenAiProvider.name);
   private readonly apiKey: string;
   private readonly modelName: string;

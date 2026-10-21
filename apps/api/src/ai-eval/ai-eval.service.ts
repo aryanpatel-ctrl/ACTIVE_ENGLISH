@@ -7,9 +7,9 @@ import { GeminiProvider } from './providers/gemini.provider';
 import { MockAiProvider } from './providers/mock.provider';
 import {
   AiEvaluationInput,
-  AiEvaluationOutput,
   IAiProvider,
 } from './interfaces/ai-provider.interface';
+import { parseAiEvaluationOutput } from './ai-eval-output';
 
 @Injectable()
 export class AiEvalService {
@@ -103,8 +103,10 @@ export class AiEvalService {
     const startTime = Date.now();
 
     try {
-      const { output, tokensUsed, modelUsed } =
-        await this.activeProvider.evaluateEssay(input);
+      const result = await this.activeProvider.evaluateEssay(input);
+      const { tokensUsed, modelUsed } = result;
+      // Never store a model reply as-is: check it and bring the bands into range.
+      const output = parseAiEvaluationOutput(result.output, submission.essayText.length);
 
       const latencyMs = Date.now() - startTime;
 
@@ -122,7 +124,7 @@ export class AiEvalService {
           weaknesses: output.weaknesses,
           annotations: JSON.parse(JSON.stringify(output.annotations)),
           rewrittenEssay: output.rewrittenEssay,
-          provider: modelUsed.includes('mock') ? 'mock' : 'openai',
+          provider: this.activeProvider.providerName,
           modelUsed,
           tokensUsed,
           latencyMs,

@@ -7,6 +7,7 @@ import {
 
 @Injectable()
 export class MockAiProvider implements IAiProvider {
+  readonly providerName = 'mock' as const;
   async evaluateEssay(input: AiEvaluationInput): Promise<{
     output: AiEvaluationOutput;
     tokensUsed: number;
