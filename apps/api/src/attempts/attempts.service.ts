@@ -175,6 +175,13 @@ function stripAnswerKeys(value: unknown): unknown {
   return value;
 }
 
+/** A question to grade at close; `payload` is null when the stored payload is unreadable. */
+type GradableQuestion = {
+  questionId: string;
+  payload: QuestionPayload | null;
+  marks: number;
+};
+
 function toNumber(value: Prisma.Decimal | number | null | undefined) {
   if (value == null) return null;
   return typeof value === 'number' ? value : Number(value);
@@ -845,15 +852,27 @@ export class AttemptsService implements OnModuleInit {
       attempt.paper.skill === PaperSkill.listening ? 'listening' : 'reading';
 
     // Parse the question payloads once, outside the transaction.
-    const gradable = writing
+    const gradable: GradableQuestion[] = writing
       ? []
-      : attempt.paper.paperQuestions.flatMap((pq) => {
+      : attempt.paper.paperQuestions.flatMap((pq): GradableQuestion[] => {
           const parsed = safeParseQuestionPayload(pq.question.payload);
           if (!parsed.success) {
-            this.logger.warn(`Skipping unparseable question ${pq.questionId}`);
-            return [];
+            // Do not drop it: a skipped question shrinks the maximum score, and
+            // the band is scaled from raw/max, so every other answer would be
+            // worth more. Keep its marks in the maximum and award none.
+            this.logger.error(
+              `Question ${pq.questionId} in paper ${attempt.paperId} has an unreadable payload; ` +
+                `counting its marks as unattainable. Fix or remove the question.`,
+            );
+            return [
+              {
+                questionId: pq.questionId,
+                payload: null,
+                marks: Number(pq.question.marks) || 1,
+              },
+            ];
           }
-          return [{ questionId: pq.questionId, payload: parsed.data }];
+          return [{ questionId: pq.questionId, payload: parsed.data, marks: 0 }];
         });
 
     const outcome = await this.prisma.$transaction(
@@ -956,7 +975,7 @@ export class AttemptsService implements OnModuleInit {
   private async finalizeObjective(
     tx: Prisma.TransactionClient,
     attempt: { id: string; studentId: string; mockTestId: string | null },
-    gradable: Array<{ questionId: string; payload: QuestionPayload }>,
+    gradable: GradableQuestion[],
     skill: 'reading' | 'listening',
     status: AttemptStatus,
   ) {
@@ -967,7 +986,11 @@ export class AttemptsService implements OnModuleInit {
 
     let rawScore = 0;
     let maxScore = 0;
-    for (const { questionId, payload } of gradable) {
+    for (const { questionId, payload, marks } of gradable) {
+      if (!payload) {
+        maxScore += marks; // unreadable question: available, but nobody can earn it
+        continue;
+      }
       const saved = answerByQuestion.get(questionId);
       const parsedAnswer = saved
         ? studentAnswerSchema.safeParse(saved.studentAnswer)

@@ -514,3 +514,47 @@ describe('two skills of one mock finishing together', () => {
     }
   });
 });
+
+describe('a question with an unreadable payload', () => {
+  // docs/IMPROVEMENT_PLAN.md item 2.5. It used to be skipped, which shrank the
+  // maximum score and (because the band is scaled from raw/max) inflated every
+  // other answer. Now its marks stay in the maximum and none are awarded.
+  it('stays in the maximum score instead of inflating the others', async () => {
+    const { studentId, readingPaperId, questionIds } = await seedReadingPaper(prisma);
+    await prisma.question.update({
+      where: { id: questionIds[2] },
+      data: { payload: { primitive: 'text_blank', prompt: 'broken', blanks: [] } as never },
+    });
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+    await service.autosave(studentId, attempt.id, {
+      answers: [
+        { questionId: questionIds[0], studentAnswer: { primitive: 'radio_select', selected_option_id: 'B' } },
+        { questionId: questionIds[1], studentAnswer: { primitive: 'radio_select', selected_option_id: 'TRUE' } },
+      ],
+    } as never);
+
+    await service.submit(studentId, attempt.id);
+
+    const row = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    expect(Number(row.rawScore)).toBe(2);
+    expect(Number(row.maxScore)).toBe(3); // was 2, which made 2/2 look like a perfect paper
+  });
+
+  it('does not stop the readable questions from being graded', async () => {
+    const { studentId, readingPaperId, questionIds } = await seedReadingPaper(prisma);
+    await prisma.question.update({
+      where: { id: questionIds[2] },
+      data: { payload: { primitive: 'nonsense' } as never },
+    });
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+    await service.autosave(studentId, attempt.id, {
+      answers: [{ questionId: questionIds[0], studentAnswer: { primitive: 'radio_select', selected_option_id: 'B' } }],
+    } as never);
+
+    await service.submit(studentId, attempt.id);
+
+    const answers = await prisma.answer.findMany({ where: { attemptId: attempt.id } });
+    expect(answers).toHaveLength(1);
+    expect(answers[0].isCorrect).toBe(true);
+  });
+});

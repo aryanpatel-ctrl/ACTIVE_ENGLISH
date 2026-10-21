@@ -6,7 +6,7 @@ Findings come from reading the code; nothing was run. Items marked **(verified)*
 
 ## Progress tracker (updated 2026-10-22)
 
-**18 of 95 items resolved (about 19%).** Weighted by risk (Phases 0-1 hold the most dangerous findings) that is
+**24 of 95 items resolved (about 25%).** Weighted by risk (Phases 0-1 hold the most dangerous findings) that is
 roughly 35-40%. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
 run on any of it yet.
 
@@ -14,7 +14,7 @@ run on any of it yet.
 |---|---|---|---|
 | 0 Safety net | 8 | 8 | Done. Browser test not yet in CI. |
 | 1 Exam integrity | 10 | 10 | Done. 1.4 closed by decision (retake after leaving stays allowed). |
-| 2 Exam reliability | 17 | 1 | In progress (2.11 resolved by decision, 2.3 on hold). Branch `fix/phase-2-exam-reliability`. |
+| 2 Exam reliability | 17 | 6 | Server side done (2.1, 2.2, 2.4, 2.5; 2.6 closed, 2.11 resolved); 2.3 on hold; exam-page items 2.7-2.10, 2.12-2.17 next. Branch `fix/phase-2-exam-reliability`. |
 | 3 Scoring correctness | 7 | 0 | Needs IELTS-rule decisions from the owner. |
 | 4 Admin / CMS / API hardening | 19 | 0 | Not started. |
 | 5 Performance | 23 | 0 | Not started. 5.5 should win back the ~125ms submit slowdown. |
@@ -216,6 +216,21 @@ Goal: a flaky network, a slow server, or a Redis blip never destroys a sitting.
 | 2.17 | `fake-live-N` question ids for CMS-only questions are never persisted | Confirm whether any live paper hits this; if so, map to real `questionId`s at publish time |
 
 Exit criteria: fake-timer and offline tests pass; manually test: kill network mid-exam, reload mid-exam, let the deadline pass in each skill.
+
+### Phase 2 status — server side done, exam page next (2026-10-22)
+
+Branch `fix/phase-2-exam-reliability`.
+
+| Item | Result |
+|---|---|
+| 2.1 | Done. Every Redis/queue call in the attempt flow is best-effort with a 1.5s limit (`ATTEMPT_REDIS_TIMEOUT_MS`). With a Redis that never answers, start/save/submit/leave/auto-submit still complete (on the old code all 12 outage tests hung or failed). |
+| 2.2 | Done. `sweepExpiredAttempts` plus a scheduler (every 30s, `ATTEMPT_SWEEP_INTERVAL_MS`, `ATTEMPT_SWEEPER=off` to disable) closes overdue attempts and those of a cancelled/ended mock without Redis. Verified on a running server with Redis off: 30 of 30 closed within a second, one audit each. The queued job retries 4 times with backoff. |
+| 2.3 | **On hold** (owner decision pending, see above). |
+| 2.4 | Done. A 5s grace (`ATTEMPT_GRACE_SECONDS`, 0 = strict) after the deadline for the last save and submit. The student's timer is unchanged; the server closes at deadline + grace everywhere (checks, sweeper, queued job). Side effect to be aware of: a client that keeps editing after its timer ends has up to 5 more seconds. |
+| 2.5 | Done. A question with an unreadable payload keeps its marks in the maximum (none awarded) instead of being skipped, which used to inflate every other answer's value. It is logged as an error. (No real paper in the local database has one.) |
+| 2.6 | **Closed, no change needed.** The audit's premise was wrong: the throttler keys every counter by controller + handler + student, so each exam endpoint already has its own bucket. A real-HTTP test exhausts one endpoint and shows heartbeat, save and the final submit still work. |
+| 2.11 | **Resolved by decision**: refresh/leave ends the sitting and the student starts a new one. |
+| 2.7-2.10, 2.12-2.17 | Not started (exam page / browser side). |
 
 ---
 
