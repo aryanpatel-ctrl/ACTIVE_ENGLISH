@@ -139,22 +139,77 @@ describe('auth-client apiFetch', () => {
 });
 
 describe('auth-client concurrent refresh', () => {
-  it.fails(
-    '[KNOWN BUG -> plan 2.7] simultaneous 401s share one refresh and all succeed',
-    async () => {
-      sessionStorage.setItem('ielts_csrf', 'stored-token');
-      const api = fakeApi();
-      vi.stubGlobal('fetch', api.fetchMock);
+  it('simultaneous 401s share one refresh and all succeed', async () => {
+    sessionStorage.setItem('ielts_csrf', 'stored-token');
+    const api = fakeApi();
+    vi.stubGlobal('fetch', api.fetchMock);
 
-      // heartbeat + poll + autosave all expiring together at the 15-minute mark
-      const results = await Promise.allSettled([
-        getAdminOverview(),
-        getAdminOverview(),
-        getAdminOverview(),
-      ]);
+    // heartbeat + poll + autosave all expiring together at the 15-minute mark
+    const results = await Promise.allSettled([
+      getAdminOverview(),
+      getAdminOverview(),
+      getAdminOverview(),
+    ]);
 
-      expect(api.state.refreshCalls).toBe(1);
-      expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
-    },
-  );
+    expect(api.state.refreshCalls).toBe(1);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+  });
+
+  it('when the shared refresh fails, every caller fails together after one attempt', async () => {
+    sessionStorage.setItem('ielts_csrf', 'stored-token');
+    localStorage.setItem('ielts_auth_user', JSON.stringify({ id: 'u1' }));
+    const api = fakeApi({ refreshWorks: false });
+    vi.stubGlobal('fetch', api.fetchMock);
+
+    const results = await Promise.allSettled([getAdminOverview(), getAdminOverview(), getAdminOverview()]);
+
+    expect(api.state.refreshCalls).toBe(1);
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected', 'rejected']);
+    expect(localStorage.getItem('ielts_auth_user')).toBeNull();
+  });
+
+  it('a later expiry starts a fresh refresh (the shared one does not stick)', async () => {
+    sessionStorage.setItem('ielts_csrf', 'stored-token');
+    const api = fakeApi();
+    vi.stubGlobal('fetch', api.fetchMock);
+
+    await getAdminOverview();
+    expect(api.state.refreshCalls).toBe(1);
+
+    // Fifteen minutes later the new login expires too.
+    api.state.refreshed = false;
+    api.state.refreshUsed = false;
+    await getAdminOverview();
+
+    expect(api.state.refreshCalls).toBe(2);
+  });
+
+  it('a request that only gets its 401 after the refresh finished retries instead of refreshing again', async () => {
+    sessionStorage.setItem('ielts_csrf', 'stored-token');
+    const api = fakeApi();
+    let releaseSlow;
+    const slowGate = new Promise((resolve) => { releaseSlow = resolve; });
+    let overviewCalls = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+      const path = String(url).replace(/^https?:\/\/[^/]+/, '');
+      if (path === '/api/admin/overview') {
+        overviewCalls += 1;
+        if (overviewCalls === 2) {
+          // The slow request left before the refresh and is answered after it:
+          // a stale 401 for the old login.
+          await slowGate;
+          return jsonResponse(401, { message: 'Unauthorized' });
+        }
+      }
+      return api.fetchMock(url, init);
+    }));
+
+    const fast = getAdminOverview();
+    const slow = getAdminOverview();
+    await fast; // the refresh has happened by now
+    releaseSlow();
+    await expect(slow).resolves.toEqual({ ok: true });
+
+    expect(api.state.refreshCalls).toBe(1);
+  });
 });

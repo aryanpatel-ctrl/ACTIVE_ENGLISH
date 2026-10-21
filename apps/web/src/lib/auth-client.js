@@ -125,7 +125,16 @@ export async function fetchMe() {
   return data;
 }
 
-export async function refreshAccessToken() {
+// The API rotates refresh tokens (each works once). When several requests meet an
+// expired login together (the heartbeat, the poll, an autosave...), every one of
+// them used to send its own refresh: the first succeeded and the rest failed,
+// which logged the student out in the middle of the exam. They now share one.
+let refreshInFlight = null;
+// Counts successful refreshes, so a request can tell whether one finished while it
+// was in flight (a timestamp cannot: two events can share a millisecond).
+let refreshGeneration = 0;
+
+async function runRefresh() {
   const csrfToken = await ensureCsrfToken();
   const response = await fetch(`${getApiBaseUrl()}/api/auth/refresh`, {
     method: 'POST',
@@ -137,7 +146,17 @@ export async function refreshAccessToken() {
 
   const data = await response.json().catch(() => ({}));
   storeAuth(data);
+  refreshGeneration += 1;
   return true;
+}
+
+export function refreshAccessToken() {
+  if (!refreshInFlight) {
+    refreshInFlight = runRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
 }
 
 export async function logoutRequest() {
@@ -161,6 +180,7 @@ async function apiFetch(path, options = {}, allowRefresh = true) {
     ...withCsrfHeaders(options.headers || {}, csrfToken),
   };
 
+  const generationAtStart = refreshGeneration;
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
     credentials: 'include',
@@ -168,7 +188,10 @@ async function apiFetch(path, options = {}, allowRefresh = true) {
   });
 
   if (response.status === 401 && allowRefresh) {
-    const refreshed = await refreshAccessToken();
+    // If a refresh finished after this request was sent, its 401 was for the old
+    // login: just retry with the new one instead of refreshing a second time.
+    const refreshed =
+      refreshGeneration !== generationAtStart ? true : await refreshAccessToken();
     if (refreshed) return apiFetch(path, options, false);
     clearAuth();
     throw new Error('Session expired');
