@@ -58,3 +58,8 @@ IELTS_SO/
 
 apps/web/public/audio/
 *.mp3
+
+# Playwright (browser smoke test)
+apps/web/e2e/.seed.json
+apps/web/test-results/
+apps/web/playwright-report/

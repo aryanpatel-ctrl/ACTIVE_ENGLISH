@@ -78,6 +78,17 @@ npm run test:api          # uses ielts_cbt_test, created on first run
 npm run typecheck && npm test && npm run build
 ```
 
+```bash
+# browser smoke test: real login -> sit a Reading paper -> submit -> band
+docker compose up -d postgres
+npm run build -w @ielts/api
+npm run test:e2e -w @ielts/web     # uses ielts_cbt_test and the installed Chrome
+```
+
+It boots the compiled API (port 4310) and `next dev` (port 3100) itself, so stop
+anything already using those ports. It is not part of `npm test`. In CI-like
+environments run `npx playwright install chromium` first and set `CI=1`.
+
 `test:api` refuses to run unless the target database name contains `test`, so it
 can never be pointed at the Neon database by accident. Override the target with
 `TEST_DATABASE_URL` if you need a different throwaway database.
