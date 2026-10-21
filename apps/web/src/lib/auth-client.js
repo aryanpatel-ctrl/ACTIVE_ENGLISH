@@ -173,28 +173,62 @@ export async function logoutRequest() {
   clearAuth();
 }
 
-async function apiFetch(path, options = {}, allowRefresh = true) {
+/** How long exam calls may take before they are abandoned (see `timeoutMs`). */
+const EXAM_SAVE_TIMEOUT_MS = 15_000;
+const EXAM_POLL_TIMEOUT_MS = 10_000;
+
+/**
+ * options.timeoutMs gives up on a request that gets no answer, so one hung
+ * request cannot leave the exam on "Saving…" forever; the caller's retry logic
+ * then takes over.
+ */
+async function apiFetch(path, options = {}, allowRefresh = true, retriedCsrf = false) {
+  const { timeoutMs, ...fetchOptions } = options;
   const csrfToken = await ensureCsrfToken();
   const headers = {
-    ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-    ...withCsrfHeaders(options.headers || {}, csrfToken),
+    ...(fetchOptions.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+    ...withCsrfHeaders(fetchOptions.headers || {}, csrfToken),
   };
 
+  const controller = timeoutMs ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   const generationAtStart = refreshGeneration;
-  const response = await fetch(`${getApiBaseUrl()}${path}`, {
-    ...options,
-    credentials: 'include',
-    headers,
-  });
+  let response;
+  try {
+    response = await fetch(`${getApiBaseUrl()}${path}`, {
+      ...fetchOptions,
+      credentials: 'include',
+      headers,
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+  } catch (err) {
+    if (controller?.signal.aborted) {
+      throw new Error('The server took too long to respond');
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 
   if (response.status === 401 && allowRefresh) {
     // If a refresh finished after this request was sent, its 401 was for the old
     // login: just retry with the new one instead of refreshing a second time.
     const refreshed =
       refreshGeneration !== generationAtStart ? true : await refreshAccessToken();
-    if (refreshed) return apiFetch(path, options, false);
+    if (refreshed) return apiFetch(path, options, false, retriedCsrf);
     clearAuth();
     throw new Error('Session expired');
+  }
+
+  // A rejected CSRF token (another tab signed in or rotated it) used to fail every
+  // save until the page was reloaded. Fetch a fresh token and try once more.
+  if (response.status === 403 && !retriedCsrf) {
+    const peek = typeof response.clone === 'function' ? response.clone() : response;
+    const body = await peek.json().catch(() => ({}));
+    if (/csrf/i.test(String(body?.message ?? ''))) {
+      sessionStorage.removeItem(CSRF_KEY);
+      return apiFetch(path, options, allowRefresh, true);
+    }
   }
 
   const data = await response.json().catch(() => ({}));
@@ -419,13 +453,14 @@ export function getAttempt(attemptId) {
 }
 
 export function getAttemptRemaining(attemptId) {
-  return apiFetch(`/api/attempts/${attemptId}/remaining`);
+  return apiFetch(`/api/attempts/${attemptId}/remaining`, { timeoutMs: EXAM_POLL_TIMEOUT_MS });
 }
 
 export function autosaveAttemptAnswers(attemptId, answers) {
   return apiFetch(`/api/attempts/${attemptId}/answers`, {
     method: 'PUT',
     body: JSON.stringify({ answers }),
+    timeoutMs: EXAM_SAVE_TIMEOUT_MS,
   });
 }
 
@@ -433,6 +468,7 @@ export function autosaveAttemptEssay(attemptId, taskType, essayText, wordCount) 
   return apiFetch(`/api/attempts/${attemptId}/essay`, {
     method: 'PUT',
     body: JSON.stringify({ taskType, essayText, wordCount }),
+    timeoutMs: EXAM_SAVE_TIMEOUT_MS,
   });
 }
 
@@ -596,7 +632,10 @@ export function updatePaper(paperId, payload) {
 }
 
 export function heartbeatAttempt(attemptId) {
-  return apiFetch(`/api/attempts/${attemptId}/heartbeat`, { method: 'POST' });
+  return apiFetch(`/api/attempts/${attemptId}/heartbeat`, {
+    method: 'POST',
+    timeoutMs: EXAM_POLL_TIMEOUT_MS,
+  });
 }
 
 export function leaveAttempt(attemptId) {
@@ -605,8 +644,9 @@ export function leaveAttempt(attemptId) {
 
 export function beaconLeaveAttempt(attemptId) {
   if (typeof navigator === 'undefined' || !attemptId) return;
-  const csrf = readCsrf();
-  const url = `${getApiBaseUrl()}/api/attempts/${attemptId}/leave?csrf=${encodeURIComponent(csrf)}`;
+  // The server does not require a CSRF token on this one route (a beacon cannot set
+  // headers), so none is sent: a token in the URL ends up in access logs.
+  const url = `${getApiBaseUrl()}/api/attempts/${attemptId}/leave`;
   try {
     navigator.sendBeacon(url, new Blob(['{}'], { type: 'application/json' }));
   } catch {
