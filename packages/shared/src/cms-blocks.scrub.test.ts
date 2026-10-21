@@ -218,6 +218,101 @@ describe('scrubCmsBlocksForStudent', () => {
     });
   });
 
+  describe('behaves exactly like the original, including for content with wrong answers', () => {
+    /** Convert both ways and require the same outcome: same questions, or both fail. */
+    const sameBehaviour = (blocks: CmsBlock[], passageHtml = '') => {
+      const run = (b: CmsBlock[]) => {
+        try {
+          return { ok: true as const, out: withoutAnswers(convert(b, passageHtml)) };
+        } catch {
+          return { ok: false as const };
+        }
+      };
+      const original = run(blocks);
+      const scrubbed = run(scrubCmsBlocksForStudent(blocks));
+      expect(scrubbed.ok).toBe(original.ok);
+      if (original.ok && scrubbed.ok) expect(scrubbed.out).toEqual(original.out);
+      return original.ok;
+    };
+
+    // Found by running the scrubber over a real authored database: matching
+    // tables keep their answers under `answer`, not `correctAnswer`, and an
+    // empty string there is rejected by the payload schema.
+    it('matching table authored with an `answer` field', () => {
+      const blocks = [{
+        id: 'm', type: 'MatchingTable',
+        config: {
+          options: opts('A', 'B', 'C', 'D', 'E'),
+          statements: [
+            { text: 'First', answer: 'B', number: 1 },
+            { text: 'Second', answer: 'D', number: 2 },
+          ],
+        },
+      }] as CmsBlock[];
+      expect(sameBehaviour(blocks)).toBe(true);
+      expect(answerValues(scrubCmsBlocksForStudent(blocks))).not.toContain('D');
+    });
+
+    it('matching table with an answer that is not an option still fails the same way', () => {
+      const blocks = [{
+        id: 'm', type: 'MatchingTable',
+        config: { options: opts('A', 'B'), statements: [{ text: 'x', answer: 'Z', number: 1 }] },
+      }] as CmsBlock[];
+      expect(sameBehaviour(blocks)).toBe(false);
+    });
+
+    it('heading whose answer is not in the heading list still fails the same way', () => {
+      const blocks = [{
+        id: 'h', type: 'HeadingsList',
+        config: { headings: opts('i', 'ii', 'iii'), correctAnswers: { q1: 'viii', q2: 'ii' } },
+      }] as CmsBlock[];
+      expect(sameBehaviour(blocks, '<p>{{q1}}</p><p>{{q2}}</p>')).toBe(false);
+    });
+
+    it('drag-and-drop blank with an answer that is not a bank word still fails the same way', () => {
+      const blocks = [{
+        id: 'd', type: 'DragAndDropSummary',
+        config: {
+          options: opts('A', 'B', 'C'),
+          templates: ['<p>The {{q1}} and {{q2}}.</p>'],
+          correctAnswers: { q1: 'Sneezed', q2: 'B' },
+        },
+      }] as CmsBlock[];
+      expect(sameBehaviour(blocks)).toBe(false);
+    });
+
+    it('drag-and-drop blank left without an answer still fails the same way', () => {
+      const blocks = [{
+        id: 'd', type: 'DragAndDropSummary',
+        config: { options: opts('A', 'B'), templates: ['<p>The {{q1}}.</p>'], correctAnswers: {} },
+      }] as CmsBlock[];
+      expect(sameBehaviour(blocks)).toBe(false);
+    });
+
+    it('checkbox with an answer that is not an option still fails the same way', () => {
+      const blocks = [{
+        id: 'c', type: 'CheckboxMultipleChoice',
+        config: { questions: [{ id: 'q', limit: 2, options: opts('A', 'B', 'C'), correctAnswers: ['A', 'Z'] }] },
+      }] as CmsBlock[];
+      expect(sameBehaviour(blocks)).toBe(false);
+    });
+
+    it('a heading answered through the paragraph still matches the original', () => {
+      const blocks = [{
+        id: 'h', type: 'HeadingsList',
+        config: {
+          headings: opts('i', 'ii', 'iii'),
+          correctAnswers: { q1: '', q2: '' },
+          paragraphs: [
+            { label: 'Paragraph A', number: 1, answer: 'ii' },
+            { label: 'Paragraph B', number: 2, answer: 'iii' },
+          ],
+        },
+      }] as CmsBlock[];
+      expect(sameBehaviour(blocks, '<p>No placeholders.</p>')).toBe(true);
+    });
+  });
+
   it('keeps the checkbox answer list the same length and non-empty', () => {
     const scrubbed = scrubCmsBlocksForStudent(SAMPLE_BLOCKS.CheckboxMultipleChoice.blocks);
     const list = (scrubbed[0].config.questions as Array<{ correctAnswers: string[] }>)[0].correctAnswers;

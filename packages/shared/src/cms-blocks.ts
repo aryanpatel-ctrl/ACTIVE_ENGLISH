@@ -901,18 +901,49 @@ function mapValues(record: unknown, value: string): Record<string, string> {
   return Object.fromEntries(Object.keys(asRecord(record)).map((k) => [k, value]));
 }
 
+/**
+ * The dummy that replaces one answer value, chosen so the converter reacts to
+ * the scrubbed block exactly as it did to the original:
+ *  - empty stays empty (the converter then applies its own fallback),
+ *  - a real option becomes the fixed dummy option (valid either way),
+ *  - anything else becomes '_', which the payload schema rejects just as it
+ *    rejected the original — so content with a wrong answer behaves the same
+ *    mid-sitting as it always has, instead of changing how it renders.
+ */
+function dummyAnswer(original: unknown, optionIds: string[], dummy: string): unknown {
+  if (original == null) return original;
+  const value = str(original).trim();
+  if (value === '') return '';
+  return optionIds.includes(value) ? dummy : '_';
+}
+
+const idsOf = (list: unknown): string[] =>
+  asArray<Record<string, unknown>>(list)
+    .map((o) => str(o.id))
+    .filter(Boolean);
+
 function scrubBlockConfig(type: string, config: Record<string, unknown>): Record<string, unknown> {
   const next = { ...config };
 
   switch (type) {
     case 'TrueFalseNotGiven':
     case 'YesNoNotGiven':
-    case 'MultipleChoice':
-      // '' makes the converter fall back to the first option, which is valid.
+      // '' makes the converter fall back to the first fixed option, which is valid.
       next.questions = asArray<Record<string, unknown>>(config.questions).map((q) => {
         const out = { ...q };
         if ('correctAnswer' in out) out.correctAnswer = '';
         if ('answer' in out) out.answer = '';
+        return out;
+      });
+      return next;
+
+    case 'MultipleChoice':
+      next.questions = asArray<Record<string, unknown>>(config.questions).map((q) => {
+        const ids = idsOf(q.options);
+        const dummy = ids[0] ?? '';
+        const out = { ...q };
+        if ('correctAnswer' in out) out.correctAnswer = dummyAnswer(out.correctAnswer, ids, dummy);
+        if ('answer' in out) out.answer = dummyAnswer(out.answer, ids, dummy);
         return out;
       });
       return next;
@@ -920,31 +951,32 @@ function scrubBlockConfig(type: string, config: Record<string, unknown>): Record
     case 'CheckboxMultipleChoice':
       // The converter drops a question with no answers and the schema needs
       // every answer to be one of the options, so keep the same number of
-      // answers but make them the first N options.
+      // answers, make the valid ones the first N options, and leave empty or
+      // invalid entries behaving as they did.
       next.questions = asArray<Record<string, unknown>>(config.questions).map((q) => {
-        const optionIds = asArray<Record<string, unknown>>(q.options)
-          .map((o) => str(o.id))
-          .filter(Boolean);
+        const ids = idsOf(q.options);
         const out = { ...q };
         for (const key of ['correctAnswers', 'answers'] as const) {
           if (!(key in out)) continue;
-          const count = asArray(out[key]).length;
-          out[key] = Array.from({ length: count }, (_, i) =>
-            optionIds.length ? optionIds[i % optionIds.length] : '',
+          out[key] = asArray<unknown>(out[key]).map((entry, i) =>
+            dummyAnswer(entry, ids, ids.length ? ids[i % ids.length] : ''),
           );
         }
         return out;
       });
       return next;
 
-    case 'MatchingTable':
+    case 'MatchingTable': {
+      const ids = idsOf(config.options);
+      const dummy = ids[0] ?? '';
       next.statements = asArray<Record<string, unknown>>(config.statements).map((st) => {
         const out = { ...st };
-        if ('correctAnswer' in out) out.correctAnswer = '';
-        if ('answer' in out) out.answer = '';
+        if ('correctAnswer' in out) out.correctAnswer = dummyAnswer(out.correctAnswer, ids, dummy);
+        if ('answer' in out) out.answer = dummyAnswer(out.answer, ids, dummy);
         return out;
       });
       return next;
+    }
 
     case 'FillInTheBlanks':
     case 'TableCompletion':
@@ -954,19 +986,28 @@ function scrubBlockConfig(type: string, config: Record<string, unknown>): Record
       return next;
 
     case 'DragAndDropSummary': {
-      // A blank's answer must be one of the bank words, so use the first.
-      const dummy = firstOptionId(config.options);
-      if ('correctAnswers' in config) next.correctAnswers = mapValues(config.correctAnswers, dummy);
+      const ids = idsOf(config.options);
+      const dummy = ids[0] ?? '';
+      if ('correctAnswers' in config) {
+        next.correctAnswers = Object.fromEntries(
+          Object.entries(asRecord(config.correctAnswers)).map(([k, v]) => [k, dummyAnswer(v, ids, dummy)]),
+        );
+      }
       return next;
     }
 
     case 'HeadingsList': {
-      const dummy = firstOptionId(config.headings || config.options);
-      if ('correctAnswers' in config) next.correctAnswers = mapValues(config.correctAnswers, dummy);
+      const ids = idsOf(config.headings || config.options);
+      const dummy = ids[0] ?? '';
+      if ('correctAnswers' in config) {
+        next.correctAnswers = Object.fromEntries(
+          Object.entries(asRecord(config.correctAnswers)).map(([k, v]) => [k, dummyAnswer(v, ids, dummy)]),
+        );
+      }
       if (Array.isArray(config.paragraphs)) {
         next.paragraphs = (config.paragraphs as Array<Record<string, unknown>>).map((p) => {
           const out = { ...asRecord(p) };
-          if ('answer' in out) out.answer = dummy;
+          if ('answer' in out) out.answer = dummyAnswer(out.answer, ids, dummy);
           return out;
         });
       }
