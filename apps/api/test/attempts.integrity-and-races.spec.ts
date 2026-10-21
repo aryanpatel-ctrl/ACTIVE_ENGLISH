@@ -119,7 +119,7 @@ describe('student attempt payload: answer keys while in progress', () => {
 
   // CMS blocks are camelCase (correctAnswers, ...) but the stripper only knows
   // snake_case, and the section is spread into the response.
-  it.fails('[KNOWN BUG -> plan 1.1] does not send CMS block answer keys to the student', async () => {
+  it('does not send CMS block answer keys to the student', async () => {
     const { studentId, readingPaperId } = await seedCmsBackedReadingPaper();
     const attempt = await service.start(studentId, { paperId: readingPaperId });
 

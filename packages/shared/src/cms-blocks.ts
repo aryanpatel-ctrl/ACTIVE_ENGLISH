@@ -873,6 +873,165 @@ export function cmsBlocksToQuestions(
   return out;
 }
 
+const SCRUB_SCALAR_KEYS = new Set(['correctAnswer', 'answer']);
+const SCRUB_COLLECTION_KEYS = new Set(['correctAnswers', 'answers']);
+
+/** Fallback for block types we do not know: blank every answer-looking field. */
+function scrubAnyAnswers(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(scrubAnyAnswers);
+  if (!value || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+    if (SCRUB_SCALAR_KEYS.has(key)) out[key] = '';
+    else if (SCRUB_COLLECTION_KEYS.has(key)) {
+      if (Array.isArray(nested)) out[key] = nested.map(() => '');
+      else if (nested && typeof nested === 'object') {
+        out[key] = Object.fromEntries(Object.keys(nested as object).map((k) => [k, '']));
+      } else out[key] = '';
+    } else out[key] = scrubAnyAnswers(nested);
+  }
+  return out;
+}
+
+const firstOptionId = (list: unknown): string =>
+  str(asArray<Record<string, unknown>>(list)[0]?.id);
+
+/** Same keys, every value replaced. */
+function mapValues(record: unknown, value: string): Record<string, string> {
+  return Object.fromEntries(Object.keys(asRecord(record)).map((k) => [k, value]));
+}
+
+function scrubBlockConfig(type: string, config: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...config };
+
+  switch (type) {
+    case 'TrueFalseNotGiven':
+    case 'YesNoNotGiven':
+    case 'MultipleChoice':
+      // '' makes the converter fall back to the first option, which is valid.
+      next.questions = asArray<Record<string, unknown>>(config.questions).map((q) => {
+        const out = { ...q };
+        if ('correctAnswer' in out) out.correctAnswer = '';
+        if ('answer' in out) out.answer = '';
+        return out;
+      });
+      return next;
+
+    case 'CheckboxMultipleChoice':
+      // The converter drops a question with no answers and the schema needs
+      // every answer to be one of the options, so keep the same number of
+      // answers but make them the first N options.
+      next.questions = asArray<Record<string, unknown>>(config.questions).map((q) => {
+        const optionIds = asArray<Record<string, unknown>>(q.options)
+          .map((o) => str(o.id))
+          .filter(Boolean);
+        const out = { ...q };
+        for (const key of ['correctAnswers', 'answers'] as const) {
+          if (!(key in out)) continue;
+          const count = asArray(out[key]).length;
+          out[key] = Array.from({ length: count }, (_, i) =>
+            optionIds.length ? optionIds[i % optionIds.length] : '',
+          );
+        }
+        return out;
+      });
+      return next;
+
+    case 'MatchingTable':
+      next.statements = asArray<Record<string, unknown>>(config.statements).map((st) => {
+        const out = { ...st };
+        if ('correctAnswer' in out) out.correctAnswer = '';
+        if ('answer' in out) out.answer = '';
+        return out;
+      });
+      return next;
+
+    case 'FillInTheBlanks':
+    case 'TableCompletion':
+      // Typed blanks fall back to a '_' placeholder; keep the keys, because the
+      // blank numbering and the question count are read from them.
+      if ('correctAnswers' in config) next.correctAnswers = mapValues(config.correctAnswers, '');
+      return next;
+
+    case 'DragAndDropSummary': {
+      // A blank's answer must be one of the bank words, so use the first.
+      const dummy = firstOptionId(config.options);
+      if ('correctAnswers' in config) next.correctAnswers = mapValues(config.correctAnswers, dummy);
+      return next;
+    }
+
+    case 'HeadingsList': {
+      const dummy = firstOptionId(config.headings || config.options);
+      if ('correctAnswers' in config) next.correctAnswers = mapValues(config.correctAnswers, dummy);
+      if (Array.isArray(config.paragraphs)) {
+        next.paragraphs = (config.paragraphs as Array<Record<string, unknown>>).map((p) => {
+          const out = { ...asRecord(p) };
+          if ('answer' in out) out.answer = dummy;
+          return out;
+        });
+      }
+      return next;
+    }
+
+    default:
+      return asRecord(scrubAnyAnswers(config));
+  }
+}
+
+/**
+ * Fields that only ever describe the answer. The converter does not read them,
+ * so they are deleted outright (defence in depth for data authored by older or
+ * future builders).
+ */
+const DROP_ANSWER_KEYS = new Set([
+  'acceptableVariants',
+  'acceptedAnswers',
+  'accepted',
+  'variants',
+  'explanation',
+  'rationale',
+  'solution',
+]);
+
+function dropAnswerOnlyFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(dropAnswerOnlyFields);
+  if (!value || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+    if (!DROP_ANSWER_KEYS.has(key)) out[key] = dropAnswerOnlyFields(nested);
+  }
+  return out;
+}
+
+/**
+ * A copy of CMS blocks that is safe to send to a student who is still sitting
+ * the test. The exam screen rebuilds its questions from these blocks, so the
+ * structure survives — the question count is even derived from the keys of
+ * `correctAnswers` — and only the answer *values* are replaced. Where the
+ * converter or the payload schema needs an answer to be one of the options, a
+ * fixed dummy (the first option) is used; it is the same for every question, so
+ * it reveals nothing about the real answers.
+ *
+ * `cmsBlocksToQuestions` on the scrubbed blocks yields the same questions,
+ * numbers and options as on the originals; only the answer fields differ.
+ */
+export function scrubCmsBlocksForStudent<T>(blocks: T): T {
+  if (!Array.isArray(blocks)) return blocks;
+  return blocks.map((block) => {
+    const raw = asRecord(block);
+    const type = str(raw.type);
+    const hasConfig = raw.config && typeof raw.config === 'object' && !Array.isArray(raw.config);
+    if (hasConfig) {
+      return {
+        ...raw,
+        config: dropAnswerOnlyFields(scrubBlockConfig(type, asRecord(raw.config))),
+      };
+    }
+    // Flattened rows keep their fields at the top level next to id/type.
+    return dropAnswerOnlyFields({ ...raw, ...scrubBlockConfig(type, raw) });
+  }) as unknown as T;
+}
+
 export function defaultCmsBlockConfig(type: CmsBlockType): Record<string, unknown> {
   switch (type) {
     case 'TrueFalseNotGiven':

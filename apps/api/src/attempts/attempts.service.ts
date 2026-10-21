@@ -13,13 +13,7 @@ import {
   PaperSkill,
   Prisma,
 } from '@prisma/client';
-import {
-  bandFromSkill,
-  gradeQuestion,
-  averageIeltsBands,
-  safeParseQuestionPayload,
-  studentAnswerSchema,
-} from '@ielts/shared';
+import { bandFromSkill, gradeQuestion, averageIeltsBands, safeParseQuestionPayload, studentAnswerSchema, scrubCmsBlocksForStudent } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { FacultyService } from '../faculty/faculty.service';
@@ -387,6 +381,23 @@ export class AttemptsService implements OnModuleInit {
           : null,
         sections: attempt.paper.sections.map((section) => ({
           ...section,
+          // The exam rebuilds its questions from the CMS blocks, and those hold
+          // the answer keys, so mid-sitting the student gets a scrubbed copy
+          // with the same structure.
+          cmsPassage:
+            includeKeys || !section.cmsPassage
+              ? section.cmsPassage
+              : {
+                  ...section.cmsPassage,
+                  blocks: scrubCmsBlocksForStudent(section.cmsPassage.blocks),
+                },
+          cmsListeningPart:
+            includeKeys || !section.cmsListeningPart
+              ? section.cmsListeningPart
+              : {
+                  ...section.cmsListeningPart,
+                  blocks: scrubCmsBlocksForStudent(section.cmsListeningPart.blocks),
+                },
           transcriptText:
             includeKeys || attempt.paper.skill !== 'listening'
               ? section.transcriptText
