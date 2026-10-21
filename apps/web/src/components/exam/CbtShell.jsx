@@ -225,6 +225,17 @@ export default function CbtShell({
   // Is the student actively taking the test (not reviewing)
   const isTesting = !readOnly && !submitted;
   const [submitting, setSubmitting] = useState(false);
+  // Both automatic submits (the reading deadline and the listening grace period)
+  // share this: the effects depend on callbacks and answers that change on every
+  // render, so without it each re-render could start another submit.
+  const autoSubmitStartedRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // The interval owns the clock reading. Render then just displays state, which
   // keeps it pure, and the value stays wall-clock accurate rather than drifting
@@ -242,20 +253,29 @@ export default function CbtShell({
     if (isTesting && gracePeriodStart) {
       const elapsedGrace = Math.floor((Date.now() - gracePeriodStart) / 1000);
       const remainingGrace = Math.max(0, GRACE_SECONDS - elapsedGrace);
-      if (remainingGrace <= 0 && !submitted && !submitting) {
+      if (remainingGrace <= 0 && !submitted && !autoSubmitStartedRef.current) {
+        autoSubmitStartedRef.current = true;
         if (typeof onSubmitAttempt === 'function') {
           // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
           setSubmitting(true);
-          onSubmitAttempt({ answers }).finally(() => {
-            setSubmitting(false);
-            setSubmitted(true);
-          });
+          // Lock the exam only if the submit really worked. Locking it after a
+          // failure (offline, server error) left the student unable to act on an
+          // attempt that was still open on the server.
+          Promise.resolve()
+            .then(() => onSubmitAttempt({ answers }))
+            .then(() => {
+              if (mountedRef.current) setSubmitted(true);
+            })
+            .catch(() => undefined)
+            .finally(() => {
+              if (mountedRef.current) setSubmitting(false);
+            });
         } else {
           setSubmitted(true);
         }
       }
     }
-  }, [isTesting, gracePeriodStart, graceRemaining, submitted, submitting, onSubmitAttempt, answers]);
+  }, [isTesting, gracePeriodStart, graceRemaining, submitted, onSubmitAttempt, answers]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Deliberately an effect, not a lazy initialiser. getStoredAuth() reads
   // localStorage, which does not exist during SSR, so reading it while
@@ -378,27 +398,24 @@ export default function CbtShell({
   }, [serverDeadline]);
 
   useEffect(() => {
-    if (skill === 'listening' && isTesting) return undefined; // Let the audio handle auto-submission
-    if (!serverDeadline || readOnly || submitted) return undefined;
-    if (secondsLeft > 0) return undefined;
-    if (typeof onSubmitAttempt !== 'function') return undefined;
-    let cancelled = false;
-    (async () => {
-      setSubmitting(true);
-      try {
-        if (!cancelled) await onSubmitAttempt(answers);
-        if (!cancelled) {
-          setSubmitted(true);
-        }
-      } catch {
+    if (skill === 'listening' && isTesting) return; // Let the audio handle auto-submission
+    if (!serverDeadline || readOnly || submitted) return;
+    if (secondsLeft > 0) return;
+    if (typeof onSubmitAttempt !== 'function') return;
+    if (autoSubmitStartedRef.current) return;
+    autoSubmitStartedRef.current = true;
+    setSubmitting(true);
+    Promise.resolve()
+      .then(() => onSubmitAttempt(answers))
+      .then(() => {
+        if (mountedRef.current) setSubmitted(true);
+      })
+      .catch(() => {
         // server auto-submit / poll will reconcile
-      } finally {
-        if (!cancelled) setSubmitting(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+      })
+      .finally(() => {
+        if (mountedRef.current) setSubmitting(false);
+      });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate: rebinding here would reset exam state
   }, [secondsLeft, serverDeadline, readOnly, submitted, onSubmitAttempt, answers]);
 
