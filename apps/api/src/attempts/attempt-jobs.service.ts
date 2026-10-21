@@ -74,6 +74,10 @@ export class AttemptJobsService implements OnModuleInit, OnModuleDestroy {
       {
         jobId,
         delay,
+        // Closing an attempt is idempotent, so a failed run can safely be
+        // retried; the periodic sweep is the backstop if every retry fails.
+        attempts: 4,
+        backoff: { type: 'exponential', delay: 2_000 },
         removeOnComplete: true,
         removeOnFail: 50,
       },

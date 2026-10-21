@@ -86,7 +86,9 @@ npm run test:e2e -w @ielts/web     # uses ielts_cbt_test and the installed Chrom
 ```
 
 It boots the compiled API (port 4310) and `next dev` (port 3100) itself, so stop
-anything already using those ports. It is not part of `npm test`. In CI-like
+anything already using those ports. Next allows only one `next dev` per project
+folder, so also stop your own `npm run dev` first (it fails with "Another next dev
+server is already running"). It is not part of `npm test`. In CI-like
 environments run `npx playwright install chromium` first and set `CI=1`.
 
 `test:api` refuses to run unless the target database name contains `test`, so it

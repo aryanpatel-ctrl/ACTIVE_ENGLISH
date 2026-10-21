@@ -198,6 +198,39 @@ export class AttemptsService implements OnModuleInit {
     });
   }
 
+  /**
+   * Redis and the job queue only speed up and back up the timer: the deadline in
+   * Postgres is the authority. So calls to them are best-effort with a time
+   * limit. With Redis down the client queues commands forever, which used to
+   * freeze start, submit and leave; now they log a warning and carry on, and
+   * the attempt is still closed by the deadline checks.
+   */
+  private async bestEffort(
+    what: string,
+    attemptId: string,
+    call: () => Promise<unknown>,
+  ): Promise<void> {
+    const limitMs = Number(process.env.ATTEMPT_REDIS_TIMEOUT_MS) || 1_500;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        call(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`timed out after ${limitMs}ms`)),
+            limitMs,
+          );
+        }),
+      ]);
+    } catch (err) {
+      this.logger.warn(
+        `${what} failed for attempt ${attemptId}: ${err instanceof Error ? err.message : err}`,
+      );
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async start(studentId: string, dto: StartAttemptDto) {
     const paper = await this.prisma.paper.findUnique({
       where: { id: dto.paperId },
@@ -284,8 +317,12 @@ export class AttemptsService implements OnModuleInit {
       });
     }
 
-    await this.redis.setAttemptDeadline(attempt.id, serverDeadline);
-    await this.jobs.scheduleAutoSubmit(attempt.id, serverDeadline);
+    await this.bestEffort('Storing the deadline', attempt.id, () =>
+      this.redis.setAttemptDeadline(attempt.id, serverDeadline),
+    );
+    await this.bestEffort('Scheduling the auto-submit', attempt.id, () =>
+      this.jobs.scheduleAutoSubmit(attempt.id, serverDeadline),
+    );
 
     await this.prisma.auditLog.create({
       data: {
@@ -677,10 +714,78 @@ export class AttemptsService implements OnModuleInit {
     }
     if (attempt.serverDeadline.getTime() > Date.now() + 500) {
       // Job fired early — reschedule
-      await this.jobs.scheduleAutoSubmit(attemptId, attempt.serverDeadline);
+      await this.bestEffort('Rescheduling the auto-submit', attemptId, () =>
+        this.jobs.scheduleAutoSubmit(attemptId, attempt.serverDeadline),
+      );
       return;
     }
     await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
+  }
+
+  /**
+   * Close every attempt that is past its deadline (or whose mock window has
+   * closed), whether or not anyone is touching it. The delayed queue job does
+   * this too, but it lives only in Redis: if Redis is off, restarts, or the job
+   * was lost, an attempt nobody touches would otherwise stay open forever and a
+   * writing essay would never reach faculty. Closing is idempotent and atomic,
+   * so several servers sweeping at once is safe. Returns how many it handled.
+   */
+  async sweepExpiredAttempts(options: { batchSize?: number; budgetMs?: number } = {}) {
+    const { batchSize = 50, budgetMs = 20_000 } = options;
+    const startedAt = Date.now();
+    let handled = 0;
+
+    for (;;) {
+      const now = new Date();
+      const due = await this.prisma.testAttempt.findMany({
+        where: {
+          status: AttemptStatus.in_progress,
+          OR: [
+            { serverDeadline: { lte: now } },
+            {
+              mockTest: {
+                is: {
+                  OR: [
+                    { status: { in: ['cancelled', 'completed'] } },
+                    { availableUntil: { lte: now } },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        select: { id: true },
+        orderBy: { serverDeadline: 'asc' },
+        take: batchSize,
+      });
+      if (!due.length) break;
+
+      // A few at a time: each close holds a database connection for its transaction.
+      const queue = [...due];
+      let closedInBatch = 0;
+      await Promise.all(
+        Array.from({ length: Math.min(4, queue.length) }, async () => {
+          for (let next = queue.shift(); next; next = queue.shift()) {
+            try {
+              await this.expireIfPastDeadline(next.id);
+              closedInBatch += 1;
+            } catch (err) {
+              this.logger.error(
+                `Sweep could not close attempt ${next.id}`,
+                err instanceof Error ? err.stack : undefined,
+              );
+            }
+          }
+        }),
+      );
+      handled += closedInBatch;
+
+      // Stop when this batch did nothing (so a stuck attempt cannot spin the loop),
+      // when it was the last one, or when the time budget is used up.
+      if (closedInBatch === 0 || due.length < batchSize) break;
+      if (Date.now() - startedAt > budgetMs) break;
+    }
+    return handled;
   }
 
   /**
@@ -750,14 +855,12 @@ export class AttemptsService implements OnModuleInit {
     }
 
     // After the commit: housekeeping that must never undo the submission.
-    try {
-      await this.redis.clearAttemptDeadline(attemptId);
-      await this.jobs.cancelAutoSubmit(attemptId);
-    } catch (err) {
-      this.logger.warn(
-        `Could not clear timers for attempt ${attemptId}: ${err instanceof Error ? err.message : err}`,
-      );
-    }
+    await this.bestEffort('Clearing the stored deadline', attemptId, () =>
+      this.redis.clearAttemptDeadline(attemptId),
+    );
+    await this.bestEffort('Cancelling the auto-submit', attemptId, () =>
+      this.jobs.cancelAutoSubmit(attemptId),
+    );
     if (outcome.submissions.length) {
       try {
         await this.faculty.notifyReviewers(outcome.submissions);
@@ -1037,8 +1140,12 @@ export class AttemptsService implements OnModuleInit {
       },
       data: { status: AttemptStatus.expired },
     });
-    await this.redis.clearAttemptDeadline(attemptId);
-    await this.jobs.cancelAutoSubmit(attemptId);
+    await this.bestEffort('Clearing the stored deadline', attemptId, () =>
+      this.redis.clearAttemptDeadline(attemptId),
+    );
+    await this.bestEffort('Cancelling the auto-submit', attemptId, () =>
+      this.jobs.cancelAutoSubmit(attemptId),
+    );
     await this.prisma.auditLog.create({
       data: {
         actorId: studentId,
