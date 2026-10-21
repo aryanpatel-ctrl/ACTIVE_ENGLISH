@@ -469,3 +469,69 @@ describe('attempt page: retrying and ordering saves', () => {
     expect(status()).toBe('Saved');
   });
 });
+
+describe('attempt page: device clock that is wrong', () => {
+  const MIN = 60_000;
+  const deadlineMs = () => Date.parse(h.exam.current.serverDeadline);
+
+  it('shows the full time when the device clock is 10 minutes behind the server', async () => {
+    // The server's clock reads 10 minutes ahead of this device's, so a deadline
+    // "1 hour from server-now" is 70 minutes away by the device's clock.
+    const serverDeadline = new Date(Date.now() + 10 * MIN + 60 * MIN).toISOString();
+    h.api.heartbeatAttempt.mockResolvedValue({ ok: true, serverNow: new Date(Date.now() + 10 * MIN).toISOString() });
+    await mount({ ...readingAttempt, serverDeadline });
+
+    const remaining = deadlineMs() - Date.now();
+    expect(Math.abs(remaining - 60 * MIN)).toBeLessThan(2_000);
+  });
+
+  it('shows the full time when the device clock is 10 minutes ahead of the server', async () => {
+    const serverDeadline = new Date(Date.now() - 10 * MIN + 60 * MIN).toISOString();
+    h.api.heartbeatAttempt.mockResolvedValue({ ok: true, serverNow: new Date(Date.now() - 10 * MIN).toISOString() });
+    await mount({ ...readingAttempt, serverDeadline });
+
+    const remaining = deadlineMs() - Date.now();
+    expect(Math.abs(remaining - 60 * MIN)).toBeLessThan(2_000);
+  });
+
+  it('also learns the offset from the status poll', async () => {
+    const serverDeadline = new Date(Date.now() + 5 * MIN + 60 * MIN).toISOString();
+    h.api.heartbeatAttempt.mockResolvedValue({ ok: true }); // no server time here
+    // The server's clock keeps running, so its "now" is read when the poll is answered.
+    h.api.getAttemptRemaining.mockImplementation(async () => ({
+      status: 'in_progress',
+      serverDeadline,
+      serverNow: new Date(Date.now() + 5 * MIN).toISOString(),
+    }));
+    await mount({ ...readingAttempt, serverDeadline });
+    expect(Math.abs(deadlineMs() - Date.now() - 65 * MIN)).toBeLessThan(2_000); // not corrected yet
+
+    await tick(15_000); // the poll runs
+
+    expect(Math.abs(deadlineMs() - Date.now() - (60 * MIN - 15_000))).toBeLessThan(2_000);
+  });
+
+  it('leaves the deadline alone when the clocks agree', async () => {
+    const serverDeadline = new Date(Date.now() + 60 * MIN).toISOString();
+    h.api.heartbeatAttempt.mockResolvedValue({ ok: true, serverNow: new Date(Date.now() + 200).toISOString() });
+    await mount({ ...readingAttempt, serverDeadline });
+
+    expect(h.exam.current.serverDeadline).toBe(serverDeadline);
+  });
+
+  it('ignores a missing or garbled server time', async () => {
+    const serverDeadline = new Date(Date.now() + 60 * MIN).toISOString();
+    h.api.heartbeatAttempt.mockResolvedValue({ ok: true, serverNow: 'not a date' });
+    await mount({ ...readingAttempt, serverDeadline });
+
+    expect(h.exam.current.serverDeadline).toBe(serverDeadline);
+  });
+
+  it('applies the correction to the writing exam too', async () => {
+    const serverDeadline = new Date(Date.now() + 10 * MIN + 60 * MIN).toISOString();
+    h.api.heartbeatAttempt.mockResolvedValue({ ok: true, serverNow: new Date(Date.now() + 10 * MIN).toISOString() });
+    await mount({ ...writingAttempt, serverDeadline });
+
+    expect(Math.abs(Date.parse(h.writing.current.serverDeadline) - Date.now() - 60 * MIN)).toBeLessThan(2_000);
+  });
+});

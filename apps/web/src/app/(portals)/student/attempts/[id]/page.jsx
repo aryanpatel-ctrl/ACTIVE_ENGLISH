@@ -22,6 +22,18 @@ import { useAttemptIntegrity } from '@/hooks/useAttemptIntegrity';
 const RETRY_MIN_MS = 2_000;
 const RETRY_MAX_MS = 15_000;
 
+/**
+ * The deadline is the server's clock; the layouts count down against this device's
+ * clock. A device that is minutes off therefore got too much or too little time.
+ * The server tells us its own time with each heartbeat and poll, so shift the
+ * deadline by the difference.
+ */
+function toLocalDeadline(deadline, skewMs) {
+  if (!deadline || !skewMs) return deadline;
+  const t = new Date(deadline).getTime();
+  return Number.isFinite(t) ? new Date(t - skewMs).toISOString() : deadline;
+}
+
 function isWritingSkill(skill) {
   return skill === 'writing' || skill === 'writing_task1' || skill === 'writing_task2';
 }
@@ -36,6 +48,15 @@ export default function StudentAttemptPage() {
   const [saveStatus, setSaveStatus] = useState('');
   const [result, setResult] = useState(null);
   const [deadline, setDeadline] = useState(null);
+  // server time minus this device's time, in milliseconds
+  const [clockSkewMs, setClockSkewMs] = useState(0);
+  const noteServerTime = useCallback((serverNow) => {
+    const serverMs = Date.parse(serverNow);
+    if (!Number.isFinite(serverMs)) return;
+    const skew = serverMs - Date.now();
+    // Network delay jitters this by a few hundred ms; only act on a real change.
+    setClockSkewMs((previous) => (Math.abs(skew - previous) > 750 ? skew : previous));
+  }, []);
   const pendingRef = useRef({});
   // Unsaved essay text per task. A single slot let a failed Task 1 save be
   // replaced by Task 2, and a failed save overwrite text typed in the meantime.
@@ -230,6 +251,7 @@ export default function StudentAttemptPage() {
     const id = setInterval(async () => {
       try {
         const remaining = await getAttemptRemaining(attemptId);
+        noteServerTime(remaining.serverNow);
         setDeadline(remaining.serverDeadline);
         if (remaining.status !== 'in_progress') {
           const data = await getAttempt(attemptId);
@@ -248,14 +270,16 @@ export default function StudentAttemptPage() {
       }
     }, 15000);
     return () => clearInterval(id);
-  }, [attemptId, attempt?.status, result]);
+  }, [attemptId, attempt?.status, result, noteServerTime]);
 
   useEffect(() => {
     if (!attemptId || result || attempt?.status !== 'in_progress') return undefined;
-    void heartbeatAttempt(attemptId).catch(() => {});
-    const id = setInterval(() => {
-      void heartbeatAttempt(attemptId).catch(() => {});
-    }, 20_000);
+    const beat = () =>
+      void heartbeatAttempt(attemptId)
+        .then((reply) => noteServerTime(reply?.serverNow))
+        .catch(() => {});
+    beat();
+    const id = setInterval(beat, 20_000);
 
     function onPageHide() {
       if (submittedRef.current) return;
@@ -274,7 +298,7 @@ export default function StudentAttemptPage() {
         beaconLeaveAttempt(attemptId);
       }, 750);
     };
-  }, [attemptId, attempt?.status, result]);
+  }, [attemptId, attempt?.status, result, noteServerTime]);
 
   useEffect(() => {
     if (leaveTimerRef.current) {
@@ -386,7 +410,7 @@ export default function StudentAttemptPage() {
         paperTitle={paper.title}
         writingPrompts={paper.writingPrompts ?? (paper.writingPrompt ? [paper.writingPrompt] : [])}
         initialEssays={attempt.essays ?? { task1: attempt.essayText || '', task2: '' }}
-        serverDeadline={deadline || attempt.serverDeadline}
+        serverDeadline={toLocalDeadline(deadline || attempt.serverDeadline, clockSkewMs)}
         onEssayChange={locked ? null : handleEssayChange}
         onBeforeTaskChange={locked ? null : handleBeforeTaskChange}
         onSubmitAttempt={locked ? null : handleSubmit}
@@ -409,7 +433,7 @@ export default function StudentAttemptPage() {
         question: row.question,
       }))}
       initialAnswers={attempt.answers}
-      serverDeadline={deadline || attempt.serverDeadline}
+      serverDeadline={toLocalDeadline(deadline || attempt.serverDeadline, clockSkewMs)}
       startedAt={attempt.startedAt}
       submittedAt={attempt.submittedAt || result?.submittedAt}
       onAnswerChange={locked ? null : handleAnswerChange}
