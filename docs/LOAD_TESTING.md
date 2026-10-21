@@ -166,6 +166,10 @@ deadline until the worker had finalized them all:
 |---|---|---|---|
 | 500 | **10.4s after the deadline** | 5.0s | 9.9s |
 
+After Phase 1 (atomic close, 2026-10-22), same test: **9.2s** for the last of 500
+(median 4.83s, p95 8.81s) with exactly one `attempt.auto_submit` audit per attempt
+(500 distinct of 500). No regression; the tail is slightly shorter.
+
 The worker runs with the default concurrency of 1 inside the API process, so
 simultaneous deadlines are finalized one after another (~20ms each here). This
 paper has one question; a real 40-question paper does more grading work per
