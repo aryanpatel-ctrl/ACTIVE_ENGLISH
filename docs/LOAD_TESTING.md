@@ -121,3 +121,54 @@ staging for numbers you can plan capacity with.
 
 Before the first real mock, after any change to throttling, authentication or
 the attempt lifecycle, and whenever expected concurrent students grows.
+
+---
+
+## Phase 0 baseline (2026-10-21)
+
+"Before" numbers for `docs/IMPROVEMENT_PLAN.md`. Re-run the same way after
+Phase 2 and Phase 5 and compare. Same caveat as above: one laptop runs the API,
+Postgres 18 (Docker) and the load generator, so treat these as relative.
+
+Setup: fresh throwaway database, 1,500 students assigned to one live mock, one
+single-question reading paper, API run from the compiled `dist`, sessions minted
+with `--users/--secret`, concurrency 200, Redis disabled.
+
+| phase | n | ok | fail | p50 | p95 | p99 | max |
+|---|---|---|---|---|---|---|---|
+| `POST /attempts/start` | 1500 | 1500 | 0 | 499ms | 846ms | 872ms | 922ms |
+| `PUT /attempts/:id/answers` | 1500 | 1500 | 0 | 296ms | 363ms | 438ms | 625ms |
+| `POST /attempts/:id/submit` | 1500 | 1500 | 0 | 606ms | 678ms | 688ms | 758ms |
+
+Whole journey: **11.0s wall clock, 0 errors, 1,500 attempts submitted.**
+
+### Auto-submit tail (Redis + BullMQ enabled)
+
+500 attempts started through the API, then every `server_deadline` moved to the
+same instant and each BullMQ delayed job moved with it. Measured from the shared
+deadline until the worker had finalized them all:
+
+| attempts | last one finalized | median | p95 |
+|---|---|---|---|
+| 500 | **10.4s after the deadline** | 5.0s | 9.9s |
+
+The worker runs with the default concurrency of 1 inside the API process, so
+simultaneous deadlines are finalized one after another (~20ms each here). This
+paper has one question; a real 40-question paper does more grading work per
+attempt, so the real tail will be longer. Until it is finalized an attempt still
+reads as `in_progress`. This is the number plan items 2.2 and 5.6 should improve.
+
+### Notes for re-running
+
+- `scripts/load-test-mock-launch.mjs` used to default to paper/mock ids that are
+  not valid UUIDs, so the API rejected every start with 400. The defaults are now
+  valid v4-format ids; seed the paper and mock with those ids, or pass
+  `--paper`/`--mock`.
+- Launch the API from a directory that has no `.env`. With
+  `NODE_ENV=development` and a `.env` in the working directory, a `PORT` and
+  `REDIS_URL` passed in the environment were ignored (the server tried port 4000
+  and connected to the `.env` Redis). Use an isolated database and, for the
+  auto-submit measurement, an isolated Redis so a developer's own API cannot
+  consume the jobs.
+- Never point the script at a database that holds real data: it creates and
+  submits thousands of attempts.
