@@ -44,6 +44,26 @@ Goal: make the later phases safe. Nothing user-visible changes.
 
 Exit criteria: CI green; new tests that expose known bugs are tracked (skipped with a link to the phase that fixes them).
 
+### Phase 0 status — done (2026-10-21)
+
+Delivered on branch `chore/phase-0-safety-net`. Known bugs are pinned with `it.fails` tests that
+name the plan item that fixes them ("[KNOWN BUG -> plan X.Y]"); fixing one turns its test red, and
+the fix commit then changes `it.fails` to `it`. 16 such tests exist today (10 API, 6 web).
+
+| Item | Where |
+|---|---|
+| 0.1 | `packages/shared/src/{answer-match,grading.characterization,ptp-mapper}.test.ts` |
+| 0.2 | `apps/api/test/attempts.integrity-and-races.spec.ts` |
+| 0.3 | `apps/api/test/rbac-matrix.spec.ts` (static) and `apps/api/test/e2e/rbac-http.spec.ts` (real HTTP) |
+| 0.4 | `apps/api/test/guards-and-config.spec.ts` |
+| 0.5 | `attempts.integrity-and-races.spec.ts`, `faculty.races.spec.ts` (helper: `delayed-prisma.ts`) |
+| 0.6 | `apps/web/test/{exam-deadline,auth-client.refresh,AttemptPage.autosave}.spec.jsx` |
+| 0.7 | `apps/web/e2e/` + `apps/web/playwright.config.mjs` (`npm run test:e2e -w @ielts/web`) |
+| 0.8 | `docs/LOAD_TESTING.md` ("Phase 0 baseline") |
+
+Not done: the browser test is not wired into CI yet. Open a pull request first so CI runs, then add
+a job (`npx playwright install chromium`, `CI=1`).
+
 ---
 
 ## Phase 1 — Exam integrity (highest priority correctness/security)

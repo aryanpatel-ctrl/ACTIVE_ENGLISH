@@ -142,6 +142,20 @@ with `--users/--secret`, concurrency 200, Redis disabled.
 
 Whole journey: **11.0s wall clock, 0 errors, 1,500 attempts submitted.**
 
+### Heartbeat (`POST /attempts/:id/heartbeat`)
+
+The browser sends one every 20 seconds, so ~500 test-takers is only ~25 requests
+per second. Measured with the 1,500 attempts above started and three heartbeats
+each (4,500 requests per row), same single-laptop setup:
+
+| load | ok | p50 | p95 | p99 | max |
+|---|---|---|---|---|---|
+| concurrency 25 (about the real steady rate) | 4500/4500 | 25ms | 36ms | 41ms | 51ms |
+| concurrency 200 (burst) | 4500/4500 | 157ms | 216ms | 1362ms | 1399ms |
+
+Each heartbeat costs three queries (see plan item 5.3), which is cheap at the real
+rate but is what the burst row is paying for.
+
 ### Auto-submit tail (Redis + BullMQ enabled)
 
 500 attempts started through the API, then every `server_deadline` moved to the

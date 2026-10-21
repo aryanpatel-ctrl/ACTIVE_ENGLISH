@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AttemptsService } from '../src/attempts/attempts.service';
 import { seedMock, seedReadingPaper, truncateAll } from './fixtures';
+import { sleep, withDelayedReads as delayReads } from './delayed-prisma';
 import { resolveTestDatabaseUrl } from './test-db';
 
 /**
@@ -35,42 +36,6 @@ const faculty = {
     calls.writingSubmissions.push(id);
   },
 };
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * Wraps prisma so selected reads resolve late. That widens the window between
- * "read state" and "write state" so a race reproduces every run instead of
- * once in a thousand, without touching production code.
- */
-function withDelayedReads(
-  delays: Array<{ model: string; method: string; ms: number; when?: (args: any) => boolean }>,
-) {
-  const wrapModel = (name: string, model: any) =>
-    new Proxy(model, {
-      get(target, prop) {
-        const value = Reflect.get(target, prop);
-        if (typeof value !== 'function') return value;
-        const rule = delays.find((d) => d.model === name && d.method === String(prop));
-        if (!rule) return value.bind(target);
-        return async (args: any) => {
-          const result = await value.call(target, args);
-          if (!rule.when || rule.when(args)) await sleep(rule.ms);
-          return result;
-        };
-      },
-    });
-
-  return new Proxy(prisma as any, {
-    get(target, prop) {
-      const value = Reflect.get(target, prop);
-      if (typeof prop === 'string' && delays.some((d) => d.model === prop)) {
-        return wrapModel(prop, value);
-      }
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
-}
 
 function makeService(db: unknown = prisma) {
   return new AttemptsService(db as never, redis as never, jobs as never, faculty as never);
@@ -229,7 +194,7 @@ describe('concurrent finalize (double submit / submit vs auto-submit)', () => {
    */
   const slowFinalizeReads = () =>
     makeService(
-      withDelayedReads([
+      delayReads(prisma, [
         {
           model: 'testAttempt',
           method: 'findUnique',
@@ -286,6 +251,58 @@ describe('concurrent finalize (double submit / submit vs auto-submit)', () => {
   });
 });
 
+describe('auto-submit job racing the student', () => {
+  // The deadline passes while the student is clicking Submit, so the BullMQ job
+  // and the request both finalize the same attempt.
+  it.fails('[KNOWN BUG -> plan 1.5] finalizes once when the job and a submit collide', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+    await prisma.testAttempt.update({
+      where: { id: attempt.id },
+      data: { serverDeadline: new Date(Date.now() - 1000) },
+    });
+    const slow = makeService(
+      delayReads(prisma, [
+        {
+          model: 'testAttempt',
+          method: 'findUnique',
+          ms: 200,
+          when: (args) => Boolean(args?.include?.answers && args?.include?.paper),
+        },
+      ]),
+    );
+
+    await Promise.allSettled([
+      slow.autoSubmitExpired(attempt.id),
+      slow.submit(studentId, attempt.id),
+    ]);
+
+    const audits = await prisma.auditLog.count({
+      where: { target: attempt.id, action: { in: ['attempt.submit', 'attempt.auto_submit'] } },
+    });
+    expect(audits).toBe(1);
+  });
+
+  it('a lone auto-submit after the deadline finalizes exactly once (baseline)', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+    await prisma.testAttempt.update({
+      where: { id: attempt.id },
+      data: { serverDeadline: new Date(Date.now() - 1000) },
+    });
+
+    await service.autoSubmitExpired(attempt.id);
+    await service.autoSubmitExpired(attempt.id); // a duplicate job delivered later is a no-op
+
+    const row = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    expect(row.status).toBe('auto_submitted');
+    const audits = await prisma.auditLog.count({
+      where: { target: attempt.id, action: 'attempt.auto_submit' },
+    });
+    expect(audits).toBe(1);
+  });
+});
+
 describe('autosave racing with finalize', () => {
   // autosave passes the "is it open?" check, the attempt is then graded and
   // closed, and the late autosave still writes an answer row afterwards.
@@ -294,7 +311,7 @@ describe('autosave racing with finalize', () => {
     const attempt = await service.start(studentId, { paperId: readingPaperId });
 
     const slowAutosave = makeService(
-      withDelayedReads([{ model: 'paperQuestion', method: 'findMany', ms: 300 }]),
+      delayReads(prisma, [{ model: 'paperQuestion', method: 'findMany', ms: 300 }]),
     );
 
     const saving = slowAutosave.autosave(studentId, attempt.id, {
