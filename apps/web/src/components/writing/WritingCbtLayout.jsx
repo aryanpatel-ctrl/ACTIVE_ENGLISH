@@ -220,6 +220,26 @@ export default function WritingCbtLayout({
     }
   };
 
+  // When the clock runs out the essay locks and is submitted for the student,
+  // the same way the reading and listening screens already do. Without this the
+  // box stayed editable until the next status poll, and anything typed in that
+  // gap was refused by the server and lost. It fires once: if it fails (for
+  // example offline) the server closes the attempt itself shortly after, the
+  // poll shows the result, and the Submit button still works meanwhile.
+  const timeUp = Boolean(serverDeadline) && secondsLeft <= 0;
+  const deadlineSubmitStartedRef = useRef(false);
+  useEffect(() => {
+    if (!timeUp || readOnly || submitted || typeof onSubmitAttempt !== 'function') return;
+    if (deadlineSubmitStartedRef.current) return;
+    deadlineSubmitStartedRef.current = true;
+    setConfirmOpen(false);
+    setSubmitting(true);
+    Promise.resolve()
+      .then(() => onSubmitAttempt())
+      .catch(() => undefined)
+      .finally(() => setSubmitting(false));
+  }, [timeUp, readOnly, submitted, onSubmitAttempt]);
+
   const handleRetake = async () => {
     if (!onRetake || retaking) return;
     setRetaking(true);
@@ -416,7 +436,7 @@ export default function WritingCbtLayout({
               onCopy={blockClipboard('copy_attempt')}
               onCut={blockClipboard('copy_attempt', { cut: true })}
               onPaste={blockClipboard('paste_attempt')}
-              readOnly={readOnly || submitted}
+              readOnly={readOnly || submitted || timeUp}
               placeholder={`Enter your Part ${partNumber} answer…`}
               spellCheck={false}
             />

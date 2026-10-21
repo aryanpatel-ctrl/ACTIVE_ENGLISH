@@ -125,7 +125,7 @@ describe('writing shell at the deadline', () => {
     expect(area.readOnly).toBe(false);
   });
 
-  it.fails('[KNOWN BUG -> plan 2.8] submits automatically once the deadline passes', async () => {
+  it('submits automatically once the deadline passes', async () => {
     const p = props();
     render(<WritingCbtLayout {...p} />);
 
@@ -134,11 +134,54 @@ describe('writing shell at the deadline', () => {
     expect(p.onSubmitAttempt).toHaveBeenCalled();
   });
 
-  it.fails('[KNOWN BUG -> plan 2.8] locks the essay once the deadline passes', async () => {
+  it('locks the essay once the deadline passes', async () => {
     const { container } = render(<WritingCbtLayout {...props()} />);
 
     await tick(7000);
 
     expect(container.querySelector('textarea').readOnly).toBe(true);
+  });
+
+  it('submits exactly once even though the screen keeps re-rendering', async () => {
+    const p = props();
+    const { rerender } = render(<WritingCbtLayout {...p} />);
+
+    await tick(7000);
+    // The page hands a new callback on every render; that must not re-fire the submit.
+    rerender(<WritingCbtLayout {...p} onSubmitAttempt={(...a) => p.onSubmitAttempt(...a)} />);
+    rerender(<WritingCbtLayout {...p} onSubmitAttempt={(...a) => p.onSubmitAttempt(...a)} />);
+    await tick(5000);
+
+    expect(p.onSubmitAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not submit or lock a read-only (review) screen', async () => {
+    const p = props({ readOnly: true });
+    const { container } = render(<WritingCbtLayout {...p} />);
+
+    await tick(10_000);
+
+    expect(p.onSubmitAttempt).not.toHaveBeenCalled();
+  });
+
+  it('closes an open confirmation dialog when time runs out', async () => {
+    const p = props();
+    render(<WritingCbtLayout {...p} />);
+    await act(async () => {
+      document.querySelector('#ielts-reading-test-submit-button')?.click();
+    });
+
+    await tick(7000);
+
+    expect(p.onSubmitAttempt).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toMatch(/Submit writing test\?/);
+  });
+
+  it('still lets the student type until the very end', async () => {
+    const { container } = render(<WritingCbtLayout {...props({ serverDeadline: deadlineIn(30) })} />);
+
+    await tick(25_000);
+
+    expect(container.querySelector('textarea').readOnly).toBe(false);
   });
 });
