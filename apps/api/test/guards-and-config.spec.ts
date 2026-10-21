@@ -168,12 +168,10 @@ describe('RolesGuard', () => {
     expect(g.canActivate(withUser('student'))).toBe(false);
   });
 
-  // KNOWN ISSUE -> plan item 1.2: fail-open. A controller with no @Roles is
-  // open to every signed-in user (and the guard even lets a missing user pass).
-  it('KNOWN ISSUE: allows everyone when no roles are declared', () => {
-    expect(guardWith(undefined).canActivate(withUser('student'))).toBe(true);
-    expect(guardWith([]).canActivate(withUser('student'))).toBe(true);
-    expect(guardWith(undefined).canActivate(withUser())).toBe(true);
+  it('denies when no roles are declared (fails closed)', () => {
+    expect(guardWith(undefined).canActivate(withUser('student'))).toBe(false);
+    expect(guardWith([]).canActivate(withUser('admin'))).toBe(false);
+    expect(guardWith(undefined).canActivate(withUser())).toBe(false);
   });
 });
 
