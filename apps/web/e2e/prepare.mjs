@@ -87,9 +87,34 @@ await prisma.paperQuestion.create({
   data: { paperId, questionId, sectionId, orderIndex: 1 },
 });
 
+// A reviewer, so a submitted writing paper has someone to be assigned to.
+const facultyId = randomUUID();
+await prisma.user.create({
+  data: {
+    id: facultyId,
+    email: 'e2e-faculty@test.local',
+    passwordHash: await argon2.hash('E2e-Faculty-123!'),
+    fullName: 'E2E Faculty',
+    role: 'faculty',
+    status: 'active',
+  },
+});
+
+// A combined Writing paper: Task 1 and Task 2.
+const writingPaperId = randomUUID();
+await prisma.paper.create({
+  data: { id: writingPaperId, skill: 'writing', title: 'E2E Writing Paper', status: 'published' },
+});
+await prisma.writingPrompt.createMany({
+  data: [
+    { paperId: writingPaperId, taskType: 'task1', promptText: 'Describe the chart.', minWordCount: 150 },
+    { paperId: writingPaperId, taskType: 'task2', promptText: 'Discuss both views.', minWordCount: 250 },
+  ],
+});
+
 writeFileSync(
   new URL('./.seed.json', import.meta.url),
-  JSON.stringify({ email, password, paperId, questionId }, null, 2),
+  JSON.stringify({ email, password, paperId, questionId, writingPaperId, facultyId }, null, 2),
 );
 await prisma.$disconnect();
 console.log(`e2e seed ready in "${name}"`);

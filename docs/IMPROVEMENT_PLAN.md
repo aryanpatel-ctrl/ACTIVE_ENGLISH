@@ -103,6 +103,13 @@ normal test, and the new tests were checked to FAIL on the previous code.
 | 1.9 | Done for atomic claim and score. Visibility rules were **left as they are on purpose**: pending work is a shared pool other reviewers may view and pick up. Weighting Task 2 double stays in Phase 3 (3.6). |
 | 1.10 | Done. AI replies are validated and clamped before storing; failures are recorded as `failed`; each provider reports its own name (Gemini results were stored as "openai"). |
 
+Verification after the fixes (2026-10-22): the scrubber was run over all 957 real passages and 336 real
+listening parts in the local database (0 differ, 0 newly failing) — this caught a bug the synthetic tests
+missed; 24 real published papers / 438 real questions were sat through the new close path and match the plain
+grader exactly; the auto-submit tail was re-measured with Redis (9.2s, one audit per attempt); and a browser
+test now covers the writing exam end to end. Not yet done: the same real-data check against the Azure/production
+content, CI, and a manual click-through of the admin and faculty screens.
+
 Measured cost (1,500-student load test, same setup as the Phase 0 baseline): 0 errors, all 1,500 attempts
 submitted with exactly one submit audit each. Submit p50 606ms -> 731ms (p95 678ms -> 809ms) because
 grading now runs inside one held transaction; plan item 5.5 (bulk answer update) should win that back.
