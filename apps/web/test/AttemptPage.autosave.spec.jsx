@@ -187,7 +187,7 @@ describe('attempt page: answer autosave', () => {
     expect(last).toEqual([{ questionId: 'q1', studentAnswer: answer('B') }]);
   });
 
-  it.fails('[KNOWN BUG -> plan 2.9] retries a failed save on its own, without another edit', async () => {
+  it('retries a failed save on its own, without another edit', async () => {
     h.api.autosaveAttemptAnswers.mockRejectedValueOnce(new Error('Network down'));
     await mount();
     act(() => h.exam.current.onAnswerChange('q1', answer('A')));
@@ -327,7 +327,7 @@ describe('attempt page: essay autosave (writing)', () => {
     );
   });
 
-  it.fails('[KNOWN BUG -> plan 2.9] a failed save does not overwrite newer typing', async () => {
+  it('a failed essay save does not overwrite newer typing', async () => {
     let rejectFirst;
     h.api.autosaveAttemptEssay.mockImplementationOnce(
       () => new Promise((_, reject) => { rejectFirst = reject; }),
@@ -345,7 +345,7 @@ describe('attempt page: essay autosave (writing)', () => {
     expect(last[2]).toBe('first draft plus newer words');
   });
 
-  it.fails('[KNOWN BUG -> plan 2.9] a failed Task 1 save is not dropped when Task 2 is edited', async () => {
+  it('a failed Task 1 save is not dropped when Task 2 is edited', async () => {
     h.api.autosaveAttemptEssay.mockRejectedValue(new Error('Network down'));
     await mount(writingAttempt);
     type('task1', 'task one text');
@@ -362,5 +362,110 @@ describe('attempt page: essay autosave (writing)', () => {
       .filter((c, i) => i >= 2)
       .map((c) => c[2]);
     expect(sentTexts).toContain('task one text');
+  });
+});
+
+describe('attempt page: retrying and ordering saves', () => {
+  it('waits longer between repeated failures (2s, then 4s)', async () => {
+    h.api.autosaveAttemptAnswers.mockRejectedValue(new Error('Network down'));
+    await mount();
+    act(() => h.exam.current.onAnswerChange('q1', answer('A')));
+    // t=800ms: the debounce fires, the first try fails
+    await tick(900);
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(1);
+
+    await tick(1_850); // t=2750ms: the 2s retry (due at 2800) has not fired yet
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(1);
+    await tick(100); // t=2850ms: second try, which also fails
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(2);
+
+    await tick(3_900); // t=6750ms: the 4s retry (due at 6800) has not fired yet
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(2);
+    await tick(200); // t=6950ms: third try
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops retrying once a save gets through, and resends exactly what was pending', async () => {
+    h.api.autosaveAttemptAnswers.mockRejectedValueOnce(new Error('Network down'));
+    await mount();
+    act(() => h.exam.current.onAnswerChange('q1', answer('A')));
+    await tick(900);
+    await tick(2_100); // the retry succeeds
+
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(2);
+    expect(h.api.autosaveAttemptAnswers.mock.calls[1][1]).toEqual([
+      { questionId: 'q1', studentAnswer: answer('A') },
+    ]);
+    expect(status()).toBe('Saved');
+
+    await tick(60_000);
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(2); // nothing left to send
+  });
+
+  it('does not retry while offline, and sends as soon as the connection returns', async () => {
+    h.api.autosaveAttemptAnswers.mockRejectedValueOnce(new Error('Network down'));
+    await mount();
+    act(() => h.exam.current.onAnswerChange('q1', answer('A')));
+    await tick(900);
+    act(() => setOnline(false));
+    await tick(10_000);
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(1);
+
+    act(() => setOnline(true));
+    await tick(0);
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops retrying when the page is closed', async () => {
+    h.api.autosaveAttemptAnswers.mockRejectedValue(new Error('Network down'));
+    const { unmount } = (await mount(), { unmount: () => cleanup() });
+    act(() => h.exam.current.onAnswerChange('q1', answer('A')));
+    await tick(900);
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(1);
+
+    unmount();
+    await tick(60_000);
+
+    expect(h.api.autosaveAttemptAnswers).toHaveBeenCalledTimes(1);
+  });
+
+  it('never has two answer saves in flight at once, so an older one cannot land last', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const order = [];
+    h.api.autosaveAttemptAnswers.mockImplementation(async (_id, payload) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      order.push(payload[0].studentAnswer.selected_option_id);
+      await new Promise((r) => setTimeout(r, 500));
+      inFlight -= 1;
+      return {};
+    });
+    await mount();
+    act(() => h.exam.current.onAnswerChange('q1', answer('A')));
+    await tick(850); // first request starts
+    act(() => h.exam.current.onAnswerChange('q1', answer('B'))); // typed while A is in flight
+    await tick(850); // second flush fires while A is still in flight
+    await tick(2_000);
+
+    expect(maxInFlight).toBe(1);
+    expect(order).toEqual(['A', 'B']); // sent in the order they were made
+  });
+
+  it('keeps Task 1 and Task 2 pending separately and saves both in one go', async () => {
+    h.api.autosaveAttemptEssay.mockRejectedValue(new Error('Network down'));
+    await mount(writingAttempt);
+    act(() => h.writing.current.onEssayChange('task1', 'one', 1));
+    await tick(900);
+    act(() => h.writing.current.onEssayChange('task2', 'two', 1));
+    await tick(900);
+
+    h.api.autosaveAttemptEssay.mockReset();
+    h.api.autosaveAttemptEssay.mockResolvedValue({});
+    await tick(15_000); // the automatic retry
+
+    const sent = h.api.autosaveAttemptEssay.mock.calls.map((c) => [c[1], c[2]]);
+    expect(sent).toEqual(expect.arrayContaining([['task1', 'one'], ['task2', 'two']]));
+    expect(status()).toBe('Saved');
   });
 });

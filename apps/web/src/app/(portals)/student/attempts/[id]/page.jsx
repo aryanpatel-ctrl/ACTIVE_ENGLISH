@@ -19,6 +19,9 @@ import {
 } from '@/lib/auth-client';
 import { useAttemptIntegrity } from '@/hooks/useAttemptIntegrity';
 
+const RETRY_MIN_MS = 2_000;
+const RETRY_MAX_MS = 15_000;
+
 function isWritingSkill(skill) {
   return skill === 'writing' || skill === 'writing_task1' || skill === 'writing_task2';
 }
@@ -34,7 +37,15 @@ export default function StudentAttemptPage() {
   const [result, setResult] = useState(null);
   const [deadline, setDeadline] = useState(null);
   const pendingRef = useRef({});
-  const essayPendingRef = useRef(null);
+  // Unsaved essay text per task. A single slot let a failed Task 1 save be
+  // replaced by Task 2, and a failed save overwrite text typed in the meantime.
+  const essayPendingRef = useRef({});
+  // Saves go out one at a time so an older request can never land after a newer one.
+  const answersChainRef = useRef(Promise.resolve());
+  const essayChainRef = useRef(Promise.resolve());
+  const retryTimerRef = useRef(null);
+  const retryDelayRef = useRef(RETRY_MIN_MS);
+  const flushAllRef = useRef(() => {});
   const flushTimerRef = useRef(null);
   const onlineRef = useRef(true);
   const submittedRef = useRef(false);
@@ -44,57 +55,105 @@ export default function StudentAttemptPage() {
     Boolean(attemptId) && attempt?.status === 'in_progress' && !result;
   useAttemptIntegrity(attemptId, integrityEnabled);
 
-  const flushAnswers = useCallback(async () => {
-    const entries = Object.entries(pendingRef.current);
-    if (!entries.length || !attemptId) return;
-    if (!onlineRef.current) {
-      setSaveStatus('Offline — reconnect to save');
-      return;
-    }
+  /** After a failed save, try again on our own (2s, 4s, ... up to 15s) without waiting for another edit. */
+  const scheduleRetry = useCallback(() => {
+    if (retryTimerRef.current || submittedRef.current) return;
+    const delay = retryDelayRef.current;
+    retryDelayRef.current = Math.min(delay * 2, RETRY_MAX_MS);
+    retryTimerRef.current = setTimeout(() => {
+      retryTimerRef.current = null;
+      flushAllRef.current();
+    }, delay);
+  }, []);
 
-    const payload = entries.map(([questionId, studentAnswer]) => ({
-      questionId,
-      studentAnswer,
-    }));
-    pendingRef.current = {};
-    setSaveStatus('Saving…');
-    try {
-      const saved = await autosaveAttemptAnswers(attemptId, payload);
-      setSaveStatus("Saved");
-      if (saved.serverDeadline) setDeadline(saved.serverDeadline);
-    } catch (err) {
-      for (const [questionId, studentAnswer] of entries) {
-        if (!pendingRef.current[questionId]) {
-          pendingRef.current[questionId] = studentAnswer;
+  const noteSaveSucceeded = useCallback(() => {
+    retryDelayRef.current = RETRY_MIN_MS;
+  }, []);
+
+  const flushAnswers = useCallback(() => {
+    const run = async () => {
+      const entries = Object.entries(pendingRef.current);
+      if (!entries.length || !attemptId) return;
+      if (!onlineRef.current) {
+        setSaveStatus('Offline — reconnect to save');
+        return;
+      }
+
+      const payload = entries.map(([questionId, studentAnswer]) => ({
+        questionId,
+        studentAnswer,
+      }));
+      pendingRef.current = {};
+      setSaveStatus('Saving…');
+      try {
+        const saved = await autosaveAttemptAnswers(attemptId, payload);
+        noteSaveSucceeded();
+        setSaveStatus("Saved");
+        if (saved.serverDeadline) setDeadline(saved.serverDeadline);
+      } catch (err) {
+        // Put the answers back, but never over a newer answer typed meanwhile.
+        for (const [questionId, studentAnswer] of entries) {
+          if (!pendingRef.current[questionId]) {
+            pendingRef.current[questionId] = studentAnswer;
+          }
+        }
+        setSaveStatus(err instanceof Error ? err.message : 'Save failed');
+        scheduleRetry();
+      }
+    };
+    const next = answersChainRef.current.then(run, run);
+    answersChainRef.current = next.catch(() => undefined);
+    return next;
+  }, [attemptId, noteSaveSucceeded, scheduleRetry]);
+
+  const flushEssay = useCallback(() => {
+    const run = async () => {
+      if (!attemptId) return;
+      const tasks = Object.entries(essayPendingRef.current);
+      if (!tasks.length) return;
+      if (!onlineRef.current) {
+        setSaveStatus('Offline — reconnect to save');
+        return;
+      }
+      essayPendingRef.current = {};
+      setSaveStatus('Saving…');
+      let failure = null;
+      for (const [taskType, pending] of tasks) {
+        try {
+          const saved = await autosaveAttemptEssay(
+            attemptId,
+            taskType,
+            pending.essayText,
+            pending.wordCount,
+          );
+          if (saved.serverDeadline) setDeadline(saved.serverDeadline);
+        } catch (err) {
+          // Keep it for the next try, unless that task was typed in again since.
+          if (!essayPendingRef.current[taskType]) {
+            essayPendingRef.current[taskType] = pending;
+          }
+          failure = err;
         }
       }
-      setSaveStatus(err instanceof Error ? err.message : 'Save failed');
-    }
-  }, [attemptId]);
+      if (failure) {
+        setSaveStatus(failure instanceof Error ? failure.message : 'Save failed');
+        scheduleRetry();
+      } else {
+        noteSaveSucceeded();
+        setSaveStatus("Saved");
+      }
+    };
+    const next = essayChainRef.current.then(run, run);
+    essayChainRef.current = next.catch(() => undefined);
+    return next;
+  }, [attemptId, noteSaveSucceeded, scheduleRetry]);
 
-  const flushEssay = useCallback(async () => {
-    if (!essayPendingRef.current || !attemptId) return;
-    if (!onlineRef.current) {
-      setSaveStatus('Offline — reconnect to save');
-      return;
-    }
-    const pending = essayPendingRef.current;
-    essayPendingRef.current = null;
-    setSaveStatus('Saving…');
-    try {
-      const saved = await autosaveAttemptEssay(
-        attemptId,
-        pending.taskType,
-        pending.essayText,
-        pending.wordCount,
-      );
-      setSaveStatus("Saved");
-      if (saved.serverDeadline) setDeadline(saved.serverDeadline);
-    } catch (err) {
-      essayPendingRef.current = pending;
-      setSaveStatus(err instanceof Error ? err.message : 'Save failed');
-    }
-  }, [attemptId]);
+  useEffect(() => {
+    flushAllRef.current = () => {
+      void flushAnswers();
+      void flushEssay();
+    };
+  }, [flushAnswers, flushEssay]);
 
   useEffect(() => {
     function onOnline() {
@@ -227,6 +286,7 @@ export default function StudentAttemptPage() {
   useEffect(
     () => () => {
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     },
     [],
   );
@@ -248,7 +308,7 @@ export default function StudentAttemptPage() {
   }, [flushEssay]);
 
   const handleEssayChange = (taskType, essayText, wordCount) => {
-    essayPendingRef.current = { taskType, essayText, wordCount };
+    essayPendingRef.current[taskType] = { essayText, wordCount };
     if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
     flushTimerRef.current = setTimeout(() => {
       void flushEssay();
