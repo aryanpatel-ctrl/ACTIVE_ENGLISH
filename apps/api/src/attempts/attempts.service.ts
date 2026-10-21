@@ -13,7 +13,15 @@ import {
   PaperSkill,
   Prisma,
 } from '@prisma/client';
-import { bandFromSkill, gradeQuestion, averageIeltsBands, safeParseQuestionPayload, studentAnswerSchema, scrubCmsBlocksForStudent } from '@ielts/shared';
+import {
+  bandFromSkill,
+  gradeQuestion,
+  averageIeltsBands,
+  safeParseQuestionPayload,
+  studentAnswerSchema,
+  scrubCmsBlocksForStudent,
+  type QuestionPayload,
+} from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { FacultyService } from '../faculty/faculty.service';
@@ -518,32 +526,28 @@ export class AttemptsService implements OnModuleInit {
       });
     }
 
-    if (prepared.length) {
-      await this.prisma.$transaction(
-        prepared.map((item) =>
-          this.prisma.answer.upsert({
-            where: {
-              attemptId_questionId: {
-                attemptId,
-                questionId: item.questionId,
-              },
-            },
-            create: {
-              attemptId,
-              questionId: item.questionId,
-              studentAnswer: item.studentAnswer,
-            },
-            update: {
-              studentAnswer: item.studentAnswer,
-            },
-          }),
-        ),
-      );
-    }
-
-    await this.prisma.testAttempt.update({
-      where: { id: attemptId },
-      data: { lastHeartbeatAt: new Date() },
+    // The guard takes the attempt's row lock for the whole transaction, so a
+    // save either lands before the attempt is closed (and is graded) or is
+    // refused — it can never slip in after grading.
+    await this.prisma.$transaction(async (tx) => {
+      const open = await tx.testAttempt.updateMany({
+        where: { id: attemptId, status: AttemptStatus.in_progress },
+        data: { lastHeartbeatAt: new Date() },
+      });
+      if (open.count === 0) {
+        throw new BadRequestException('Attempt is no longer open for answers');
+      }
+      for (const item of prepared) {
+        await tx.answer.upsert({
+          where: { attemptId_questionId: { attemptId, questionId: item.questionId } },
+          create: {
+            attemptId,
+            questionId: item.questionId,
+            studentAnswer: item.studentAnswer,
+          },
+          update: { studentAnswer: item.studentAnswer },
+        });
+      }
     });
 
     return {
@@ -571,17 +575,29 @@ export class AttemptsService implements OnModuleInit {
       throw new BadRequestException('Essay autosave is only for writing attempts');
     }
 
-    const essays = parseWritingEssays(attempt.essayText, paper.skill);
-    essays[dto.taskType] = dto.essayText;
-    const serialized = serializeWritingEssays(essays, paper.skill);
-
-    await this.prisma.testAttempt.update({
-      where: { id: attemptId },
-      data: {
-        essayText: serialized.essayText,
-        wordCount: serialized.wordCount,
-        lastHeartbeatAt: new Date(),
-      },
+    // Lock the row, then merge into the essay as it is *now*. Reading it before
+    // the lock lost a Task 1 save made at the same moment as a Task 2 save, and
+    // the lock also refuses a save that arrives after the attempt was closed.
+    const essays = await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ essay_text: string | null }>>`
+        SELECT essay_text FROM test_attempts
+        WHERE id = ${attemptId}::uuid AND status = 'in_progress'
+        FOR UPDATE`;
+      if (!rows.length) {
+        throw new BadRequestException('Attempt is no longer open for answers');
+      }
+      const merged = parseWritingEssays(rows[0].essay_text, paper.skill);
+      merged[dto.taskType] = dto.essayText;
+      const serialized = serializeWritingEssays(merged, paper.skill);
+      await tx.testAttempt.update({
+        where: { id: attemptId },
+        data: {
+          essayText: serialized.essayText,
+          wordCount: serialized.wordCount,
+          lastHeartbeatAt: new Date(),
+        },
+      });
+      return merged;
     });
 
     return {
@@ -667,6 +683,18 @@ export class AttemptsService implements OnModuleInit {
     await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
   }
 
+  /**
+   * Close an attempt exactly once.
+   *
+   * The attempt is claimed with a conditional update (`status = in_progress`),
+   * so when a submit, the auto-submit job and the lazy deadline check collide,
+   * exactly one of them wins; the others see the attempt already closed and
+   * just return it. Grading, writing-submission creation, the mock score and
+   * the audit row all happen in the winner's transaction, after the claim, so
+   * an answer saved just before the close is graded and nothing is half done.
+   * Redis cleanup and reviewer notifications run after the commit and can never
+   * undo a submission.
+   */
   private async finalizeAttempt(attemptId: string, status: AttemptStatus) {
     const attempt = await this.prisma.testAttempt.findUnique({
       where: { id: attemptId },
@@ -679,7 +707,6 @@ export class AttemptsService implements OnModuleInit {
             },
           },
         },
-        answers: true,
       },
     });
     if (!attempt) throw new NotFoundException('Attempt not found');
@@ -687,94 +714,142 @@ export class AttemptsService implements OnModuleInit {
       return this.getForStudent(attempt.studentId, attemptId);
     }
 
-    if (isWritingSkill(attempt.paper.skill)) {
-      const essays = parseWritingEssays(attempt.essayText, attempt.paper.skill);
-      const serialized = serializeWritingEssays(essays, attempt.paper.skill);
-      const submittedAt = new Date();
+    const writing = isWritingSkill(attempt.paper.skill);
+    const skill =
+      attempt.paper.skill === PaperSkill.listening ? 'listening' : 'reading';
 
-      await this.prisma.testAttempt.update({
-        where: { id: attemptId },
-        data: {
-          status,
-          wordCount: serialized.wordCount,
-          essayText: serialized.essayText,
-          submittedAt,
-          rawScore: null,
-          maxScore: null,
-          bandScore: null,
-        },
-      });
-
-      await this.redis.clearAttemptDeadline(attemptId);
-      await this.jobs.cancelAutoSubmit(attemptId);
-
-      if (attempt.mockTestId) {
-        await this.prisma.mockTestAssignment.updateMany({
-          where: {
-            mockTestId: attempt.mockTestId,
-            studentId: attempt.studentId,
-          },
-          data: {
-            status: 'in_progress',
-            writingReviewStatus: 'pending',
-          },
+    // Parse the question payloads once, outside the transaction.
+    const gradable = writing
+      ? []
+      : attempt.paper.paperQuestions.flatMap((pq) => {
+          const parsed = safeParseQuestionPayload(pq.question.payload);
+          if (!parsed.success) {
+            this.logger.warn(`Skipping unparseable question ${pq.questionId}`);
+            return [];
+          }
+          return [{ questionId: pq.questionId, payload: parsed.data }];
         });
-      }
 
-      try {
-        await this.faculty.createSubmissionsForAttempt(attemptId);
-      } catch (err) {
-        this.logger.error(
-          `Failed to enqueue writing review for attempt ${attemptId}`,
-          err instanceof Error ? err.stack : undefined,
-        );
-      }
+    const outcome = await this.prisma.$transaction(
+      async (tx) => {
+        const claimed = await tx.testAttempt.updateMany({
+          where: { id: attemptId, status: AttemptStatus.in_progress },
+          data: { status, submittedAt: new Date() },
+        });
+        if (claimed.count === 0) return null; // someone else closed it first
 
-      await this.prisma.auditLog.create({
-        data: {
-          actorId: attempt.studentId,
-          action:
-            status === AttemptStatus.auto_submitted
-              ? 'attempt.auto_submit'
-              : 'attempt.submit',
-          target: attemptId,
-          metadata: {
-            skill: attempt.paper.skill,
-            wordCount: serialized.wordCount,
-            status,
-            pendingFacultyReview: true,
-          },
-        },
-      });
+        return writing
+          ? this.finalizeWriting(tx, attempt, status)
+          : this.finalizeObjective(tx, attempt, gradable, skill, status);
+      },
+      { timeout: 20_000, maxWait: 20_000 },
+    );
 
+    if (!outcome) {
       return this.getForStudent(attempt.studentId, attemptId);
     }
 
-    const answerByQuestion = new Map(
-      attempt.answers.map((row) => [row.questionId, row]),
-    );
+    // After the commit: housekeeping that must never undo the submission.
+    try {
+      await this.redis.clearAttemptDeadline(attemptId);
+      await this.jobs.cancelAutoSubmit(attemptId);
+    } catch (err) {
+      this.logger.warn(
+        `Could not clear timers for attempt ${attemptId}: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+    if (outcome.submissions.length) {
+      try {
+        await this.faculty.notifyReviewers(outcome.submissions);
+      } catch (err) {
+        this.logger.error(
+          `Failed to notify reviewers for attempt ${attemptId}`,
+          err instanceof Error ? err.stack : undefined,
+        );
+      }
+    }
+
+    return this.getForStudent(attempt.studentId, attemptId);
+  }
+
+  private async finalizeWriting(
+    tx: Prisma.TransactionClient,
+    attempt: { id: string; studentId: string; mockTestId: string | null; paper: { skill: PaperSkill } },
+    status: AttemptStatus,
+  ) {
+    // Read the essay after the claim: a save that committed just before it is
+    // included, and none can commit after it.
+    const fresh = await tx.testAttempt.findUniqueOrThrow({
+      where: { id: attempt.id },
+      select: { essayText: true },
+    });
+    const essays = parseWritingEssays(fresh.essayText, attempt.paper.skill);
+    const serialized = serializeWritingEssays(essays, attempt.paper.skill);
+
+    await tx.testAttempt.update({
+      where: { id: attempt.id },
+      data: {
+        wordCount: serialized.wordCount,
+        essayText: serialized.essayText,
+        rawScore: null,
+        maxScore: null,
+        bandScore: null,
+      },
+    });
+
+    if (attempt.mockTestId) {
+      await tx.mockTestAssignment.updateMany({
+        where: { mockTestId: attempt.mockTestId, studentId: attempt.studentId },
+        data: { status: 'in_progress', writingReviewStatus: 'pending' },
+      });
+    }
+
+    // Same transaction: if this fails the attempt stays open and the student
+    // can submit again, instead of "submitted" with nothing for faculty.
+    const submissions =
+      (await this.faculty.createSubmissionsForAttempt(attempt.id, tx)) ?? [];
+
+    await tx.auditLog.create({
+      data: {
+        actorId: attempt.studentId,
+        action:
+          status === AttemptStatus.auto_submitted
+            ? 'attempt.auto_submit'
+            : 'attempt.submit',
+        target: attempt.id,
+        metadata: {
+          skill: attempt.paper.skill,
+          wordCount: serialized.wordCount,
+          status,
+          pendingFacultyReview: true,
+        },
+      },
+    });
+
+    return { submissions };
+  }
+
+  private async finalizeObjective(
+    tx: Prisma.TransactionClient,
+    attempt: { id: string; studentId: string; mockTestId: string | null },
+    gradable: Array<{ questionId: string; payload: QuestionPayload }>,
+    skill: 'reading' | 'listening',
+    status: AttemptStatus,
+  ) {
+    // Read the answers after the claim so an autosave that committed just
+    // before the close is graded.
+    const answers = await tx.answer.findMany({ where: { attemptId: attempt.id } });
+    const answerByQuestion = new Map(answers.map((row) => [row.questionId, row]));
 
     let rawScore = 0;
     let maxScore = 0;
-    const gradeUpdates: Array<{
-      id: string;
-      isCorrect: boolean | null;
-      marksAwarded: number;
-    }> = [];
-
-    for (const pq of attempt.paper.paperQuestions) {
-      const parsedPayload = safeParseQuestionPayload(pq.question.payload);
-      if (!parsedPayload.success) {
-        this.logger.warn(`Skipping unparseable question ${pq.questionId}`);
-        continue;
-      }
-
-      const saved = answerByQuestion.get(pq.questionId);
+    for (const { questionId, payload } of gradable) {
+      const saved = answerByQuestion.get(questionId);
       const parsedAnswer = saved
         ? studentAnswerSchema.safeParse(saved.studentAnswer)
         : null;
       const grade = gradeQuestion(
-        parsedPayload.data,
+        payload,
         parsedAnswer?.success ? parsedAnswer.data : null,
       );
 
@@ -782,49 +857,23 @@ export class AttemptsService implements OnModuleInit {
       maxScore += grade.marksPossible;
 
       if (saved) {
-        gradeUpdates.push({
-          id: saved.id,
-          isCorrect: grade.isCorrect,
-          marksAwarded: grade.marksAwarded,
+        await tx.answer.update({
+          where: { id: saved.id },
+          data: { isCorrect: grade.isCorrect, marksAwarded: grade.marksAwarded },
         });
       }
     }
 
-    if (gradeUpdates.length) {
-      await this.prisma.$transaction(
-        gradeUpdates.map((row) =>
-          this.prisma.answer.update({
-            where: { id: row.id },
-            data: {
-              isCorrect: row.isCorrect,
-              marksAwarded: row.marksAwarded,
-            },
-          }),
-        ),
-      );
-    }
-
-    const skill =
-      attempt.paper.skill === PaperSkill.listening ? 'listening' : 'reading';
     const bandScore = bandFromSkill(skill, rawScore, maxScore || 40);
-    const submittedAt = new Date();
 
-    await this.prisma.testAttempt.update({
-      where: { id: attemptId },
-      data: {
-        status,
-        rawScore,
-        maxScore,
-        bandScore,
-        submittedAt,
-      },
+    await tx.testAttempt.update({
+      where: { id: attempt.id },
+      data: { rawScore, maxScore, bandScore },
     });
-
-    await this.redis.clearAttemptDeadline(attemptId);
-    await this.jobs.cancelAutoSubmit(attemptId);
 
     if (attempt.mockTestId) {
       await this.syncMockAssignmentScore(
+        tx,
         attempt.studentId,
         attempt.mockTestId,
         skill,
@@ -832,25 +881,37 @@ export class AttemptsService implements OnModuleInit {
       );
     }
 
-    await this.prisma.auditLog.create({
+    await tx.auditLog.create({
       data: {
         actorId: attempt.studentId,
-        action: status === AttemptStatus.auto_submitted ? 'attempt.auto_submit' : 'attempt.submit',
-        target: attemptId,
+        action:
+          status === AttemptStatus.auto_submitted
+            ? 'attempt.auto_submit'
+            : 'attempt.submit',
+        target: attempt.id,
         metadata: { rawScore, maxScore, bandScore, status },
       },
     });
 
-    return this.getForStudent(attempt.studentId, attemptId);
+    return { submissions: [] as Array<never> };
   }
 
   private async syncMockAssignmentScore(
+    tx: Prisma.TransactionClient,
     studentId: string,
     mockTestId: string,
     skill: 'reading' | 'listening',
     bandScore: number,
   ) {
-    const assignment = await this.prisma.mockTestAssignment.findUnique({
+    // Two skills of one mock can finish at the same moment. Without a lock both
+    // read the same assignment and the second write drops the first's band, so
+    // take the row lock first and read after it.
+    await tx.$queryRaw`
+      SELECT id FROM mock_test_assignments
+      WHERE mock_test_id = ${mockTestId}::uuid AND student_id = ${studentId}::uuid
+      FOR UPDATE`;
+
+    const assignment = await tx.mockTestAssignment.findUnique({
       where: {
         mockTestId_studentId: { mockTestId, studentId },
       },
@@ -894,7 +955,7 @@ export class AttemptsService implements OnModuleInit {
       data.submittedAt = new Date();
     }
 
-    await this.prisma.mockTestAssignment.update({
+    await tx.mockTestAssignment.update({
       where: { id: assignment.id },
       data,
     });

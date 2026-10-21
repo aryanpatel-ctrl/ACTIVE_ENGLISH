@@ -31,10 +31,14 @@ const jobs = {
   scheduleAutoSubmit: async () => undefined,
   cancelAutoSubmit: async () => undefined,
 };
+let failWritingSubmissions = false;
 const faculty = {
-  createSubmissionsForAttempt: async (id: string) => {
+  createSubmissionsForAttempt: async (id: string, _tx?: unknown) => {
+    if (failWritingSubmissions) throw new Error('could not create submissions');
     calls.writingSubmissions.push(id);
+    return [];
   },
+  notifyReviewers: async () => undefined,
 };
 
 function makeService(db: unknown = prisma) {
@@ -54,6 +58,7 @@ beforeEach(async () => {
   await prisma.cmsPassage.deleteMany();
   await prisma.cmsListeningPart.deleteMany();
   calls.writingSubmissions.length = 0;
+  failWritingSubmissions = false;
 });
 
 /** Reading paper whose first section is backed by a CMS passage holding answer keys. */
@@ -219,7 +224,7 @@ describe('concurrent finalize (double submit / submit vs auto-submit)', () => {
       ]),
     );
 
-  it.fails('[KNOWN BUG -> plan 1.5] grades and audits a reading attempt exactly once', async () => {
+  it('grades and audits a reading attempt exactly once', async () => {
     const { studentId, readingPaperId } = await seedReadingPaper(prisma);
     const attempt = await service.start(studentId, { paperId: readingPaperId });
     const slow = slowFinalizeReads();
@@ -235,7 +240,7 @@ describe('concurrent finalize (double submit / submit vs auto-submit)', () => {
     expect(audits).toBe(1);
   });
 
-  it.fails('[KNOWN BUG -> plan 1.5] creates writing submissions exactly once on a double submit', async () => {
+  it('creates writing submissions exactly once on a double submit', async () => {
     const { studentId } = await seedReadingPaper(prisma);
     const paperId = randomUUID();
     await prisma.paper.create({
@@ -269,7 +274,7 @@ describe('concurrent finalize (double submit / submit vs auto-submit)', () => {
 describe('auto-submit job racing the student', () => {
   // The deadline passes while the student is clicking Submit, so the BullMQ job
   // and the request both finalize the same attempt.
-  it.fails('[KNOWN BUG -> plan 1.5] finalizes once when the job and a submit collide', async () => {
+  it('finalizes once when the job and a submit collide', async () => {
     const { studentId, readingPaperId } = await seedReadingPaper(prisma);
     const attempt = await service.start(studentId, { paperId: readingPaperId });
     await prisma.testAttempt.update({
@@ -321,7 +326,7 @@ describe('auto-submit job racing the student', () => {
 describe('autosave racing with finalize', () => {
   // autosave passes the "is it open?" check, the attempt is then graded and
   // closed, and the late autosave still writes an answer row afterwards.
-  it.fails('[KNOWN BUG -> plan 1.6] does not write answers after the attempt was closed', async () => {
+  it('does not write answers after the attempt was closed', async () => {
     const { studentId, readingPaperId, questionIds } = await seedReadingPaper(prisma);
     const attempt = await service.start(studentId, { paperId: readingPaperId });
 
@@ -349,5 +354,161 @@ describe('autosave racing with finalize', () => {
       where: { attemptId: attempt.id, isCorrect: null },
     });
     expect(ungraded).toBe(0);
+  });
+});
+
+describe('autosave vs close: the answer is graded or refused, never lost', () => {
+  it('stays consistent when a save and the submit race (run repeatedly)', async () => {
+    for (let i = 0; i < 8; i += 1) {
+      await truncateAll(prisma as never);
+      const { studentId, readingPaperId, questionIds } = await seedReadingPaper(prisma);
+      const attempt = await service.start(studentId, { paperId: readingPaperId });
+
+      const [save, submit] = await Promise.allSettled([
+        service.autosave(studentId, attempt.id, {
+          answers: [
+            {
+              questionId: questionIds[0],
+              studentAnswer: { primitive: 'radio_select', selected_option_id: 'B' },
+            },
+          ],
+        } as never),
+        service.submit(studentId, attempt.id),
+      ]);
+
+      const row = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+      expect(row.status, `run ${i}`).toBe('submitted');
+      expect(submit.status, `run ${i} submit`).toBe('fulfilled');
+      const answers = await prisma.answer.findMany({ where: { attemptId: attempt.id } });
+      if (save.status === 'fulfilled') {
+        // The save landed before the close, so it is in the score.
+        expect(answers, `run ${i}`).toHaveLength(1);
+        expect(answers[0].isCorrect, `run ${i}`).toBe(true);
+        expect(Number(row.rawScore), `run ${i}`).toBe(1);
+      } else {
+        // The save arrived after the close, so it was refused and nothing was kept.
+        expect(answers, `run ${i}`).toHaveLength(0);
+        expect(Number(row.rawScore), `run ${i}`).toBe(0);
+      }
+    }
+  });
+});
+
+describe('writing submissions are created with the close', () => {
+  const writingPaper = async () => {
+    const { studentId } = await seedReadingPaper(prisma);
+    const paperId = randomUUID();
+    await prisma.paper.create({
+      data: { id: paperId, skill: 'writing_task2', title: 'Task 2', status: 'published' },
+    });
+    return { studentId, paperId };
+  };
+
+  it('keeps the attempt open when the submissions cannot be created, so the student can retry', async () => {
+    const { studentId, paperId } = await writingPaper();
+    const attempt = await service.start(studentId, { paperId });
+    failWritingSubmissions = true;
+
+    await expect(service.submit(studentId, attempt.id)).rejects.toThrow(/could not create submissions/);
+
+    const row = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    expect(row.status).toBe('in_progress');
+    expect(row.submittedAt).toBeNull();
+    const audits = await prisma.auditLog.count({
+      where: { target: attempt.id, action: { in: ['attempt.submit', 'attempt.auto_submit'] } },
+    });
+    expect(audits).toBe(0);
+
+    failWritingSubmissions = false;
+    const done = await service.submit(studentId, attempt.id);
+    expect(done.status).toBe('submitted');
+    expect(calls.writingSubmissions).toEqual([attempt.id]);
+  });
+
+  it('does not let a failing timer cleanup undo a committed submission', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+    const flaky = new AttemptsService(
+      prisma as never,
+      { setAttemptDeadline: async () => undefined, clearAttemptDeadline: async () => { throw new Error('redis down'); } } as never,
+      jobs as never,
+      faculty as never,
+    );
+
+    const done = await flaky.submit(studentId, attempt.id);
+
+    expect(done.status).toBe('submitted');
+  });
+});
+
+describe('two essays saved at the same moment', () => {
+  it('keeps both Task 1 and Task 2 (run repeatedly)', async () => {
+    for (let i = 0; i < 6; i += 1) {
+      await truncateAll(prisma as never);
+      const { studentId } = await seedReadingPaper(prisma);
+      const paperId = randomUUID();
+      await prisma.paper.create({
+        data: { id: paperId, skill: 'writing', title: 'Writing', status: 'published' },
+      });
+      const attempt = await service.start(studentId, { paperId });
+
+      await Promise.all([
+        service.autosaveEssay(studentId, attempt.id, { taskType: 'task1', essayText: 'Task one text' } as never),
+        service.autosaveEssay(studentId, attempt.id, { taskType: 'task2', essayText: 'Task two text' } as never),
+      ]);
+
+      const view = await service.getForStudent(studentId, attempt.id);
+      expect(view.essays, `run ${i}`).toEqual({ task1: 'Task one text', task2: 'Task two text' });
+    }
+  });
+
+  it('refuses an essay save after the attempt was closed', async () => {
+    const { studentId } = await seedReadingPaper(prisma);
+    const paperId = randomUUID();
+    await prisma.paper.create({
+      data: { id: paperId, skill: 'writing', title: 'Writing', status: 'published' },
+    });
+    const attempt = await service.start(studentId, { paperId });
+    await service.submit(studentId, attempt.id);
+
+    await expect(
+      service.autosaveEssay(studentId, attempt.id, { taskType: 'task1', essayText: 'late' } as never),
+    ).rejects.toThrow(/no longer open/);
+  });
+});
+
+describe('two skills of one mock finishing together', () => {
+  it('keeps both band scores and computes the overall (run repeatedly)', async () => {
+    for (let i = 0; i < 6; i += 1) {
+      await truncateAll(prisma as never);
+      const reading = await seedReadingPaper(prisma);
+      const listening = await seedReadingPaper(prisma);
+      await prisma.paper.update({ where: { id: listening.readingPaperId }, data: { skill: 'listening' } });
+      const { mockTestId } = await seedMock(prisma, {
+        readingPaperId: reading.readingPaperId,
+        studentId: reading.studentId,
+      });
+      await prisma.mockTest.update({
+        where: { id: mockTestId },
+        data: { listeningPaperId: listening.readingPaperId },
+      });
+
+      const r = await service.start(reading.studentId, { paperId: reading.readingPaperId, mockTestId });
+      const l = await service.start(reading.studentId, { paperId: listening.readingPaperId, mockTestId });
+      const slow = makeService(
+        delayReads(prisma, [{ model: 'mockTestAssignment', method: 'findUnique', ms: 150 }]),
+      );
+
+      await Promise.all([
+        slow.submit(reading.studentId, r.id),
+        slow.submit(reading.studentId, l.id),
+      ]);
+
+      const assignment = await prisma.mockTestAssignment.findFirstOrThrow({ where: { mockTestId } });
+      expect(assignment.readingBandScore, `run ${i} reading`).not.toBeNull();
+      expect(assignment.listeningBandScore, `run ${i} listening`).not.toBeNull();
+      expect(assignment.overallBandScore, `run ${i} overall`).not.toBeNull();
+      expect(assignment.status, `run ${i}`).toBe('completed');
+    }
   });
 });

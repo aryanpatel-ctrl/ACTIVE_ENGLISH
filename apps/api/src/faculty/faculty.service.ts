@@ -387,11 +387,19 @@ export class FacultyService {
   }
 
   /**
-   * Called when a writing attempt is finalized — creates task submissions and
-   * auto-assigns the least-loaded active faculty member.
+   * Called inside the transaction that finalizes a writing attempt: creates the
+   * task submissions and auto-assigns the least-loaded active faculty member.
+   * Database writes only, so they commit or roll back together with the attempt
+   * closing — a student can never see "submitted" while faculty received nothing.
+   * Reviewer notifications, email and AI evaluation are sent afterwards by
+   * `notifyReviewers`, once the transaction has committed.
    */
-  async createSubmissionsForAttempt(attemptId: string) {
-    const attempt = await this.prisma.testAttempt.findUnique({
+  async createSubmissionsForAttempt(
+    attemptId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db = tx ?? this.prisma;
+    const attempt = await db.testAttempt.findUnique({
       where: { id: attemptId },
       include: {
         paper: {
@@ -409,7 +417,7 @@ export class FacultyService {
     }
 
     const essays = parseEssays(attempt.essayText, attempt.paper.skill);
-    const facultyId = await this.pickFacultyId();
+    const facultyId = await this.pickFacultyId(db);
 
     const taskTypes: WritingTaskType[] =
       attempt.paper.skill === PaperSkill.writing
@@ -428,7 +436,7 @@ export class FacultyService {
       const essayText = essays[key] || '';
       const wordCount = countWords(essayText);
 
-      const row = await this.prisma.writingSubmission.upsert({
+      const row = await db.writingSubmission.upsert({
         where: {
           attemptId_taskType: { attemptId, taskType },
         },
@@ -450,46 +458,10 @@ export class FacultyService {
         },
       });
       created.push(row);
-
-      // Trigger AI Evaluation in background
-      this.aiEval.evaluateSubmission(row.id).catch((err) => {
-        /* error logged inside AiEvalService */
-      });
-
-      if (facultyId) {
-        try {
-          const facultyUser = await this.prisma.user.findUnique({
-            where: { id: facultyId },
-            select: { email: true, fullName: true },
-          });
-          if (facultyUser) {
-            const part = taskType === WritingTaskType.task2 ? 'Part 2' : 'Part 1';
-            await this.prisma.notification.create({
-              data: {
-                userId: facultyId,
-                type: NotificationType.general,
-                title: 'New writing review assigned',
-                message: `Writing ${part} submission from student is ready for your review.`,
-                linkUrl: `/faculty/reviews/${row.id}`,
-                metadata: { submissionId: row.id, attemptId, taskType },
-              },
-            });
-
-            const appUrl = process.env.WEB_APP_URL ?? 'http://localhost:3000';
-            await this.mail.send({
-              to: facultyUser.email,
-              subject: `Writing submission assigned for review: ${part}`,
-              text: `Hi ${facultyUser.fullName},\n\nA new Writing ${part} submission is assigned to you for review.\n\nGrade essay here:\n${appUrl}/faculty/reviews/${row.id}\n`,
-            });
-          }
-        } catch (err) {
-          // Non-blocking notification error
-        }
-      }
     }
 
     if (attempt.mockTestId) {
-      await this.prisma.mockTestAssignment.updateMany({
+      await db.mockTestAssignment.updateMany({
         where: {
           mockTestId: attempt.mockTestId,
           studentId: attempt.studentId,
@@ -504,14 +476,71 @@ export class FacultyService {
     return created;
   }
 
-  private async pickFacultyId(): Promise<string | null> {
-    const faculty = await this.prisma.user.findMany({
+  /**
+   * Best-effort follow-ups for freshly created submissions: kick off the AI
+   * evaluation and tell the assigned reviewer. Call after the creating
+   * transaction has committed; failures here never undo a submission.
+   */
+  async notifyReviewers(
+    submissions: Array<{
+      id: string;
+      attemptId: string;
+      taskType: WritingTaskType;
+      assignedFacultyId: string | null;
+    }>,
+  ) {
+    for (const row of submissions) {
+      // Trigger AI Evaluation in background
+      this.aiEval.evaluateSubmission(row.id).catch(() => {
+        /* error logged inside AiEvalService */
+      });
+
+      const facultyId = row.assignedFacultyId;
+      if (!facultyId) continue;
+      try {
+        const facultyUser = await this.prisma.user.findUnique({
+          where: { id: facultyId },
+          select: { email: true, fullName: true },
+        });
+        if (!facultyUser) continue;
+        const part = row.taskType === WritingTaskType.task2 ? 'Part 2' : 'Part 1';
+        await this.prisma.notification.create({
+          data: {
+            userId: facultyId,
+            type: NotificationType.general,
+            title: 'New writing review assigned',
+            message: `Writing ${part} submission from student is ready for your review.`,
+            linkUrl: `/faculty/reviews/${row.id}`,
+            metadata: {
+              submissionId: row.id,
+              attemptId: row.attemptId,
+              taskType: row.taskType,
+            },
+          },
+        });
+
+        const appUrl = process.env.WEB_APP_URL ?? 'http://localhost:3000';
+        await this.mail.send({
+          to: facultyUser.email,
+          subject: `Writing submission assigned for review: ${part}`,
+          text: `Hi ${facultyUser.fullName},\n\nA new Writing ${part} submission is assigned to you for review.\n\nGrade essay here:\n${appUrl}/faculty/reviews/${row.id}\n`,
+        });
+      } catch {
+        // Non-blocking notification error
+      }
+    }
+  }
+
+  private async pickFacultyId(
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<string | null> {
+    const faculty = await db.user.findMany({
       where: { role: UserRole.faculty, status: UserStatus.active },
       select: { id: true },
     });
     if (!faculty.length) return null;
 
-    const open = await this.prisma.writingSubmission.groupBy({
+    const open = await db.writingSubmission.groupBy({
       by: ['assignedFacultyId'],
       where: {
         assignedFacultyId: { in: faculty.map((f) => f.id) },

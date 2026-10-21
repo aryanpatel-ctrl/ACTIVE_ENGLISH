@@ -35,9 +35,11 @@ const jobs = {
   },
 };
 const faculty = {
-  createSubmissionsForAttempt: async (id: string) => {
+  createSubmissionsForAttempt: async (id: string, _tx?: unknown) => {
     calls.writingSubmissions.push(id);
+    return [];
   },
+  notifyReviewers: async () => undefined,
 };
 
 const service = new AttemptsService(
