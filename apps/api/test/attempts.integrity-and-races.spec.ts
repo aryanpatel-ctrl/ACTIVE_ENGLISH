@@ -1,0 +1,321 @@
+import { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AttemptsService } from '../src/attempts/attempts.service';
+import { seedMock, seedReadingPaper, truncateAll } from './fixtures';
+import { resolveTestDatabaseUrl } from './test-db';
+
+/**
+ * Phase 0 safety net for docs/IMPROVEMENT_PLAN.md (items 1.1 - 1.6).
+ *
+ * Tests named "[KNOWN BUG -> plan X.Y]" use `it.fails`: they PASS while the bug
+ * exists and turn RED the moment it is fixed. When that happens, change
+ * `it.fails` to `it` — the assertion inside is already the desired behaviour.
+ * Plain `it` tests pin behaviour that is correct today and must not regress.
+ */
+
+const url = resolveTestDatabaseUrl();
+const prisma = new PrismaClient({ datasources: { db: { url } } });
+
+const calls = {
+  writingSubmissions: [] as string[],
+};
+
+const redis = {
+  setAttemptDeadline: async () => undefined,
+  clearAttemptDeadline: async () => undefined,
+};
+const jobs = {
+  setAutoSubmitHandler: () => undefined,
+  scheduleAutoSubmit: async () => undefined,
+  cancelAutoSubmit: async () => undefined,
+};
+const faculty = {
+  createSubmissionsForAttempt: async (id: string) => {
+    calls.writingSubmissions.push(id);
+  },
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Wraps prisma so selected reads resolve late. That widens the window between
+ * "read state" and "write state" so a race reproduces every run instead of
+ * once in a thousand, without touching production code.
+ */
+function withDelayedReads(
+  delays: Array<{ model: string; method: string; ms: number; when?: (args: any) => boolean }>,
+) {
+  const wrapModel = (name: string, model: any) =>
+    new Proxy(model, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== 'function') return value;
+        const rule = delays.find((d) => d.model === name && d.method === String(prop));
+        if (!rule) return value.bind(target);
+        return async (args: any) => {
+          const result = await value.call(target, args);
+          if (!rule.when || rule.when(args)) await sleep(rule.ms);
+          return result;
+        };
+      },
+    });
+
+  return new Proxy(prisma as any, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop);
+      if (typeof prop === 'string' && delays.some((d) => d.model === prop)) {
+        return wrapModel(prop, value);
+      }
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+function makeService(db: unknown = prisma) {
+  return new AttemptsService(db as never, redis as never, jobs as never, faculty as never);
+}
+
+const service = makeService();
+
+beforeAll(async () => {
+  await prisma.$connect();
+});
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+beforeEach(async () => {
+  await truncateAll(prisma as never);
+  await prisma.cmsPassage.deleteMany();
+  await prisma.cmsListeningPart.deleteMany();
+  calls.writingSubmissions.length = 0;
+});
+
+/** Reading paper whose first section is backed by a CMS passage holding answer keys. */
+async function seedCmsBackedReadingPaper() {
+  const seeded = await seedReadingPaper(prisma);
+  const passage = await prisma.cmsPassage.create({
+    data: {
+      title: 'CMS passage',
+      htmlContent: '<p>Passage text</p>',
+      blocks: [
+        {
+          id: 'blk-1',
+          type: 'fill_in_the_blanks',
+          config: {
+            correctAnswers: { '1': 'CMS_SECRET_ANSWER_ONE' },
+            acceptableVariants: ['CMS_SECRET_VARIANT'],
+          },
+        },
+      ],
+    },
+  });
+  const section = await prisma.section.create({
+    data: {
+      paperId: seeded.readingPaperId,
+      sectionType: 'reading_passage',
+      orderIndex: 1,
+      title: 'Passage 1',
+      passageText: '<p>Passage text</p>',
+      cmsPassageId: passage.id,
+    },
+  });
+  return { ...seeded, passageId: passage.id, sectionId: section.id };
+}
+
+describe('student attempt payload: answer keys while in progress', () => {
+  it('strips snake_case keys from question payloads', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+
+    const json = JSON.stringify(attempt.paper.paperQuestions);
+    expect(json).not.toContain('correct_answer');
+    expect(json).not.toContain('correct_answers');
+    // Options the student must see are still present.
+    expect(json).toContain('1901');
+  });
+
+  it('hides the listening transcript while in progress', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    await prisma.paper.update({ where: { id: readingPaperId }, data: { skill: 'listening' } });
+    await prisma.section.create({
+      data: {
+        paperId: readingPaperId,
+        sectionType: 'listening_audio',
+        orderIndex: 1,
+        transcriptText: 'TRANSCRIPT_SECRET',
+        audioUrl: 'https://example.com/a.mp3',
+      },
+    });
+
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+    expect(JSON.stringify(attempt)).not.toContain('TRANSCRIPT_SECRET');
+  });
+
+  // CMS blocks are camelCase (correctAnswers, ...) but the stripper only knows
+  // snake_case, and the section is spread into the response.
+  it.fails('[KNOWN BUG -> plan 1.1] does not send CMS block answer keys to the student', async () => {
+    const { studentId, readingPaperId } = await seedCmsBackedReadingPaper();
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+
+    const json = JSON.stringify(attempt);
+    expect(json).not.toContain('CMS_SECRET_ANSWER_ONE');
+    expect(json).not.toContain('CMS_SECRET_VARIANT');
+  });
+
+  it('still sends the CMS passage structure the exam needs', async () => {
+    const { studentId, readingPaperId } = await seedCmsBackedReadingPaper();
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+
+    const section = attempt.paper.sections[0] as any;
+    expect(section.cmsPassage?.htmlContent).toContain('Passage text');
+    expect(Array.isArray(section.cmsPassage?.blocks)).toBe(true);
+  });
+});
+
+describe('student attempt payload: answer keys after the sitting', () => {
+  it('reveals keys after a normal submit (review mode)', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+    const done = await service.submit(studentId, attempt.id);
+
+    expect(done.status).toBe('submitted');
+    expect(JSON.stringify(done.paper.paperQuestions)).toContain('correct_answer');
+  });
+
+  it.fails('[KNOWN BUG -> plan 1.3] does not reveal keys after leaving without submitting', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+
+    await service.leave(studentId, attempt.id);
+    const view = await service.getForStudent(studentId, attempt.id);
+
+    expect(view.status).toBe('expired');
+    expect(JSON.stringify(view.paper.paperQuestions)).not.toContain('correct_answer');
+  });
+});
+
+describe('mock retake rules', () => {
+  it('blocks a retake after a submitted attempt', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const { mockTestId } = await seedMock(prisma, { readingPaperId, studentId });
+
+    const a = await service.start(studentId, { paperId: readingPaperId, mockTestId });
+    await service.submit(studentId, a.id);
+
+    await expect(
+      service.start(studentId, { paperId: readingPaperId, mockTestId }),
+    ).rejects.toThrow(/no retake/i);
+  });
+
+  it.fails('[KNOWN BUG -> plan 1.4] blocks a retake after the mock attempt was abandoned (expired)', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const { mockTestId } = await seedMock(prisma, { readingPaperId, studentId });
+
+    const a = await service.start(studentId, { paperId: readingPaperId, mockTestId });
+    await service.leave(studentId, a.id);
+
+    await expect(
+      service.start(studentId, { paperId: readingPaperId, mockTestId }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('concurrent finalize (double submit / submit vs auto-submit)', () => {
+  /**
+   * Both callers read the attempt as in_progress before either writes. The
+   * delay is on the attempt read finalizeAttempt does (it is the only one that
+   * includes `answers`).
+   */
+  const slowFinalizeReads = () =>
+    makeService(
+      withDelayedReads([
+        {
+          model: 'testAttempt',
+          method: 'findUnique',
+          ms: 200,
+          when: (args) => Boolean(args?.include?.answers && args?.include?.paper),
+        },
+      ]),
+    );
+
+  it.fails('[KNOWN BUG -> plan 1.5] grades and audits a reading attempt exactly once', async () => {
+    const { studentId, readingPaperId } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+    const slow = slowFinalizeReads();
+
+    await Promise.allSettled([
+      slow.submit(studentId, attempt.id),
+      slow.submit(studentId, attempt.id),
+    ]);
+
+    const audits = await prisma.auditLog.count({
+      where: { target: attempt.id, action: { in: ['attempt.submit', 'attempt.auto_submit'] } },
+    });
+    expect(audits).toBe(1);
+  });
+
+  it.fails('[KNOWN BUG -> plan 1.5] creates writing submissions exactly once on a double submit', async () => {
+    const { studentId } = await seedReadingPaper(prisma);
+    const paperId = randomUUID();
+    await prisma.paper.create({
+      data: { id: paperId, skill: 'writing_task2', title: 'Task 2', status: 'published' },
+    });
+    const attempt = await service.start(studentId, { paperId });
+    const slow = slowFinalizeReads();
+
+    await Promise.allSettled([
+      slow.submit(studentId, attempt.id),
+      slow.submit(studentId, attempt.id),
+    ]);
+
+    expect(calls.writingSubmissions).toEqual([attempt.id]);
+  });
+
+  it('a single submit creates writing submissions once (baseline)', async () => {
+    const { studentId } = await seedReadingPaper(prisma);
+    const paperId = randomUUID();
+    await prisma.paper.create({
+      data: { id: paperId, skill: 'writing_task2', title: 'Task 2', status: 'published' },
+    });
+    const attempt = await service.start(studentId, { paperId });
+
+    await service.submit(studentId, attempt.id);
+
+    expect(calls.writingSubmissions).toEqual([attempt.id]);
+  });
+});
+
+describe('autosave racing with finalize', () => {
+  // autosave passes the "is it open?" check, the attempt is then graded and
+  // closed, and the late autosave still writes an answer row afterwards.
+  it.fails('[KNOWN BUG -> plan 1.6] does not write answers after the attempt was closed', async () => {
+    const { studentId, readingPaperId, questionIds } = await seedReadingPaper(prisma);
+    const attempt = await service.start(studentId, { paperId: readingPaperId });
+
+    const slowAutosave = makeService(
+      withDelayedReads([{ model: 'paperQuestion', method: 'findMany', ms: 300 }]),
+    );
+
+    const saving = slowAutosave.autosave(studentId, attempt.id, {
+      answers: [
+        {
+          questionId: questionIds[0],
+          studentAnswer: { primitive: 'radio_select', selected_option_id: 'B' },
+        },
+      ],
+    } as never);
+    await sleep(50); // let autosave pass its open-check
+    await service.submit(studentId, attempt.id);
+    await saving.catch(() => undefined);
+
+    const row = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    expect(row.status).toBe('submitted');
+
+    // Anything saved after grading is never graded: it must not exist.
+    const ungraded = await prisma.answer.count({
+      where: { attemptId: attempt.id, isCorrect: null },
+    });
+    expect(ungraded).toBe(0);
+  });
+});
