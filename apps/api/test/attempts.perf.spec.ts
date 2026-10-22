@@ -174,3 +174,46 @@ describe('the attempt page', () => {
     expect(JSON.stringify(done.paper.paperQuestions[0].question.payload)).toContain('correct_answer');
   });
 });
+
+describe('integrity events (5.7)', () => {
+  const ev = (eventType: string, metadata?: Record<string, unknown>) => ({ eventType, metadata }) as never;
+
+  it('costs a few statements, writes no audit-log row, and reports the leave count', async () => {
+    const attempt = await service.start(studentId, { paperId });
+    statements.length = 0;
+    const out: any = await service.logIntegrityEvent(studentId, attempt.id, ev('visibility_hidden'));
+    expect(count()).toBeLessThanOrEqual(4);
+    expect(out).toMatchObject({ ok: true, leaveCount: 1 });
+    expect(await prisma.auditLog.count({ where: { action: 'attempt.integrity' } })).toBe(0);
+    expect(await prisma.attemptIntegrityEvent.count({ where: { attemptId: attempt.id } })).toBe(1);
+  });
+
+  it('counts a repeat of the same event inside a second only once', async () => {
+    const attempt = await service.start(studentId, { paperId });
+    await service.logIntegrityEvent(studentId, attempt.id, ev('window_blur'));
+    const again: any = await service.logIntegrityEvent(studentId, attempt.id, ev('window_blur'));
+    expect(again.ok).toBe(true);
+    expect(again.leaveCount).toBe(1);
+    expect(await prisma.attemptIntegrityEvent.count({ where: { attemptId: attempt.id } })).toBe(1);
+    await service.logIntegrityEvent(studentId, attempt.id, ev('copy_attempt')); // another type is its own event
+    expect(await prisma.attemptIntegrityEvent.count({ where: { attemptId: attempt.id } })).toBe(2);
+  });
+
+  it('keeps small metadata and replaces a huge blob', async () => {
+    const attempt = await service.start(studentId, { paperId });
+    await service.logIntegrityEvent(studentId, attempt.id, ev('copy_attempt', { length: 12 }));
+    await service.logIntegrityEvent(studentId, attempt.id, ev('paste_attempt', { junk: 'x'.repeat(50_000) }));
+    const rows = await prisma.attemptIntegrityEvent.findMany({ where: { attemptId: attempt.id }, orderBy: { createdAt: 'asc' } });
+    expect(rows[0].metadata).toEqual({ length: 12 });
+    expect(JSON.stringify(rows[1].metadata).length).toBeLessThan(500);
+    expect(rows[1].metadata).toMatchObject({ truncated: true });
+  });
+
+  it('stops storing events after 1000 for one attempt', async () => {
+    const attempt = await service.start(studentId, { paperId });
+    await prisma.attemptIntegrityEvent.createMany({ data: Array.from({ length: 1000 }, () => ({ attemptId: attempt.id, eventType: 'window_focus', metadata: {} })) });
+    const out: any = await service.logIntegrityEvent(studentId, attempt.id, ev('copy_attempt'));
+    expect(out.ok).toBe(true);
+    expect(await prisma.attemptIntegrityEvent.count({ where: { attemptId: attempt.id } })).toBe(1000);
+  });
+});

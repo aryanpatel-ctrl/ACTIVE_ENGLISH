@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { Request } from 'express';
-import { PrismaService } from '../../prisma/prisma.service';
+import { UserSessionCache } from '../user-session-cache';
 import { ACCESS_COOKIE } from '../auth-cookies';
 
 type JwtPayload = {
@@ -16,7 +16,7 @@ type JwtPayload = {
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     config: ConfigService,
-    private readonly prisma: PrismaService,
+    private readonly users: UserSessionCache,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
@@ -29,9 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-    });
+    const user = await this.users.get(payload.sub);
 
     if (!user || user.status !== 'active') {
       return null;

@@ -55,6 +55,20 @@ type PaperPage = {
   views: { live?: unknown; reviewed?: unknown };
 };
 
+const INTEGRITY_DEDUPE_MS = 1_000;
+const INTEGRITY_MAX_EVENTS = 1_000;
+const INTEGRITY_METADATA_MAX_CHARS = 500;
+
+/** Small details are kept as sent; anything larger is replaced by a marker. */
+function boundedMetadata(metadata: Record<string, unknown> | undefined) {
+  const value = metadata ?? {};
+  try {
+    return JSON.stringify(value).length <= INTEGRITY_METADATA_MAX_CHARS ? value : { truncated: true };
+  } catch {
+    return { truncated: true };
+  }
+}
+
 type WritingEssays = { task1: string; task2: string };
 type WritingWordCounts = { task1: number; task2: number };
 
@@ -217,6 +231,7 @@ export class AttemptsService implements OnModuleInit {
   }
 
   private readonly ignoredAnswerWarned = new Set<string>();
+  private readonly recentIntegrity = new Map<string, number>();
 
   // A published paper is read by every student sitting it and almost never changes while they do.
   // Both caches are short-lived (PAPER_CACHE_SECONDS, default 30; 0 turns them off) so an edited
@@ -800,45 +815,40 @@ export class AttemptsService implements OnModuleInit {
     dto: LogIntegrityEventDto,
   ) {
     const attempt = await this.requireActiveAttempt(studentId, attemptId);
+    const isLeave = dto.eventType === 'visibility_hidden' || dto.eventType === 'window_blur';
+
+    // One query for both counts.
+    const [counts] = await this.prisma.$queryRaw<Array<{ total: bigint; leaves: bigint }>>`
+      SELECT count(*) AS total,
+             count(*) FILTER (WHERE event_type IN ('visibility_hidden', 'window_blur')) AS leaves
+      FROM attempt_integrity_events WHERE attempt_id = ${attempt.id}::uuid`;
+    const total = Number(counts?.total ?? 0);
+    const leaves = Number(counts?.leaves ?? 0);
+
+    // A browser can fire the same event over and over (focus flicker), and a script could post
+    // thousands: the same event inside a second counts once, an attempt keeps at most 1000 events,
+    // and the details are bounded. The exam itself is never affected.
+    const key = `${attempt.id}:${dto.eventType}`;
+    const now = Date.now();
+    const last = this.recentIntegrity.get(key);
+    if ((last && now - last < INTEGRITY_DEDUPE_MS) || total >= INTEGRITY_MAX_EVENTS) {
+      return { ok: true, eventId: null, leaveCount: leaves, createdAt: new Date() };
+    }
+    if (this.recentIntegrity.size > 10_000) this.recentIntegrity.clear();
+    this.recentIntegrity.set(key, now);
+
     const event = await this.prisma.attemptIntegrityEvent.create({
       data: {
         attemptId: attempt.id,
         eventType: dto.eventType,
-        metadata: (dto.metadata ?? {}) as Prisma.InputJsonValue,
-      },
-    });
-
-    // Only log meaningful leave events to audit (avoid noise from focus/visible).
-    if (
-      dto.eventType === 'visibility_hidden' ||
-      dto.eventType === 'window_blur' ||
-      dto.eventType === 'copy_attempt' ||
-      dto.eventType === 'paste_attempt'
-    ) {
-      await this.prisma.auditLog.create({
-        data: {
-          actorId: studentId,
-          action: 'attempt.integrity',
-          target: attemptId,
-          metadata: {
-            eventType: dto.eventType,
-            eventId: event.id,
-          },
-        },
-      });
-    }
-
-    const leaveCount = await this.prisma.attemptIntegrityEvent.count({
-      where: {
-        attemptId,
-        eventType: { in: ['visibility_hidden', 'window_blur'] },
+        metadata: boundedMetadata(dto.metadata) as Prisma.InputJsonValue,
       },
     });
 
     return {
       ok: true,
       eventId: event.id,
-      leaveCount,
+      leaveCount: leaves + (isLeave ? 1 : 0),
       createdAt: event.createdAt,
     };
   }

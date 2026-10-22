@@ -6,7 +6,7 @@ import { SessionEventsService } from '../src/auth/session-events.service';
  * it, so a stream that was created and never subscribed (or torn down by shutdown) left a timer
  * running forever and kept the process from exiting.
  */
-const make = () => new SessionEventsService({ subscribe: vi.fn(), publish: vi.fn() } as never);
+const make = () => new SessionEventsService({ subscribe: vi.fn(), publish: vi.fn() } as never, { forget: vi.fn() } as never);
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
