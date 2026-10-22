@@ -327,11 +327,17 @@ confirmed by two sources. A second-source pass is still to do.
 **Listening content audit (LOCAL database, 2026-10-22).** All 84 papers were checked for structure (4 parts, no empty
 text or options, numbering, marks equal to authored questions: 0 problems) and every audio file loads. Then the
 content was compared with ieltsextremes.com:
-- **Audio length** (recording length of the source's full test vs the sum of our four parts): 71 of 80 tests agree
-  within 4%. **Five audio parts are cut off or almost empty and need re-uploading from the source recording:**
-  Book 3 Test 4 part 3 (0.3 min), Book 11 Test 4 part 4 (2.7 min), Book 14 Test 2 part 4 (0.9 min), Book 14 Test 3
-  part 3 (2.6 min), Book 17 Test 4 part 3 (0.1 min). A normal part is 6-9 minutes. Re-uploading needs the Cloudinary
-  key, which is deferred. (The source calls Book 12 tests 1-4 "tests 5-8"; they match.)
+- **Audio length** (recording length of the source's full test vs the sum of our four parts): 71 of 80 tests agreed
+  within 4%. **Five audio parts were cut off or almost empty and have been replaced (local database):** Book 3 Test 4
+  part 3, Book 11 Test 4 part 4, Book 14 Test 2 part 4, Book 14 Test 3 part 3, Book 17 Test 4 part 3. The owner
+  downloaded the correct per-part recordings; each was matched against the source's full-test recording (correlation
+  0.977-1.000, and each fits exactly between its neighbouring parts), compressed to mono 64 kbps MP3 like the other
+  parts, and uploaded to the same Cloudinary account as `ielts_audio/camN/T_partP_v2.mp3`. The Book 14 Test 2 file ran
+  17 minutes (extra unrelated material after the closing announcement), so it was trimmed to 8.5 minutes. The CMS part
+  and the paper section both point at the new links. All 336 parts are now 4-10 minutes. The old broken files were
+  left in Cloudinary untouched. **Production still points at the broken files**; update the same five parts there
+  (links in the scratchpad; `_v2` assets already exist in Cloudinary). Not done yet: a publish-time check that rejects
+  an audio file far shorter than a normal part. (The source calls Book 12 tests 1-4 "tests 5-8"; they match.)
 - **Question wording** could only be compared for the 29 tests whose pages show the questions (Books 13-20): about
   3,100 text fragments, 156 of 157 question groups match the source's question ranges, and the differences are mostly
   spelling variants or typos in the source. A few look like real typos in ours and still need a human look:
