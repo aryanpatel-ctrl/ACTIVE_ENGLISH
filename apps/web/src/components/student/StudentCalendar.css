@@ -82,7 +82,7 @@
 .student-calendar-month strong {
   display: block;
   color: #171717;
-  font-family: "Space Grotesk", sans-serif;
+  font-family: var(--font-space-grotesk), sans-serif;
   font-size: 22px;
   font-weight: 600;
   white-space: nowrap;

@@ -291,7 +291,7 @@ export default function WritingCbtLayout({
               fontSize: '26px',
               fontWeight: 700,
               color: '#C86D3B',
-              fontFamily: '"Quicksand", var(--ielts-cbt-font, sans-serif)',
+              fontFamily: 'var(--font-quicksand), var(--ielts-cbt-font, sans-serif)',
               letterSpacing: '0.2px',
               marginLeft: '7px',
             }}
