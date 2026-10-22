@@ -130,6 +130,17 @@ Listening parts complete.
   real list) with tests that fail on the old code, and the existing data was cleaned (68 questions, 220 summaries, 93
   block entries). A full regeneration of the stored questions was deliberately not done: it would rewrite about 6,800
   rows for unrelated wording drift.
+  A follow-up scan that converts every Reading and Listening paper into what the exam screen builds (403 papers, 1,293
+  parts, 7,212 questions) found and fixed three more of the same kind: the sentence "Write the correct letter ..." was
+  written twice in 31 authored instructions (the copy matching the real list was kept); a literal
+  "[Diagram / Illustration]" placeholder was visible in 9 blocks (removed; PTP58 and PTP63 also had no picture at all,
+  and the two diagrams already in Cloudinary were attached). **Still open:** (a) 41 papers whose instruction names a
+  different letter range from the list shown (for example the list ends at I but the instruction says A-J; mostly
+  option lists a letter short, plus some instructions that are simply wrong); (b) 8 papers with junk entries in a
+  matching or summary list (PTP136, PTP234, PTP243, PTP63, Cambridge 3 Test 4, PTP288, PTP296, PTP300: table column
+  words or TRUE/FALSE/NOT GIVEN flattened into the options). Both need the original test to repair, which the owner's
+  source files can provide. The scan is not a substitute for looking at the screens: it checks pictures, instruction
+  text, placeholders and option lists, not layout.
 - Seven authored content parts had an answer that is not one of their options. The five Listening ones (Cambridge 21
   Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2) were replaced by validated keys during the Listening import.
   Reading: PTP289 and Practice Tests Plus 2 Test 3 remain (see above).
