@@ -4,7 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PaperSkill, PaperStatus, Prisma, QuestionSkill, SectionType, WritingTaskType } from '@prisma/client';
-import { cmsBlocksToQuestions, countCmsQuestions, type CmsBlock } from '@ielts/shared';
+import {
+  cmsBlocksToQuestions,
+  countCmsQuestions,
+  findMissingAnswerKeys,
+  type CmsBlock,
+} from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CmsPassageDto,
@@ -27,6 +32,30 @@ function promptHasText(html: string): boolean {
 function blankToNull(value?: string | null) {
   const trimmed = String(value ?? '').trim();
   return trimmed ? trimmed : null;
+}
+
+/**
+ * A paper whose questions have no authored answer cannot be scored: typed blanks
+ * end up keyed "_" and choice questions silently take their first option. Refuse
+ * to publish it, and say exactly which questions to fix.
+ */
+function assertEveryQuestionHasAnswer(
+  parts: Array<{ label: string; missing: number[] }>,
+) {
+  const problems = parts.filter((part) => part.missing.length > 0);
+  if (!problems.length) return;
+  const total = problems.reduce((sum, part) => sum + part.missing.length, 0);
+  const detail = problems
+    .map((part) => {
+      const shown = part.missing.slice(0, 12).map((n) => `Q${n}`).join(', ');
+      const more = part.missing.length > 12 ? ` and ${part.missing.length - 12} more` : '';
+      return `${part.label}: ${shown}${more}`;
+    })
+    .join('; ');
+  throw new BadRequestException(
+    `Cannot publish: ${total} question(s) have no answer key, so they could not be scored. ` +
+      `Add the correct answers in the builder first. ${detail}.`,
+  );
 }
 
 @Injectable()
@@ -100,12 +129,18 @@ export class CmsService {
     });
 
     let startNumber = 1;
+    const missingKeys: Array<{ label: string; missing: number[] }> = [];
     const mappedParts = ordered.map((passage, index) => {
       const blocks = (Array.isArray(passage.blocks) ? passage.blocks : []) as CmsBlock[];
       const questions = cmsBlocksToQuestions(blocks, index + 1, { startNumber });
+      missingKeys.push({
+        label: `Passage ${index + 1} (${passage.title})`,
+        missing: findMissingAnswerKeys(blocks, startNumber, passage.htmlContent ?? ''),
+      });
       startNumber += questions.reduce((sum, q) => sum + q.numbers.length, 0);
       return { passage, blocks, questions };
     });
+    assertEveryQuestionHasAnswer(missingKeys);
 
     const totalQuestions = mappedParts.reduce(
       (sum, part) => sum + part.questions.reduce((inner, q) => inner + q.numbers.length, 0),
@@ -407,12 +442,18 @@ async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
     });
 
     let startNumber = 1;
+    const missingKeys: Array<{ label: string; missing: number[] }> = [];
     const mappedParts = ordered.map((part, index) => {
       const blocks = (Array.isArray(part.blocks) ? part.blocks : []) as CmsBlock[];
       const questions = cmsBlocksToQuestions(blocks, index + 1, { startNumber });
+      missingKeys.push({
+        label: `Part ${index + 1} (${part.title})`,
+        missing: findMissingAnswerKeys(blocks, startNumber, ''),
+      });
       startNumber += questions.reduce((sum, q) => sum + q.numbers.length, 0);
       return { part, blocks, questions };
     });
+    assertEveryQuestionHasAnswer(missingKeys);
 
     const totalQuestions = mappedParts.reduce(
       (sum, p) => sum + p.questions.reduce((inner, q) => inner + q.numbers.length, 0),

@@ -6,7 +6,7 @@ Findings come from reading the code; nothing was run. Items marked **(verified)*
 
 ## Progress tracker (updated 2026-10-22)
 
-**36 of 95 items resolved (about 38%).** Weighted by risk (Phases 0-2 hold the most dangerous findings) that is
+**37 of 95 items resolved (about 39%).** Weighted by risk (Phases 0-2 hold the most dangerous findings) that is
 roughly 55-60%. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
 run on any of it yet.
 
@@ -44,20 +44,26 @@ Legend: done, deferred, not started.
 | Behaviour with Azure database latency | **Not measured** (grading now holds a connection for the whole close transaction) |
 | Deployed anywhere | **No** |
 
-### CRITICAL: Listening answer keys are missing (found 2026-10-22, local database)
+### CRITICAL: Listening has no answer keys at all (found 2026-10-22, local database; corrected the same day)
 
-**All 84 published Listening papers have typed-answer blanks with no answer key stored** — 1,966 of 3,372
-Listening marks (58%; per paper between 14% and 83%, e.g. Cambridge IELTS 01 Test 4: 35 of 42 marks). In the stored
-questions the key is the placeholder `_`; in the authored CMS blocks the answer slots exist (`q32`, `q33`...) but
-every value is an empty string, so the real answers were never stored anywhere. A student who types the right word
-scores zero on those blanks. Reading is not affected (0 of 12,744 marks). Multiple-choice and matching questions in
-Listening do have keys.
+**None of the published Listening papers has real answer keys.** A first measurement found only the typed blanks
+(1,966 of 3,372 marks, stored with the placeholder key `_`). Looking at the authored CMS blocks showed it is worse:
 
-Why earlier checks missed it: the "real papers match the plain grader" check answered each blank with its stored key,
-so it agreed with itself. It proves the grading code is consistent, not that the content is gradable. Lesson: a
-real-data check must also assert that every key is a real answer (a new test for this is part of Phase 3 / 3.4).
+| Listening question type | Authored answers | What is stored and scored |
+|---|---|---|
+| Typed blanks / notes / tables (1,966) | every value is an empty string | key `_`: a correct word scores zero |
+| Multiple choice (606) | 0 of 606 have an answer | key silently set to **A**: choosing A earns the mark, the right answer usually does not |
+| Matching statements (511) | 0 of 511 have an answer | key silently set to the first option |
+| Reading, for comparison | 4,278 of 4,278 choice questions have answers; 0 of 12,744 marks lack a key | correct |
 
-Unknown: whether the production database is the same. Check it first.
+So roughly 92% of all Listening questions (3,108 of 3,360 across 84 papers) are scored against a made-up key, and
+Listening bands are not meaningful. Reading is unaffected. Unknown: whether production is the same. Check first.
+
+Why earlier checks missed it: the "real papers match the plain grader" check answered each question with its stored
+key, so it agreed with itself; and the converter's silent fallback to the first option made choice questions look
+valid. A real-data check must assert that every key is a real, authored answer. Item 3.4 below does that
+(`findMissingAnswerKeys`), validated on the real content: 957 of 957 Reading passages complete, 0 of 336
+Listening parts complete.
 
 ### Known behaviour kept on purpose
 - Refreshing, closing or backgrounding the exam page ends the sitting ("This sitting has ended"); the student clicks
@@ -294,7 +300,7 @@ scoring rules were **not** approved yet and are untouched; Listening keys must b
 | 3.1 matching (decimals, hyphens, accents) | **Waiting for approval.** Measured on real data: 8 keys with a decimal, ~110 with a hyphen (most already list both spellings), 15 with curly quotes. Small effect. |
 | 3.2 word limit | **Waiting for approval; likely moot.** No stored question declares a `word_limit`, so enforcing it would change nothing today. |
 | 3.3 multi-select | **Done.** One mark per correct letter (previously all-or-nothing), counting at most as many picks as the screen allows, a repeated letter once. Affects 289 questions / 692 marks. Tests: shared, API end-to-end, results table. |
-| 3.4 refuse to publish without keys | **Open, now the priority.** See the Listening keys section above. Needs the keys first, then a publish-time guard and a check that fails if any published question has a placeholder key. |
+| 3.4 refuse to publish without keys | **Guard done; the data is not.** Publishing a Reading or Listening paper is now refused, naming the questions, when any question has no authored answer (`findMissingAnswerKeys`, validated on the real content: 957/957 Reading passages complete, 0/336 Listening parts). The 84 existing Listening papers still have no keys and need them supplied (see above); re-publishing them stays blocked until they do. |
 | 3.5 duplicate keys | Done for multi-select (a duplicated letter counts once). No real question has duplicate keys. |
 | 3.6 writing band weighting | **Waiting for approval.** Official IELTS: (Task 1 + 2 x Task 2) / 3, nearest half band; publish only after both tasks are reviewed. |
 | 3.7 mock overall band | Not started (needs a look at the rounding rules). |

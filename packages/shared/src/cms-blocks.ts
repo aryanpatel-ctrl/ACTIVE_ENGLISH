@@ -873,6 +873,91 @@ export function cmsBlocksToQuestions(
   return out;
 }
 
+const hasText = (value: unknown) => str(value).trim() !== '';
+
+/**
+ * The question numbers, in the given blocks, that have no real answer key. A
+ * question like that cannot be scored: a typed blank's key becomes the
+ * placeholder "_", and a choice question silently takes its first option as the
+ * answer. Used to refuse publishing such a paper (docs/IMPROVEMENT_PLAN.md 3.4).
+ * Numbers follow the same renumbering the publish step applies.
+ */
+export function findMissingAnswerKeys(
+  blocks: unknown,
+  startNumber = 1,
+  passageHtml = '',
+): number[] {
+  const numbered = renumberCmsBlocksWithPassage(
+    normalizeCmsBlocks(blocks),
+    passageHtml,
+    startNumber,
+  ).blocks;
+  const missing: number[] = [];
+  const numberOf = (id: string) => {
+    const match = id.match(/\d+/);
+    return match ? Number(match[0]) : null;
+  };
+
+  for (const block of numbered) {
+    const config = asRecord(block.config);
+    const type = String(block.type);
+
+    if (type === 'TrueFalseNotGiven' || type === 'YesNoNotGiven' || type === 'MultipleChoice') {
+      for (const q of asArray<Record<string, unknown>>(config.questions)) {
+        if (!hasText(q.correctAnswer) && !hasText(q.answer)) missing.push(Number(q.number));
+      }
+    } else if (type === 'CheckboxMultipleChoice') {
+      for (const q of asArray<Record<string, unknown>>(config.questions)) {
+        const keys = asArray(q.correctAnswers ?? q.answers).filter(hasText);
+        const limit = Number(q.limit) || asArray<number>(q.numbers).length || 1;
+        if (keys.length < limit) {
+          const nums = asArray<number>(q.numbers).map(Number);
+          missing.push(...(nums.length ? nums : [Number(q.number)]).slice(keys.length));
+        }
+      }
+    } else if (type === 'MatchingTable') {
+      for (const st of asArray<Record<string, unknown>>(config.statements)) {
+        if (!hasText(st.correctAnswer) && !hasText(st.answer)) missing.push(Number(st.number));
+      }
+    } else if (type === 'FillInTheBlanks' || type === 'DragAndDropSummary') {
+      const answers = asRecord(config.correctAnswers);
+      for (const template of asArray<string>(config.templates)) {
+        for (const id of placeholdersIn(str(template))) {
+          if (!hasText(answers[id])) missing.push(numberOf(id) ?? NaN);
+        }
+      }
+    } else if (type === 'TableCompletion') {
+      const answers = asRecord(config.correctAnswers);
+      const cells: string[] = [str(config.lead || config.prompt)];
+      for (const row of asArray(config.rows)) {
+        cells.push(
+          ...(Array.isArray(row) ? row : asArray(asRecord(row).cells)).map((c) => str(c)),
+        );
+      }
+      for (const cell of cells) {
+        for (const id of placeholdersIn(cell)) {
+          if (!hasText(answers[id])) missing.push(numberOf(id) ?? NaN);
+        }
+      }
+    } else if (type === 'HeadingsList') {
+      const answers = asRecord(config.correctAnswers);
+      const paragraphs = new Map(
+        asArray<Record<string, unknown>>(config.paragraphs).map((p) => [Number(p.number), p]),
+      );
+      const keys = Array.isArray(config.passageBlanks) && config.passageBlanks.length
+        ? config.passageBlanks.map(String)
+        : Object.keys(answers);
+      for (const key of keys) {
+        const n = numberOf(key);
+        const own = answers[key] ?? (n != null ? answers[String(n)] : undefined);
+        const para = n != null ? paragraphs.get(n) : undefined;
+        if (!hasText(own) && !hasText(para?.answer)) missing.push(n ?? NaN);
+      }
+    }
+  }
+  return [...new Set(missing.filter((n) => Number.isFinite(n)))].sort((a, b) => a - b);
+}
+
 const SCRUB_SCALAR_KEYS = new Set(['correctAnswer', 'answer']);
 const SCRUB_COLLECTION_KEYS = new Set(['correctAnswers', 'answers']);
 
