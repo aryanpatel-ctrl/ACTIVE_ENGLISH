@@ -324,6 +324,22 @@ marks; answering "A" everywhere scores at most 6 (chance); wrong typed words sco
 **Single-source warning:** books 2-9 and 20-21 come from one site each and were not cross-checked. Books 10-19 were
 confirmed by two sources. A second-source pass is still to do.
 
+**Listening content audit (LOCAL database, 2026-10-22).** All 84 papers were checked for structure (4 parts, no empty
+text or options, numbering, marks equal to authored questions: 0 problems) and every audio file loads. Then the
+content was compared with ieltsextremes.com:
+- **Audio length** (recording length of the source's full test vs the sum of our four parts): 71 of 80 tests agree
+  within 4%. **Five audio parts are cut off or almost empty and need re-uploading from the source recording:**
+  Book 3 Test 4 part 3 (0.3 min), Book 11 Test 4 part 4 (2.7 min), Book 14 Test 2 part 4 (0.9 min), Book 14 Test 3
+  part 3 (2.6 min), Book 17 Test 4 part 3 (0.1 min). A normal part is 6-9 minutes. Re-uploading needs the Cloudinary
+  key, which is deferred. (The source calls Book 12 tests 1-4 "tests 5-8"; they match.)
+- **Question wording** could only be compared for the 29 tests whose pages show the questions (Books 13-20): about
+  3,100 text fragments, 156 of 157 question groups match the source's question ranges, and the differences are mostly
+  spelling variants or typos in the source. A few look like real typos in ours and still need a human look:
+  20-3 part 1 ("monthly free for", source says "fee"), 16-1 part 3 option C ("fast movement", source "last
+  movement"), 13-1 part 2 ("Granford", source "Grandford"), 15-3 part 1 (an extra "good communication skills" line the
+  source does not have), 15-4 part 4 (extra word "life"), 14-4 part 3 ("how few books", source "how new books").
+- Books 1-12 and 13-2 to 13-4 have no question text on the source, so their wording could not be compared.
+
 Still open (2 papers): 3-3 (Q25-27 "in any order") and 9-1 (Q33 "both required for one mark"). Their answers
 do not fit one-answer-per-blank grading and need a rule from the owner. Book 1 and 2-3 were finished from the owner's
 screenshots of the source pages, which showed that the Book 1 key itself numbers its answers 1-41/42, matching the
