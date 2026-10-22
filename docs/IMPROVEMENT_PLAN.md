@@ -16,7 +16,7 @@ run on any of it yet.
 | 1 Exam integrity | 10 | 10 | Done. 1.4 closed by decision (retake after leaving stays allowed). |
 | 2 Exam reliability | 17 | 16 | Done except 2.3 (on hold for an owner decision). Branch `fix/phase-2-exam-reliability`. |
 | 3 Scoring correctness | 7 | 2 | 3.3 and 3.5 done. 3.4 blocked on the missing Listening keys; 3.1, 3.2, 3.6 await approval. Branch `fix/phase-3-scoring`. |
-| 4 Admin / CMS / API hardening | 19 | 0 | Not started. |
+| 4 Admin / CMS / API hardening | 19 | 14 | 14 done, 4 mostly done (4.8, 4.10, 4.15, 4.16: a durable queue, IP throttle choice and Cloudinary clean-up left), 4.18 needs your decision. Branch `feat/phase-4-hardening`. See the Phase 4 status table. |
 | 5 Performance | 23 | 0 | Not started. 5.5 should win back the ~125ms submit slowdown. |
 | 6 Structure and cleanup | 11 | 0 | Not started. Do last. |
 
@@ -518,6 +518,36 @@ unresolved question each (13-1 Q38, 14-1 Q6, 19-3 Q3). **Production was not touc
 | 4.17 | Telegram visitor tracker in `apps/web/src/proxy.js` (IP to third parties on every page hit, forces uncacheable HTML) | Remove, or gate behind an env flag that is off by default |
 | 4.18 | Contact form action returns success but discards the message | Implement delivery (mail/DB) or hide the form |
 | 4.19 | Add security headers in `next.config.mjs` (`headers()`), validate `linkUrl` in notification bell | Add CSP (report-only first), `X-Frame-Options`, `Referrer-Policy`; allow only same-origin/relative URLs |
+
+### Phase 4 status — done except 4.18 and two sub-items (2026-10-22, branch `feat/phase-4-hardening`)
+
+Every item below was written test-first (the new tests fail on the old code), committed on its own, and
+checked with typecheck, all test suites (shared 222, API 403, web 334), lint, `qa:grading` and
+`qa:exam-grading` (0 of 7,213 questions lose marks). Local only; production untouched.
+
+| # | Result |
+|---|---|
+| 4.1 | Done. CMS rich text (passage HTML, writing prompts, block `templates`) is cleaned on the API write path with the same DOMPurify policy as the web app. Instructions and answers are not touched (cleaning them would turn `R&D` into `R&amp;D`). Adds the `isomorphic-dompurify` dependency to the API. |
+| 4.2 | Done. CMS DTOs have length limits, UUID checks for ids, web-URL checks for audio and chart links, and a Zod check of the block list's outer shape (`cmsBlocksEnvelopeSchema`). A draft listening part may still have an empty audio link. |
+| 4.3 | Done. Source key is a UUID (not a timestamp); a second identical publish within 60 seconds (double click) returns the first paper, serialised with a database advisory lock; a block the converter rejects is a 400 naming the part. **Also found:** the converter silently turned an answer that is not one of the options (a typo such as `Z`) into option A, so the question was scored against a key nobody wrote. Publishing now refuses this (`findUnmatchedAnswerKeys`); the 403 existing papers have none. Exam-time conversion is unchanged on purpose (an error there would stop a student's exam). |
+| 4.4 | Done. A paper's questions are inserted with two statements instead of about 80 (checked by counting INSERTs). |
+| 4.5 | Done. A paper's skill cannot change once it has sections, questions or prompts; a paper that students attempted cannot go back to draft (archive it). |
+| 4.6 | Done. Removed the unused `PapersService` methods and their four DTO files (no callers). |
+| 4.7 | Done. Found and fixed more than listed: the notification lookup ran before the commit, so a new mock notified nobody, and every edit re-notified the old audience. Now: drafts are not announced; launching or scheduling announces once per student (skipped if they already have it); editing a scheduled mock announces only to added students. Audience changes add and remove only the difference, so everyone who stays keeps the same assignment and link. `status: scheduled` needs a launch time and passes the same readiness checks as launching. |
+| 4.8 | Partly. Mail is sent at most 5 at a time. It is in-process, not a Redis queue (BullMQ): a restart mid-send can lose the unsent mails. A durable queue is still open. |
+| 4.9 | Done. Query enums (practice skill, writing task type) and audit-log paging are validated (400, not NaN/500); password maximum 128; bulk import maximum 500 rows; name and email lengths bounded. |
+| 4.10 | Mostly. Login does the same password-hash work for unknown, deactivated and real accounts; refresh rotation is atomic (two simultaneous refreshes: exactly one wins); index on `refresh_tokens.token_hash` (additive, idempotent migration); a daily purge of expired and long-revoked refresh tokens. **Deliberately not changed:** the login throttle stays keyed by account, not IP+email. Keying by IP+email would let one person try one account from many addresses without limit; the cost of the current key is that someone can lock a named account for a minute at a time. Say if you prefer the other trade. |
+| 4.11 | Done. CSRF token is read from the header only (never the URL); exemptions are exact paths; `/leave` is no longer exempt: the exit beacon sends the token in its JSON body, which only that route accepts. |
+| 4.12 | Done. Logs and error reports carry the path only (no query string); the "mail skipped" log drops the message body (reset links) unless `NODE_ENV` is development/unset. |
+| 4.13 | Done. `/api/health/live` (no I/O), `/api/health/ready` (database, 503 when down), `/api/health` kept for the deploy scripts but 503 when the database is down; the exam counts are only returned with the `x-health-token` header matching `HEALTH_TOKEN`. Runbooks updated. **Set `HEALTH_TOKEN` in production or the `activeAttempts` check before a restore stops working.** |
+| 4.14 | Done. Shutdown goes through Nest (drains requests, closes Prisma and Redis) and flushes Sentry from a lifecycle hook instead of `process.exit(0)`. The session-events stream: the keepalive timer and the `connected` hello were started before anyone subscribed, so a stream nobody read leaked a timer and the hello was never seen; both now start on subscribe. |
+| 4.15 | Partly. Uploads are checked by their first bytes (JPEG/PNG/GIF/WEBP; MP3/WAV/OGG/M4A/AAC), not the claimed type. **Not done:** deleting orphaned Cloudinary files on removal. That is irreversible, assets can be shared by several papers, and the older audio was uploaded by script; it needs your decision on what may be deleted. |
+| 4.16 | Mostly. Gemini key moved from the URL to a header; both providers have a 60 s timeout and 3 tries on temporary failures (429/5xx/timeouts); the essay and task prompt are delimited as data (a delimiter written inside the essay is neutralised); at most 3 evaluations run at once. **Not done:** a durable Redis queue (BullMQ). |
+| 4.17 | Done. The Telegram visitor alert (visitor IPs to Telegram and a geolocation site, plus a cookie that made pages uncacheable) is off unless `VISITOR_ALERTS=on`. |
+| 4.18 | **Open, needs your decision.** The contact form shows "your request has been submitted" but throws the message away. Either deliver it (email to an inbox you name, or store it for the admin), or hide the form. Until then it tells visitors something untrue. |
+| 4.19 | Done. `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`, and a **report-only** CSP (it blocks nothing; check the browser console for violations, then enforce). Notification links accept in-app paths only (a `javascript:` link used to run). |
+
+New settings: `HEALTH_TOKEN` (api), `VISITOR_ALERTS` (web), optional `AI_TIMEOUT_MS`, `AI_RETRY_DELAY_MS`, `AI_EVAL_CONCURRENCY`, `REFRESH_TOKEN_PURGE=off`. New migration: `20261022120000_refresh_token_hash_index` (additive).
 
 ---
 
