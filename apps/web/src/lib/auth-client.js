@@ -644,11 +644,11 @@ export function leaveAttempt(attemptId) {
 
 export function beaconLeaveAttempt(attemptId) {
   if (typeof navigator === 'undefined' || !attemptId) return;
-  // The server does not require a CSRF token on this one route (a beacon cannot set
-  // headers), so none is sent: a token in the URL ends up in access logs.
+  // A beacon cannot set headers, so the token travels in the body (never in the URL, where it would
+  // end up in access logs). The server accepts a body token on this one route.
   const url = `${getApiBaseUrl()}/api/attempts/${attemptId}/leave`;
   try {
-    navigator.sendBeacon(url, new Blob(['{}'], { type: 'application/json' }));
+    navigator.sendBeacon(url, new Blob([JSON.stringify({ csrf: readCsrf() })], { type: 'application/json' }));
   } catch {
     void leaveAttempt(attemptId);
   }

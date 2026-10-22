@@ -145,6 +145,16 @@ describe('leave beacon', () => {
     expect(url).not.toMatch(/csrf|stored-token/i);
   });
 
+  it('sends the token in the body, which the server now requires on this route', async () => {
+    const sendBeacon = vi.fn(() => true);
+    vi.stubGlobal('navigator', { ...navigator, sendBeacon });
+
+    beaconLeaveAttempt('attempt-1');
+
+    const blob = sendBeacon.mock.calls[0][1];
+    expect(JSON.parse(await blob.text())).toEqual({ csrf: 'stored-token' });
+  });
+
   it('does nothing without an attempt id', () => {
     const sendBeacon = vi.fn();
     vi.stubGlobal('navigator', { ...navigator, sendBeacon });

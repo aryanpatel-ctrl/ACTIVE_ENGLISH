@@ -10,9 +10,8 @@ import { RolesGuard } from '../src/auth/guards/roles.guard';
 import { validateEnv } from '../src/config/env.validation';
 
 /**
- * Characterization tests for the guards and boot-time config check. Cases
- * tagged "KNOWN ISSUE" document behaviour that docs/IMPROVEMENT_PLAN.md plans
- * to tighten; they exist so that change shows up as a deliberate diff.
+ * Tests for the guards and the boot-time config check. Cases tagged "KNOWN ISSUE"
+ * document behaviour that docs/IMPROVEMENT_PLAN.md plans to tighten.
  */
 
 type Req = {
@@ -21,6 +20,7 @@ type Req = {
   cookies?: Record<string, string>;
   headers?: Record<string, string>;
   query?: Record<string, unknown>;
+  body?: Record<string, unknown>;
 };
 
 function ctx(req: Req) {
@@ -30,6 +30,7 @@ function ctx(req: Req) {
     cookies: {},
     headers: {},
     query: {},
+    body: {},
     ...req,
   };
   return {
@@ -105,31 +106,42 @@ describe('CsrfGuard', () => {
     expect(guard.canActivate(ctx({ originalUrl: '/api/auth/login?x=1' }))).toBe(true);
   });
 
-  // KNOWN ISSUE -> plan item 4.11: /leave is exempt (beacon cannot set headers).
-  it('KNOWN ISSUE: attempt /leave is CSRF-exempt', () => {
+  // 4.11: /leave used to be exempt because a beacon cannot set headers. The beacon can send a
+  // body, so the token travels there and the route is no longer an open door.
+  it('attempt /leave needs the token, from the header or from the body', () => {
+    const url = '/api/attempts/abc-123/leave';
+    expect(() => guard.canActivate(ctx({ originalUrl: url }))).toThrow(ForbiddenException);
+    expect(() =>
+      guard.canActivate(ctx({ originalUrl: url, cookies: { [CSRF_COOKIE]: 'abc' }, body: { csrf: 'wrong' } })),
+    ).toThrow(ForbiddenException);
     expect(
-      guard.canActivate(ctx({ originalUrl: '/api/attempts/abc-123/leave' })),
+      guard.canActivate(ctx({ originalUrl: url, cookies: { [CSRF_COOKIE]: 'abc' }, body: { csrf: 'abc' } })),
+    ).toBe(true);
+    expect(
+      guard.canActivate(ctx({ originalUrl: url, cookies: { [CSRF_COOKIE]: 'abc' }, headers: { 'x-csrf-token': 'abc' } })),
     ).toBe(true);
   });
 
-  // KNOWN ISSUE -> plan item 4.11: the token is also accepted from the URL,
-  // where it ends up in access logs.
-  it('KNOWN ISSUE: accepts the token from a ?csrf= query parameter', () => {
-    expect(
-      guard.canActivate(
-        ctx({
-          cookies: { [CSRF_COOKIE]: 'abc' },
-          query: { csrf: 'abc' },
-        }),
-      ),
-    ).toBe(true);
+  it('a body token is not accepted on other routes', () => {
+    expect(() =>
+      guard.canActivate(ctx({ cookies: { [CSRF_COOKIE]: 'abc' }, body: { csrf: 'abc' } })),
+    ).toThrow(ForbiddenException);
   });
 
-  // KNOWN ISSUE -> plan item 4.11: suffix matching, not exact paths.
-  it('KNOWN ISSUE: exemptions match by suffix, so any path ending in one is exempt', () => {
-    expect(guard.canActivate(ctx({ originalUrl: '/api/anything/else/auth/login' }))).toBe(
-      true,
+  // 4.11: the token is never read from the URL, where it ends up in access logs.
+  it('does not accept the token from a ?csrf= query parameter', () => {
+    expect(() =>
+      guard.canActivate(ctx({ cookies: { [CSRF_COOKIE]: 'abc' }, query: { csrf: 'abc' } })),
+    ).toThrow(ForbiddenException);
+  });
+
+  // 4.11: exact paths, not suffixes.
+  it('exemptions match the exact path, not any path that ends the same way', () => {
+    expect(() => guard.canActivate(ctx({ originalUrl: '/api/anything/else/auth/login' }))).toThrow(
+      ForbiddenException,
     );
+    expect(() => guard.canActivate(ctx({ originalUrl: '/api/admin/health' }))).toThrow(ForbiddenException);
+    expect(guard.canActivate(ctx({ originalUrl: '/api/auth/login/' }))).toBe(true);
   });
 });
 
