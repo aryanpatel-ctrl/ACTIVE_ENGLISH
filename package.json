@@ -20,6 +20,7 @@
     "db:deploy": "npm run prisma:deploy -w @ielts/api",
     "db:seed": "npm run prisma:seed -w @ielts/api",
     "db:setup": "npm run build -w @ielts/shared && npm run db:deploy && npm run db:seed",
+    "qa:exam-grading": "npm run build -w @ielts/shared && node scripts/qa-exam-vs-stored.mjs",
     "qa:grading": "npm run build -w @ielts/shared && node scripts/qa-grading-aggressive.mjs",
     "test": "npm run test -w @ielts/shared && npm run test -w @ielts/api && npm run test -w @ielts/web",
     "test:shared": "npm run test -w @ielts/shared",
