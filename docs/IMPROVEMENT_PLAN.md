@@ -165,6 +165,30 @@ Listening parts complete.
   was found.** Cost was about 42,000 tokens per paper, so all 268 would be roughly 11 million tokens for an expected
   yield of a few content defects and no confirmed key errors; not recommended as a blanket run. The export tooling is
   in the scratchpad (not committed).
+- **CRITICAL: Reading answers that the exam screen sends were graded as wrong or zero (found and fixed 2026-10-22, LOCAL
+  database; production almost certainly has the same).** The exam builds each question live from the authored blocks, but
+  the grader marks the answer against the separately stored question. Where the two disagree about the KIND of answer, a
+  correct answer scores nothing. A new end-to-end check builds the perfect answer exactly as the exam would send it and
+  grades it against the stored question, for every question in every paper (7,213 questions). It found **30
+  questions in 26 papers (161 marks) where a perfect answer scored 0**: 24 matching-headings questions in Cambridge books
+  2-18 (the screen sends drag-and-drop answers, the stored question was a classification grid: a student placing all
+  eight headings correctly got 0 of 8), 16 Yes/No/Not Given questions in Cambridge 15 Test 2, 15 Test 3 and 19 Test 2 (the
+  screen showed YES/NO, storage expected TRUE/FALSE: a correct YES scored 0), and four questions authored as typed
+  blanks that are really multiple choice or "choose FIVE" (Cambridge 2 Test 4 Q26, 3 Test 2 Q28, 8 Test 3 Q14-18, 9 Test 3
+  Q18-22). All fixed; the check now reports 0 of 7,213. The same three Cambridge papers also showed junk text after
+  some statements ("... ATRUE BFALSE"), now removed. Related alignment fixes in the same pass: 17 placeholder answers in
+  11 Cambridge papers' authored blocks (for example "YES" where the true answer is "NOT GIVEN"; grading was unaffected
+  because the stored key was right, but a CMS re-publish would have copied the wrong key), duplicate option entries,
+  and stored option lists that lagged their blocks. Block keys, option labels and stored questions now agree everywhere.
+  **Prevention (do this next): turn the end-to-end check into a QA script/test that runs on every publish and in CI,
+  and run it on production before anything else.**
+- **Option lists repaired from the source files (2026-10-22, local).** 29 papers had placeholder or missing options on
+  matching, summary and choose-several questions (placeholders "Paragraph D-G", "Label A-H", "Option A", junk like "NB",
+  missing J/H options, ranges in the instruction that did not match the list). The real lists were read from the source
+  files and applied, with the instruction's letter range corrected; a check refused any change that would alter an
+  answer key. Open now: 18 questions with placeholder-style options and 16 range mismatches in 13 papers, mostly PTP
+  papers whose source stores the list as a table or image (PTP53, PTP54, PTP63, PTP241, PTP250, PTP283, PTP296, PTP300 and
+  a few more) and need a manual rebuild.
 - Seven authored content parts had an answer that is not one of their options. The five Listening ones (Cambridge 21
   Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2) were replaced by validated keys during the Listening import.
   Reading: PTP289 and Practice Tests Plus 2 Test 3 remain (see above).
