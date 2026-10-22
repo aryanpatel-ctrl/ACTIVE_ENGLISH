@@ -41,7 +41,27 @@ export class AiEvalService {
     }
   }
 
-  async evaluateSubmission(submissionId: string) {
+  private active = 0;
+  private readonly waiting: Array<() => void> = [];
+
+  /** At most a few evaluations run at once, so a burst of submissions cannot flood the AI service. */
+  private async withSlot<T>(work: () => Promise<T>): Promise<T> {
+    const limit = Number(this.configService.get<string>('AI_EVAL_CONCURRENCY')) || 3;
+    if (this.active >= limit) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    this.active += 1;
+    try {
+      return await work();
+    } finally {
+      this.active -= 1;
+      this.waiting.shift()?.();
+    }
+  }
+
+  evaluateSubmission(submissionId: string) {
+    return this.withSlot(() => this.runEvaluation(submissionId));
+  }
+
+  private async runEvaluation(submissionId: string) {
     const submission = await this.prisma.writingSubmission.findUnique({
       where: { id: submissionId },
       select: {

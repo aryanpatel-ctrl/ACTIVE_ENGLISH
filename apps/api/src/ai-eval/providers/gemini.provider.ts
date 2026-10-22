@@ -5,6 +5,8 @@ import {
   AiEvaluationOutput,
   IAiProvider,
 } from '../interfaces/ai-provider.interface';
+import { fetchWithRetry } from './http';
+import { buildEssayPrompt } from './prompt';
 
 @Injectable()
 export class GeminiProvider implements IAiProvider {
@@ -27,70 +29,33 @@ export class GeminiProvider implements IAiProvider {
       throw new Error('GEMINI_API_KEY is not configured in environment variables.');
     }
 
-    const systemPrompt = `You are a certified official IELTS Senior Examiner.
-Evaluate the candidate's IELTS ${input.taskType.toUpperCase()} essay strictly according to the official public IELTS Writing Rubric.
+    const { system, user } = buildEssayPrompt(input);
 
-Provide scores from 0.0 to 9.0 in increments of 0.5 for:
-- taskAchievement (Task Achievement for Task 1 / Task Response for Task 2)
-- coherenceCohesion
-- lexicalResource
-- grammarAccuracy
+    // The key goes in a header, not the URL, so it never appears in logs or error messages.
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.modelName}:generateContent`;
 
-Calculate overallBand using standard IELTS rounding rules (.25 -> .5, .75 -> next whole band).
-
-Respond ONLY with a valid JSON object strictly matching this JSON schema (no markdown fences, no formatting outside JSON):
-{
-  "taskAchievement": number (0.0-9.0),
-  "coherenceCohesion": number (0.0-9.0),
-  "lexicalResource": number (0.0-9.0),
-  "grammarAccuracy": number (0.0-9.0),
-  "overallBand": number (0.0-9.0),
-  "generalFeedback": "string",
-  "strengths": ["string"],
-  "weaknesses": ["string"],
-  "annotations": [
-    {
-      "type": "grammar" | "vocabulary" | "cohesion" | "spelling",
-      "originalText": "string",
-      "suggestion": "string",
-      "explanation": "string",
-      "startChar": number,
-      "endChar": number
-    }
-  ],
-  "rewrittenEssay": "string (A Band 8.5/9.0 elevated version keeping candidate's original ideas)"
-}`;
-
-    const userPrompt = `TASK PROMPT:
-${input.promptText}
-
-CANDIDATE ESSAY (Word Count: ${input.wordCount}):
-${input.essayText}`;
-
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.modelName}:generateContent?key=${this.apiKey}`;
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
+    const response = await fetchWithRetry(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': this.apiKey,
         },
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `${systemPrompt}\n\n${userPrompt}`,
-              },
-            ],
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2,
           },
-        ],
-      }),
-    });
+          contents: [{ role: 'user', parts: [{ text: user }] }],
+        }),
+      },
+      {
+        timeoutMs: Number(this.configService.get<string>('AI_TIMEOUT_MS')) || undefined,
+        delayMs: Number(this.configService.get<string>('AI_RETRY_DELAY_MS')) || undefined,
+      },
+    );
 
     if (!response.ok) {
       const errorText = await response.text();
