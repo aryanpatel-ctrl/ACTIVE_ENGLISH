@@ -121,6 +121,15 @@ Listening parts complete.
   - About 80 typed-text answers differ in wording from the source (alternative spellings, extra or missing
     alternatives, a few source typos such as "flse"); not reviewed one by one.
   - The same comparison has not been run for Listening, which has no source files of this kind.
+- **Display fixes found by the owner while testing (2026-10-22, local database).** (1) Every diagram question showed its
+  picture twice or three times: 71 of 84 diagram blocks and 80 stored questions listed the same Cloudinary file under
+  two upload versions and the screen drew one copy per entry. (2) Word-list summaries showed a third line
+  "Write the correct letter, A-G, in boxes on your answer sheet." even for a list A-L, repeating what the instruction
+  already said: the converter appended a hard-coded default to 220 stored summaries. Fixed in the converter (one picture
+  per file, the newest upload; the extra line only when the instruction does not already say it, and then naming the
+  real list) with tests that fail on the old code, and the existing data was cleaned (68 questions, 220 summaries, 93
+  block entries). A full regeneration of the stored questions was deliberately not done: it would rewrite about 6,800
+  rows for unrelated wording drift.
 - Seven authored content parts had an answer that is not one of their options. The five Listening ones (Cambridge 21
   Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2) were replaced by validated keys during the Listening import.
   Reading: PTP289 and Practice Tests Plus 2 Test 3 remain (see above).

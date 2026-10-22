@@ -99,6 +99,21 @@ function rankedPlaceholderIds(oldIds: string[], start: number): Map<string, stri
   return new Map(ids.map((id, index) => [id, `q${start + sorted.indexOf(nums[index])}`]));
 }
 
+/**
+ * The same picture uploaded more than once differs only in its Cloudinary version (`/v123/`), and
+ * was drawn once per copy. Keep one per file, the newest upload.
+ */
+function uniqueImageUrls(urls: string[]): string[] {
+  const version = (url: string) => Number(/\/v(\d+)\//.exec(url)?.[1] ?? 0);
+  const best = new Map<string, string>();
+  for (const url of urls) {
+    const key = url.replace(/\/v\d+\//, '/');
+    const seen = best.get(key);
+    if (seen === undefined || version(url) > version(seen)) best.set(key, url);
+  }
+  return [...best.values()];
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -830,9 +845,13 @@ export function cmsBlocksToQuestions(
         stripHtml(htmlTemplates.join('\n')) ||
         htmlTemplates.join('\n').replace(PLACEHOLDER_RE, '($1)') ||
         'Complete the summary.';
-      const subInstruction =
-        str(config.subInstruction) ||
-        'Write the correct letter, A-G, in boxes on your answer sheet.';
+      // The instruction usually already says what to write. Only when it does not, add a line, and name
+      // the real list (the old fixed "A-G" was wrong for any other list and repeated the instruction).
+      const lastOptionId = options[options.length - 1]?.id;
+      const subInstruction = /write the correct (letter|number)/i.test(instruction)
+        ? ''
+        : str(config.subInstruction) ||
+          (lastOptionId ? `Write the correct letter, A–${lastOptionId}, in boxes on your answer sheet.` : '');
       const rawImageUrls = asArray<string>(config.image_urls);
       const singleImageUrl = str(config.imageUrl);
       const imageUrls: string[] = rawImageUrls.length
@@ -853,7 +872,7 @@ export function cmsBlocksToQuestions(
           blanks,
           layout: 'cms_summary',
           templates: htmlTemplates,
-          sub_instruction: subInstruction,
+          sub_instruction: subInstruction || undefined,
           instructions: [instruction, subInstruction].filter(Boolean).join('\n') || undefined,
           ...(config.title && !/^Questions?\s+\d+/i.test(str(config.title)) ? { title: str(config.title) } : {}),
           ...(singleImageUrl ? { image_url: singleImageUrl } : {}),
@@ -938,6 +957,10 @@ export function cmsBlocksToQuestions(
 
   }
 
+  for (const question of out) {
+    const payload = question.payload as { image_urls?: string[] };
+    if (payload.image_urls?.length) payload.image_urls = uniqueImageUrls(payload.image_urls);
+  }
   return out;
 }
 
