@@ -157,7 +157,7 @@ describe('gradeQuestion — radio_select', () => {
   });
 });
 
-describe('gradeQuestion — checkbox_multi', () => {
+describe('gradeQuestion — checkbox_multi (one mark per correct letter)', () => {
   const ans = (ids: string[]): StudentAnswer => ({
     primitive: QuestionPrimitive.CHECKBOX_MULTI,
     selected_option_ids: ids,
@@ -166,28 +166,78 @@ describe('gradeQuestion — checkbox_multi', () => {
   it('awards all marks for the exact set, in any order', () => {
     const r = gradeQuestion(multi, ans(['C', 'A']));
     expect(r.marksAwarded).toBe(2);
+    expect(r.marksPossible).toBe(2);
     expect(r.isCorrect).toBe(true);
   });
 
-  // KNOWN ISSUE -> plan item 3.3 (IELTS gives one mark per correct letter)
-  it('KNOWN ISSUE: one of two correct letters scores 0 (all-or-nothing)', () => {
+  // Changed from all-or-nothing in Phase 3 (item 3.3, owner-approved 2026-10-22):
+  // a "choose TWO" question is worth two marks, one per correct letter.
+  it('awards one mark for one of the two correct letters', () => {
     const r = gradeQuestion(multi, ans(['A']));
-    expect(r.marksAwarded).toBe(0);
+    expect(r.marksAwarded).toBe(1);
     expect(r.marksPossible).toBe(2);
+    expect(r.isCorrect).toBe(false);
   });
 
-  // KNOWN ISSUE -> plan item 3.3
-  it('KNOWN ISSUE: a correct letter plus a wrong letter scores 0', () => {
-    expect(gradeQuestion(multi, ans(['A', 'B'])).marksAwarded).toBe(0);
+  it('a correct letter plus a wrong one earns the one mark for the correct letter', () => {
+    const r = gradeQuestion(multi, ans(['A', 'B']));
+    expect(r.marksAwarded).toBe(1);
+    expect(r.isCorrect).toBe(false);
   });
 
-  it('KNOWN ISSUE: every slot gets the same result', () => {
+  it('two wrong letters earn nothing', () => {
+    expect(gradeQuestion(multi, ans(['B', 'D'])).marksAwarded).toBe(0);
+  });
+
+  it('shows earned marks as the first slots, so "1 of 2" is a tick and a cross', () => {
     const r = gradeQuestion(multi, ans(['A']));
-    expect(r.slotResults.map((s) => s.correct)).toEqual([false, false]);
+    expect(r.slotResults.map((s) => s.correct)).toEqual([true, false]);
+    expect(gradeQuestion(multi, ans(['A', 'C'])).slotResults.map((s) => s.correct)).toEqual([true, true]);
+    expect(gradeQuestion(multi, ans([])).slotResults.map((s) => s.correct)).toEqual([false, false]);
   });
 
   it('awards zero for no selection', () => {
     expect(gradeQuestion(multi, ans([])).marksAwarded).toBe(0);
+  });
+
+  it('ignores case and spacing in the picked letters', () => {
+    expect(gradeQuestion(multi, ans([' a ', 'c'])).marksAwarded).toBe(2);
+  });
+
+  it('counts a letter picked twice once', () => {
+    expect(gradeQuestion(multi, ans(['A', 'A'])).marksAwarded).toBe(1);
+  });
+
+  it('counts only as many picks as the question allows, like the exam screen', () => {
+    // "Choose TWO": the screen blocks a third pick, so a third (correct) letter
+    // slipped in by other means cannot raise the score.
+    const three: QuestionPayload = { ...(multi as Extract<QuestionPayload, { primitive: 'checkbox_multi' }>), correct_answers: ['A', 'C', 'E'], required_selections: 2 };
+    const r = gradeQuestion(three, ans(['A', 'C', 'E']));
+    expect(r.marksAwarded).toBe(2);
+  });
+
+  it('a letter listed twice in the answer key is worth one mark', () => {
+    const dup: QuestionPayload = { ...(multi as Extract<QuestionPayload, { primitive: 'checkbox_multi' }>), correct_answers: ['A', 'A'] };
+    expect(gradeQuestion(dup, ans(['A'])).marksAwarded).toBe(1);
+    expect(gradeQuestion(dup, ans(['A', 'B'])).marksAwarded).toBe(1);
+  });
+
+  it('uses the answer-sheet slots for the marks and the result rows', () => {
+    const slotted: QuestionPayload = {
+      ...(multi as Extract<QuestionPayload, { primitive: 'checkbox_multi' }>),
+      answer_slots: ['18', '19'],
+    };
+    const r = gradeQuestion(slotted, ans(['A']));
+    expect(r.marksPossible).toBe(2);
+    expect(r.slotResults).toEqual([
+      { slotId: '18', correct: true },
+      { slotId: '19', correct: false },
+    ]);
+  });
+
+  it('can never award more than the question is worth', () => {
+    const r = gradeQuestion(multi, ans(['A', 'C', 'B', 'D']));
+    expect(r.marksAwarded).toBeLessThanOrEqual(r.marksPossible);
   });
 });
 

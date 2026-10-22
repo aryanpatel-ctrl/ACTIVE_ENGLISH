@@ -1,6 +1,6 @@
 import { QuestionPrimitive } from './question-primitives';
 import type { QuestionPayload, StudentAnswer } from './question-payload';
-import { idsMatch, sameStringSet, textsMatch } from './answer-match';
+import { idsMatch, normalizeAnswerText, textsMatch } from './answer-match';
 
 export type GradeQuestionResult = {
   marksPossible: number;
@@ -81,18 +81,35 @@ export function gradeQuestion(
               payload.correct_answers.length,
               1,
             );
-      const correct = sameStringSet(
-        answer.selected_option_ids ?? [],
-        payload.correct_answers,
-      );
+
+      // One mark per correct letter, as in the IELTS answer key (a "choose TWO"
+      // question is worth two marks, not one all-or-nothing). The exam screen
+      // stops a student picking more than `required_selections`, so only that
+      // many picks are counted here too; and a letter picked twice, or listed
+      // twice in the key, counts once.
+      const allowed = payload.required_selections || possible;
+      const picked: string[] = [];
+      for (const raw of answer.selected_option_ids ?? []) {
+        const id = normalizeAnswerText(raw);
+        if (id && !picked.includes(id)) picked.push(id);
+      }
+      const key = new Set(payload.correct_answers.map((c) => normalizeAnswerText(c)));
+      const hits = picked.slice(0, allowed).filter((id) => key.has(id)).length;
+      const marksAwarded = Math.min(hits, possible);
+
+      const slotIds = (
+        payload.answer_slots?.length ? payload.answer_slots : payload.correct_answers
+      ).map(String);
       return {
         marksPossible: possible,
-        marksAwarded: correct ? possible : 0,
-        isCorrect: correct,
-        slotResults: (payload.answer_slots?.length
-          ? payload.answer_slots
-          : payload.correct_answers
-        ).map((slotId) => ({ slotId: String(slotId), correct })),
+        marksAwarded,
+        isCorrect: marksAwarded === possible,
+        // The first N slots are the ones earned, so the results table shows
+        // "2 of 3" as two ticks and a cross instead of three crosses.
+        slotResults: slotIds.map((slotId, index) => ({
+          slotId,
+          correct: index < marksAwarded,
+        })),
       };
     }
 

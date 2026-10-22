@@ -6,7 +6,7 @@ Findings come from reading the code; nothing was run. Items marked **(verified)*
 
 ## Progress tracker (updated 2026-10-22)
 
-**34 of 95 items resolved (about 36%).** Weighted by risk (Phases 0-2 hold the most dangerous findings) that is
+**36 of 95 items resolved (about 38%).** Weighted by risk (Phases 0-2 hold the most dangerous findings) that is
 roughly 55-60%. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
 run on any of it yet.
 
@@ -15,7 +15,7 @@ run on any of it yet.
 | 0 Safety net | 8 | 8 | Done. Browser test not yet in CI. |
 | 1 Exam integrity | 10 | 10 | Done. 1.4 closed by decision (retake after leaving stays allowed). |
 | 2 Exam reliability | 17 | 16 | Done except 2.3 (on hold for an owner decision). Branch `fix/phase-2-exam-reliability`. |
-| 3 Scoring correctness | 7 | 0 | Needs IELTS-rule decisions from the owner. |
+| 3 Scoring correctness | 7 | 2 | 3.3 and 3.5 done. 3.4 blocked on the missing Listening keys; 3.1, 3.2, 3.6 await approval. Branch `fix/phase-3-scoring`. |
 | 4 Admin / CMS / API hardening | 19 | 0 | Not started. |
 | 5 Performance | 23 | 0 | Not started. 5.5 should win back the ~125ms submit slowdown. |
 | 6 Structure and cleanup | 11 | 0 | Not started. Do last. |
@@ -283,6 +283,26 @@ Do this behind characterization tests from 0.1 so every changed score is intenti
 | 3.7 | Mock overall band logic | Re-verify against IELTS rounding with tests |
 
 Exit criteria: the diff of characterization-test outputs is reviewed and approved line by line.
+
+### Phase 3 status — in progress (2026-10-22)
+
+Branch `fix/phase-3-scoring`. Owner decisions (2026-10-22): multi-select partial credit **approved**; the other
+scoring rules were **not** approved yet and are untouched; Listening keys must be sourced; interim: leave papers as is.
+
+| Item | State |
+|---|---|
+| 3.1 matching (decimals, hyphens, accents) | **Waiting for approval.** Measured on real data: 8 keys with a decimal, ~110 with a hyphen (most already list both spellings), 15 with curly quotes. Small effect. |
+| 3.2 word limit | **Waiting for approval; likely moot.** No stored question declares a `word_limit`, so enforcing it would change nothing today. |
+| 3.3 multi-select | **Done.** One mark per correct letter (previously all-or-nothing), counting at most as many picks as the screen allows, a repeated letter once. Affects 289 questions / 692 marks. Tests: shared, API end-to-end, results table. |
+| 3.4 refuse to publish without keys | **Open, now the priority.** See the Listening keys section above. Needs the keys first, then a publish-time guard and a check that fails if any published question has a placeholder key. |
+| 3.5 duplicate keys | Done for multi-select (a duplicated letter counts once). No real question has duplicate keys. |
+| 3.6 writing band weighting | **Waiting for approval.** Official IELTS: (Task 1 + 2 x Task 2) / 3, nearest half band; publish only after both tasks are reviewed. |
+| 3.7 mock overall band | Not started (needs a look at the rounding rules). |
+
+**Listening keys:** the owner does not have them. The suggested source (engnovate.com) answers automated requests with
+HTTP 403, so it cannot be read by a script and no workaround is attempted. Options: the owner copies the keys by
+hand into a spreadsheet (book, test, question number, answer) and an importer written here applies and verifies
+them; or the official Cambridge answer keys from the books. Until then those blanks cannot be scored.
 
 ---
 

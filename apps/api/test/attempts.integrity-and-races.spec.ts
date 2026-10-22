@@ -591,3 +591,55 @@ describe('answers for a question that is not in the stored paper', () => {
     expect('ignoredQuestionIds' in reply).toBe(false);
   });
 });
+
+describe('multi-select scoring through a real submit (one mark per correct letter)', () => {
+  // docs/IMPROVEMENT_PLAN.md item 3.3, approved 2026-10-22.
+  async function paperWithMultiSelect() {
+    const { studentId } = await seedReadingPaper(prisma);
+    const paperId = randomUUID();
+    const questionId = randomUUID();
+    await prisma.paper.create({ data: { id: paperId, skill: 'reading', title: 'Multi', status: 'published' } });
+    await prisma.question.create({
+      data: {
+        id: questionId,
+        skill: 'reading',
+        questionType: 'multiple_choice_multi',
+        marks: 2,
+        payload: {
+          primitive: 'checkbox_multi',
+          prompt: 'Which TWO?',
+          options: ['A', 'B', 'C', 'D', 'E'].map((id) => ({ id, label: `Option ${id}` })),
+          correct_answers: ['B', 'D'],
+          required_selections: 2,
+          answer_slots: ['1', '2'],
+        } as never,
+      },
+    });
+    await prisma.paperQuestion.create({ data: { paperId, questionId, orderIndex: 1 } });
+    return { studentId, paperId, questionId };
+  }
+
+  const submitWith = async (picked: string[]) => {
+    const { studentId, paperId, questionId } = await paperWithMultiSelect();
+    const attempt = await service.start(studentId, { paperId });
+    await service.autosave(studentId, attempt.id, {
+      answers: [{ questionId, studentAnswer: { primitive: 'checkbox_multi', selected_option_ids: picked } }],
+    } as never);
+    await service.submit(studentId, attempt.id);
+    const row = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    const saved = await prisma.answer.findFirstOrThrow({ where: { attemptId: attempt.id } });
+    return { raw: Number(row.rawScore), max: Number(row.maxScore), marks: Number(saved.marksAwarded), correct: saved.isCorrect };
+  };
+
+  it('both correct letters earn two marks', async () => {
+    expect(await submitWith(['D', 'B'])).toEqual({ raw: 2, max: 2, marks: 2, correct: true });
+  });
+
+  it('one correct letter earns one mark (it used to earn none)', async () => {
+    expect(await submitWith(['B', 'E'])).toEqual({ raw: 1, max: 2, marks: 1, correct: false });
+  });
+
+  it('no correct letter earns nothing', async () => {
+    expect(await submitWith(['A', 'C'])).toEqual({ raw: 0, max: 2, marks: 0, correct: false });
+  });
+});
