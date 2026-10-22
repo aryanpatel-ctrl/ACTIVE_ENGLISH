@@ -14,7 +14,7 @@ import {
   WritingSubmissionStatus,
   WritingTaskType,
 } from '@prisma/client';
-import { averageIeltsBands } from '@ielts/shared';
+import { averageIeltsBands, roundIeltsBand, writingBandFromTasks } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { ListWritingSubmissionsQueryDto, ScoreWritingDto } from './dto/score-writing.dto';
@@ -26,14 +26,6 @@ function toNumber(value: Prisma.Decimal | number | null | undefined) {
 }
 
 /** IELTS official-style rounding to nearest 0.5 (.25 → .5, .75 → next whole). */
-export function roundIeltsBand(average: number) {
-  const floored = Math.floor(average);
-  const fraction = average - floored;
-  if (fraction < 0.25) return floored;
-  if (fraction < 0.75) return floored + 0.5;
-  return floored + 1;
-}
-
 function countWords(text: string) {
   const trimmed = (text || '').trim();
   if (!trimmed) return 0;
@@ -608,39 +600,39 @@ export class FacultyService {
     return faculty[0]?.id ?? null;
   }
 
+  /**
+   * The official Writing band of an attempt: Task 1 counts one third and Task 2 two thirds
+   * (a score out of 3 plus a score out of 6), and it is only written once faculty has reviewed
+   * every task. An AI estimate is shown to the student as an estimate, never as this band.
+   */
   private async applyAttemptBand(
     tx: Prisma.TransactionClient,
     attemptId: string,
   ) {
     const siblings = await tx.writingSubmission.findMany({
       where: { attemptId },
-      include: { score: true, aiEvaluation: true },
+      include: { score: true },
     });
     if (!siblings.length) return;
 
-    const validBands = siblings
-      .map((s) => {
-        if (s.score?.bandScore != null) return toNumber(s.score.bandScore);
-        if (
-          s.aiEvaluation?.overallBand != null &&
-          s.aiEvaluation.status === 'completed'
-        ) {
-          return toNumber(s.aiEvaluation.overallBand);
-        }
-        return null;
-      })
-      .filter((b): b is number => b != null);
-
-    if (!validBands.length) return;
-
-    const writingBand = roundIeltsBand(
-      validBands.reduce((sum, b) => sum + b, 0) / validBands.length,
+    const allReviewed = siblings.every(
+      (s) => s.status === WritingSubmissionStatus.reviewed && s.score?.bandScore != null,
     );
 
-    const attempt = await tx.testAttempt.update({
-      where: { id: attemptId },
-      data: { bandScore: writingBand },
-    });
+    const writingBand = allReviewed
+      ? writingBandFromTasks(
+          siblings.map((s) => ({ taskType: s.taskType, band: toNumber(s.score!.bandScore) as number })),
+        )
+      : null;
+
+    if (writingBand != null) {
+      await tx.testAttempt.update({
+        where: { id: attemptId },
+        data: { bandScore: writingBand },
+      });
+    }
+
+    const attempt = await tx.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
 
     if (attempt.mockTestId) {
       const assignment = await tx.mockTestAssignment.findUnique({
@@ -669,25 +661,21 @@ export class FacultyService {
       const listeningDone = !mock.listeningPaperId || nextListening != null;
       const writingConfigured = Boolean(mock.writingPaperId);
 
-      const allReviewed = !siblings.some(
-        (s) => s.status !== WritingSubmissionStatus.reviewed || !s.score,
-      );
-
       const data: Prisma.MockTestAssignmentUpdateInput = {
-        writingBandScore: writingBand,
         writingReviewStatus: allReviewed
           ? WritingReviewStatus.completed
           : WritingReviewStatus.pending,
       };
 
-      if (writingConfigured && readingDone && listeningDone) {
-        const allBands = [nextReading, nextListening, writingBand].filter(
-          (score): score is number => score != null,
-        );
-        if (allBands.length) {
-          data.overallBandScore = averageIeltsBands(allBands);
-        }
-        if (allReviewed) {
+      if (writingBand != null) {
+        data.writingBandScore = writingBand;
+        if (writingConfigured && readingDone && listeningDone) {
+          const allBands = [nextReading, nextListening, writingBand].filter(
+            (score): score is number => score != null,
+          );
+          if (allBands.length) {
+            data.overallBandScore = averageIeltsBands(allBands);
+          }
           data.status = 'completed';
           data.submittedAt = assignment.submittedAt ?? new Date();
         }

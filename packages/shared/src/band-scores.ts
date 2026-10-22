@@ -81,3 +81,28 @@ export function averageIeltsBands(
   if (!values.length) return null;
   return Math.round((values.reduce((sum, band) => sum + band, 0) / values.length) * 2) / 2;
 }
+
+/** To the nearest half band the IELTS way: .25 rounds up to .5, .75 rounds up to the next whole band. */
+export function roundIeltsBand(average: number): number {
+  const floored = Math.floor(average);
+  const fraction = average - floored;
+  if (fraction < 0.25) return floored;
+  if (fraction < 0.75) return floored + 0.5;
+  return floored + 1;
+}
+
+/**
+ * The Writing band from the reviewed bands of the tasks. Task 1 counts for one third and Task 2 for
+ * two thirds (a score out of 3 plus a score out of 6, out of 9 in all): (Task 1 + 2 x Task 2) / 3.
+ * A paper with a single task is that task's band. Null when there is nothing to combine.
+ */
+export function writingBandFromTasks(
+  tasks: Array<{ taskType: string; band: number }>,
+): number | null {
+  const scored = tasks.filter((t) => Number.isFinite(t.band));
+  if (!scored.length) return null;
+  const weight = (taskType: string) => (taskType === 'task2' ? 2 : 1);
+  const total = scored.reduce((sum, t) => sum + weight(t.taskType) * t.band, 0);
+  const weights = scored.reduce((sum, t) => sum + weight(t.taskType), 0);
+  return roundIeltsBand(total / weights);
+}
