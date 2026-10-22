@@ -11,6 +11,7 @@ import {
 } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { safeNotificationLink } from '@/lib/safe-link';
 
 export default function StudentNotificationBell() {
   const [open, setOpen] = useState(false);
@@ -36,11 +37,11 @@ export default function StudentNotificationBell() {
           for (const row of fresh.slice(0, 3)) {
             toast.info(row.title, {
               description: row.message,
-              action: row.linkUrl
+              action: safeNotificationLink(row.linkUrl)
                 ? {
                     label: 'View',
                     onClick: () => {
-                      window.location.assign(row.linkUrl);
+                      window.location.assign(safeNotificationLink(row.linkUrl));
                     },
                   }
                 : undefined,
@@ -157,7 +158,7 @@ export default function StudentNotificationBell() {
               items.map((notification) => (
                 <li key={notification.id}>
                   <Link
-                    href={notification.linkUrl || '/student/results'}
+                    href={safeNotificationLink(notification.linkUrl) || '/student/results'}
                     onClick={() => handleRead(notification)}
                     className={cn(
                       'block border-b border-border px-4 py-3 text-left transition-colors hover:bg-secondary/50',
