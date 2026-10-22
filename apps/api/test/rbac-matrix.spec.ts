@@ -111,6 +111,8 @@ const PUBLIC = new Set([
   'POST /auth/forgot-password',
   'POST /auth/reset-password',
   'GET /health',
+  'GET /health/live',
+  'GET /health/ready',
 ]);
 
 /** Routes that need a session but are open to every role by design. */

@@ -93,11 +93,12 @@ container app.
 This is the part generic runbooks miss, and it is the decision that actually
 matters here.
 
-`GET /api/health` reports `metrics.activeAttempts`. **Check it before doing
-anything.**
+`GET /api/health` reports `metrics.activeAttempts` to a caller that sends the
+`x-health-token` header (the `HEALTH_TOKEN` env var; without it the counts are
+not returned). **Check it before doing anything.**
 
 ```bash
-curl -s https://API_HOST/api/health | grep -o '"activeAttempts":[0-9]*'
+curl -s -H "x-health-token: $HEALTH_TOKEN" https://API_HOST/api/health | grep -o '"activeAttempts":[0-9]*'
 ```
 
 - **`activeAttempts` is 0** — no one is mid-exam. Restore freely.

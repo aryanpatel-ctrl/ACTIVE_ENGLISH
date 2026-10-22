@@ -168,8 +168,10 @@ to a deploy) and `SENTRY_TRACES_SAMPLE_RATE` (defaults to `0`, i.e. errors only)
 
 ### Uptime and alerting
 
-`GET /api/health` returns `ok: false` when Postgres is unreachable, and reports
-Redis separately. It is throttle-exempt and excluded from request logs, so it is
+`GET /api/health` answers 503 with `ok: false` when Postgres is unreachable, and reports
+Redis separately. `GET /api/health/live` does no I/O (use it for a container liveness probe) and
+`GET /api/health/ready` checks the database (readiness). The `metrics` block is only returned
+when the request sends the `x-health-token` header matching the `HEALTH_TOKEN` env var. It is throttle-exempt and excluded from request logs, so it is
 safe to poll frequently.
 
 ```json
