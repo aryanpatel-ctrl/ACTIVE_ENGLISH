@@ -282,6 +282,8 @@ model Section {
 
   @@unique([paperId, orderIndex])
   @@index([paperId])
+  @@index([cmsPassageId])
+  @@index([cmsListeningPartId])
   @@map("sections")
 }
 
@@ -340,6 +342,7 @@ model WritingPrompt {
   cmsListeningPartId String?           @db.Uuid
 
   @@unique([paperId, taskType])
+  @@index([cmsWritingTaskId])
   @@map("writing_prompts")
 }
 
@@ -400,6 +403,7 @@ model TestAttempt {
   integrityEvents    AttemptIntegrityEvent[]
 
   @@index([studentId, paperId, status])
+  @@index([studentId, status, submittedAt])
   @@index([serverDeadline, status])
   @@index([mockTestId])
   @@map("test_attempts")
@@ -442,6 +446,7 @@ model WritingSubmission {
   @@index([status, assignedFacultyId])
   @@index([studentId, status])
   @@index([assignedFacultyId, status])
+  @@index([submittedAt])
   @@map("writing_submissions")
 }
 
@@ -480,7 +485,6 @@ model AiEvaluation {
 
   submission WritingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
 
-  @@index([submissionId])
   @@index([status])
   @@map("ai_evaluations")
 }
@@ -503,6 +507,7 @@ model WritingScore {
   reviewedBy User              @relation("WritingScoreReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
 
   @@index([reviewedById])
+  @@index([reviewedAt])
   @@map("writing_scores")
 }
 
