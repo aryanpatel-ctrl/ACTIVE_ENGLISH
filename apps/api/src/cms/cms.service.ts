@@ -3,12 +3,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { PaperSkill, PaperStatus, Prisma, QuestionSkill, SectionType, WritingTaskType } from '@prisma/client';
 import {
   cmsBlocksToQuestions,
   countCmsQuestions,
   findMissingAnswerKeys,
+  findUnmatchedAnswerKeys,
   type CmsBlock,
+  type CmsMappedQuestion,
 } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -27,6 +30,82 @@ function promptHasText(html: string): boolean {
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim().length > 0;
+}
+
+/**
+ * An authored answer that is not one of the question's options would be stored as the first option.
+ * Refuse it and name the questions, like a missing answer.
+ */
+function assertEveryAnswerMatchesAnOption(
+  parts: Array<{ label: string; blocks: CmsBlock[]; startNumber: number; html: string }>,
+) {
+  const problems = parts
+    .map((part) => ({ label: part.label, found: findUnmatchedAnswerKeys(part.blocks, part.startNumber, part.html) }))
+    .filter((part) => part.found.length > 0);
+  if (!problems.length) return;
+  const detail = problems
+    .map((part) => `${part.label}: ${part.found.slice(0, 12).map((f) => `Q${f.number} (answer "${f.answer}")`).join(', ')}`)
+    .join('; ');
+  throw new BadRequestException(`Some answers are not one of the question's options and would be scored against the wrong key. Fix: ${detail}`);
+}
+
+/** A duplicate publish (a double click) inside this window returns the paper just made. */
+const DUPLICATE_PUBLISH_WINDOW_MS = 60_000;
+
+/**
+ * Converts one part's authored blocks. A block the converter rejects (an answer that is not among
+ * the options, for example) is the author's to fix, so it is a 400 that says which part.
+ */
+function mapBlocksOrReject(blocks: CmsBlock[], part: number, startNumber: number, label: string) {
+  try {
+    return cmsBlocksToQuestions(blocks, part, { startNumber });
+  } catch (err) {
+    if (err instanceof BadRequestException) throw err;
+    const issues = (err as { issues?: Array<{ message?: string }> })?.issues;
+    const detail = issues?.[0]?.message ?? (err instanceof Error ? err.message : 'invalid question');
+    throw new BadRequestException(`${label} has a question that cannot be published: ${detail}`);
+  }
+}
+
+/** All questions of a paper in two statements instead of two per question. */
+async function insertMappedQuestions(
+  tx: Prisma.TransactionClient,
+  args: {
+    paperId: string;
+    sourceKey: string;
+    skill: QuestionSkill;
+    questions: CmsMappedQuestion[];
+    sectionByPart: Map<number, string>;
+  },
+) {
+  const rows = args.questions.map((mapped) => {
+    const sectionId = args.sectionByPart.get(mapped.part);
+    if (!sectionId) throw new BadRequestException('Could not attach questions to a part');
+    return { mapped, sectionId, questionId: randomUUID() };
+  });
+  await tx.question.createMany({
+    data: rows.map(({ mapped, questionId }) => ({
+      id: questionId,
+      skill: args.skill,
+      questionType: mapped.questionType,
+      payload: mapped.payload as Prisma.InputJsonValue,
+      topicTags: [args.sourceKey, `part-${mapped.part}`],
+      marks: mapped.marks,
+    })),
+  });
+  await tx.paperQuestion.createMany({
+    data: rows.map(({ mapped, sectionId, questionId }) => ({
+      paperId: args.paperId,
+      questionId,
+      orderIndex: mapped.number,
+      sectionId,
+    })),
+  });
+}
+
+/** Serialises two identical publishes (a double click) so the second sees the first. */
+async function lockPublish(tx: Prisma.TransactionClient, key: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
 }
 
 function blankToNull(value?: string | null) {
@@ -130,9 +209,11 @@ export class CmsService {
 
     let startNumber = 1;
     const missingKeys: Array<{ label: string; missing: number[] }> = [];
+    const startNumbers: number[] = [];
     const mappedParts = ordered.map((passage, index) => {
+      startNumbers.push(startNumber);
       const blocks = (Array.isArray(passage.blocks) ? passage.blocks : []) as CmsBlock[];
-      const questions = cmsBlocksToQuestions(blocks, index + 1, { startNumber });
+      const questions = mapBlocksOrReject(blocks, index + 1, startNumber, `Passage ${index + 1} (${passage.title})`);
       missingKeys.push({
         label: `Passage ${index + 1} (${passage.title})`,
         missing: findMissingAnswerKeys(blocks, startNumber, passage.htmlContent ?? ''),
@@ -141,6 +222,7 @@ export class CmsService {
       return { passage, blocks, questions };
     });
     assertEveryQuestionHasAnswer(missingKeys);
+    assertEveryAnswerMatchesAnOption(startNumbers.map((startNumber, i) => ({ label: `Passage ${i + 1} (${ordered[i].title})`, blocks: mappedParts[i].blocks, startNumber, html: ordered[i].htmlContent ?? '' })));
 
     const totalQuestions = mappedParts.reduce(
       (sum, part) => sum + part.questions.reduce((inner, q) => inner + q.numbers.length, 0),
@@ -157,14 +239,30 @@ export class CmsService {
       );
     }
 
-    const sourceKey = `cms-reading-${Date.now()}`;
+    const sourceKey = `cms-reading-${randomUUID()}`;
 
+    const title = dto.title.trim();
     const paper = await this.prisma.$transaction(async (tx) => {
+      await lockPublish(tx, `reading|${actorId}|${title}|${dto.passageIds.join(',')}`);
+      const recent = await tx.paper.findMany({
+        where: {
+          createdBy: actorId,
+          skill: PaperSkill.reading,
+          title,
+          createdAt: { gt: new Date(Date.now() - DUPLICATE_PUBLISH_WINDOW_MS) },
+        },
+        include: { sections: { orderBy: { orderIndex: 'asc' } } },
+      });
+      const duplicate = recent.find(
+        (row) => row.sections.map((sec) => sec.cmsPassageId).join(',') === dto.passageIds.join(','),
+      );
+      if (duplicate) return duplicate;
+
       const created = await tx.paper.create({
         data: {
           sourceKey,
           skill: PaperSkill.reading,
-          title: dto.title.trim(),
+          title,
           source: dto.source?.trim() || null,
           sourceVolume: dto.sourceVolume ?? null,
           status: PaperStatus.published,
@@ -187,32 +285,13 @@ export class CmsService {
         created.sections.map((section) => [section.orderIndex, section.id] as const),
       );
 
-      for (const part of mappedParts) {
-        const sectionId = sectionByPart.get(part.questions[0]?.part ?? 0);
-        for (const mapped of part.questions) {
-          const sectionForQuestion = sectionByPart.get(mapped.part) ?? sectionId;
-          if (!sectionForQuestion) {
-            throw new BadRequestException('Could not attach questions to a passage');
-          }
-          const question = await tx.question.create({
-            data: {
-              skill: QuestionSkill.reading,
-              questionType: mapped.questionType,
-              payload: mapped.payload as Prisma.InputJsonValue,
-              topicTags: [sourceKey, `part-${mapped.part}`],
-              marks: mapped.marks,
-            },
-          });
-          await tx.paperQuestion.create({
-            data: {
-              paperId: created.id,
-              questionId: question.id,
-              orderIndex: mapped.number,
-              sectionId: sectionForQuestion,
-            },
-          });
-        }
-      }
+      await insertMappedQuestions(tx, {
+        paperId: created.id,
+        sourceKey,
+        skill: QuestionSkill.reading,
+        questions: mappedParts.flatMap((part) => part.questions),
+        sectionByPart,
+      });
 
       await tx.auditLog.create({
         data: {
@@ -327,7 +406,7 @@ export class CmsService {
       throw new BadRequestException('Both tasks need a prompt');
     }
 
-    const sourceKey = `cms-writing-${Date.now()}`;
+    const sourceKey = `cms-writing-${randomUUID()}`;
 
     const paper = await this.prisma.$transaction(async (tx) => {
       const created = await tx.paper.create({
@@ -443,9 +522,11 @@ async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
 
     let startNumber = 1;
     const missingKeys: Array<{ label: string; missing: number[] }> = [];
+    const startNumbers: number[] = [];
     const mappedParts = ordered.map((part, index) => {
+      startNumbers.push(startNumber);
       const blocks = (Array.isArray(part.blocks) ? part.blocks : []) as CmsBlock[];
-      const questions = cmsBlocksToQuestions(blocks, index + 1, { startNumber });
+      const questions = mapBlocksOrReject(blocks, index + 1, startNumber, `Part ${index + 1} (${part.title})`);
       missingKeys.push({
         label: `Part ${index + 1} (${part.title})`,
         missing: findMissingAnswerKeys(blocks, startNumber, ''),
@@ -454,6 +535,7 @@ async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
       return { part, blocks, questions };
     });
     assertEveryQuestionHasAnswer(missingKeys);
+    assertEveryAnswerMatchesAnOption(startNumbers.map((startNumber, i) => ({ label: `Part ${i + 1} (${ordered[i].title})`, blocks: mappedParts[i].blocks, startNumber, html: '' })));
 
     const totalQuestions = mappedParts.reduce(
       (sum, p) => sum + p.questions.reduce((inner, q) => inner + q.numbers.length, 0),
@@ -466,14 +548,30 @@ async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
       );
     }
 
-    const sourceKey = `cms-listening-${Date.now()}`;
+    const sourceKey = `cms-listening-${randomUUID()}`;
 
+    const title = dto.title.trim();
     const paper = await this.prisma.$transaction(async (tx) => {
+      await lockPublish(tx, `listening|${actorId}|${title}|${dto.partIds.join(',')}`);
+      const recent = await tx.paper.findMany({
+        where: {
+          createdBy: actorId,
+          skill: PaperSkill.listening,
+          title,
+          createdAt: { gt: new Date(Date.now() - DUPLICATE_PUBLISH_WINDOW_MS) },
+        },
+        include: { sections: { orderBy: { orderIndex: 'asc' } } },
+      });
+      const duplicate = recent.find(
+        (row) => row.sections.map((sec) => sec.cmsListeningPartId).join(',') === dto.partIds.join(','),
+      );
+      if (duplicate) return duplicate;
+
       const created = await tx.paper.create({
         data: {
           sourceKey,
           skill: PaperSkill.listening,
-          title: dto.title.trim(),
+          title,
           status: PaperStatus.published,
           version: 1,
           createdBy: actorId,
@@ -494,32 +592,13 @@ async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
         created.sections.map((section) => [section.orderIndex, section.id] as const),
       );
 
-      for (const p of mappedParts) {
-        const sectionId = sectionByPart.get(p.questions[0]?.part ?? 0);
-        for (const mapped of p.questions) {
-          const sectionForQuestion = sectionByPart.get(mapped.part) ?? sectionId;
-          if (!sectionForQuestion) {
-            throw new BadRequestException('Could not attach questions to a part');
-          }
-          const question = await tx.question.create({
-            data: {
-              skill: QuestionSkill.listening,
-              questionType: mapped.questionType,
-              payload: mapped.payload as Prisma.InputJsonValue,
-              topicTags: [sourceKey, `part-${mapped.part}`],
-              marks: mapped.marks,
-            },
-          });
-          await tx.paperQuestion.create({
-            data: {
-              paperId: created.id,
-              questionId: question.id,
-              orderIndex: mapped.number,
-              sectionId: sectionForQuestion,
-            },
-          });
-        }
-      }
+      await insertMappedQuestions(tx, {
+        paperId: created.id,
+        sourceKey,
+        skill: QuestionSkill.listening,
+        questions: mappedParts.flatMap((part) => part.questions),
+        sectionByPart,
+      });
 
       await tx.auditLog.create({
         data: {
