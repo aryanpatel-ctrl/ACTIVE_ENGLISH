@@ -35,7 +35,7 @@ Legend: done, deferred, not started.
 | Race conditions reproduced against a real Postgres (not mocks) | Done |
 | Browser tests (Playwright): Reading, Writing, refresh rule; local | Passing, stable over repeated runs |
 | CMS scrubber vs all real passages (957) and listening parts (336), **local DB** | 0 differ, 0 newly failing |
-| Grading vs the plain grader on 24 real papers / 438 real questions, **local DB** | All match (diagram labels not in the sample) |
+| Grading vs the plain grader on 24 real papers / 438 real questions, **local DB** | All match (diagram labels not in the sample). **Circular for answer keys**: it answered with the stored key, so it could not see the missing Listening keys above. |
 | Load: 1,500 students, 0 errors, exactly one submit audit each | Done (laptop numbers, relative only) |
 | Auto-submit tail with Redis, 500 attempts | 9.2s (was 10.4s), one audit each |
 | Manual click-through by the owner | **Partial.** Barron's Reading Test 1 opened and rendered; the refresh behaviour was seen. Not yet confirmed by hand: answering, saving, submit, review, Listening, Writing + faculty review, mock, admin screens. |
@@ -43,6 +43,21 @@ Legend: done, deferred, not started.
 | Real-data check against the Azure / production content | **Not done** (only the local database was checked) |
 | Behaviour with Azure database latency | **Not measured** (grading now holds a connection for the whole close transaction) |
 | Deployed anywhere | **No** |
+
+### CRITICAL: Listening answer keys are missing (found 2026-10-22, local database)
+
+**All 84 published Listening papers have typed-answer blanks with no answer key stored** — 1,966 of 3,372
+Listening marks (58%; per paper between 14% and 83%, e.g. Cambridge IELTS 01 Test 4: 35 of 42 marks). In the stored
+questions the key is the placeholder `_`; in the authored CMS blocks the answer slots exist (`q32`, `q33`...) but
+every value is an empty string, so the real answers were never stored anywhere. A student who types the right word
+scores zero on those blanks. Reading is not affected (0 of 12,744 marks). Multiple-choice and matching questions in
+Listening do have keys.
+
+Why earlier checks missed it: the "real papers match the plain grader" check answered each blank with its stored key,
+so it agreed with itself. It proves the grading code is consistent, not that the content is gradable. Lesson: a
+real-data check must also assert that every key is a real answer (a new test for this is part of Phase 3 / 3.4).
+
+Unknown: whether the production database is the same. Check it first.
 
 ### Known behaviour kept on purpose
 - Refreshing, closing or backgrounding the exam page ends the sitting ("This sitting has ended"); the student clicks
