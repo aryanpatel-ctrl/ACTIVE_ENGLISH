@@ -30,7 +30,8 @@ vi.mock('@/lib/auth-client', async (orig) => {
   const actual = await orig();
   return {
     ...actual,
-    listCmsPassages: async () => passages,
+    listCmsPassages: async () => passages.map(({ htmlContent, blocks, ...summary }) => ({ ...summary, questionCount: 0, blockCount: (blocks || []).length })),
+    getCmsPassage: async (id) => passages.find((p) => p.id === id),
     createCmsPassage: async (body) => {
       created.push(body);
       return { id: 'new-passage', ...body };

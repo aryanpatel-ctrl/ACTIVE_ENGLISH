@@ -35,6 +35,7 @@ import {
 import {
   createCmsPassage,
   deleteCmsPassage,
+  getCmsPassage,
   listCmsPassages,
   updateCmsPassage,
   uploadCmsImage,
@@ -198,7 +199,15 @@ export default function ReadingBuilder() {
     setView('editor');
   };
 
-  const startEdit = (passage) => {
+  // The list only carries a summary; the text and blocks are fetched when one is opened.
+  const startEdit = async (summary) => {
+    let passage = summary;
+    try {
+      passage = await getCmsPassage(summary.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not open the passage');
+      return;
+    }
     setEditingPassageId(passage.id);
     setPassageTitle(passage.title || '');
     // Passages are stored as plain text with blank-line paragraph breaks;
@@ -374,7 +383,7 @@ export default function ReadingBuilder() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-[#71767d] font-semibold">
-                        {countCmsQuestions(p.blocks || [])} questions · {p.blocks?.length || 0} blocks
+                        {p.questionCount ?? 0} questions · {p.blockCount ?? 0} blocks
                       </td>
                       <td className="px-5 py-3.5 text-[#71767d]">
                         {p._count?.sections ? (

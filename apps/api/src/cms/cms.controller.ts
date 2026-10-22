@@ -47,6 +47,11 @@ export class CmsController {
     return this.cmsService.listPassages();
   }
 
+  @Get('passages/:id')
+  getPassage(@Param('id', ParseUUIDPipe) id: string) {
+    return this.cmsService.getPassage(id);
+  }
+
   @Post('passages')
   createPassage(@Body() dto: CmsPassageDto, @CurrentUser() user: RequestUser) {
     return this.cmsService.createPassage(dto, user.id);

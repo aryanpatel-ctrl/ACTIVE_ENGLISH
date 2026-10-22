@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { countCmsQuestions } from '@ielts/shared';
 import { listCmsListeningParts, publishCmsListeningPaper } from '@/lib/auth-client';
 import {
   AudioLines,
@@ -39,7 +38,7 @@ export default function ListeningAssembler() {
     () =>
       selected.reduce((acc, id) => {
         const part = parts.find((p) => p.id === id);
-        return acc + countCmsQuestions(part?.blocks || []);
+        return acc + (part?.questionCount ?? 0);
       }, 0),
     [selected, parts],
   );
@@ -149,7 +148,7 @@ export default function ListeningAssembler() {
           {[0, 1, 2, 3].map((slotIndex) => {
             const partId = selected[slotIndex];
             const part = parts.find((p) => p.id === partId);
-            const qCount = part ? countCmsQuestions(part.blocks || []) : 0;
+            const qCount = part?.questionCount ?? 0;
 
             return (
               <div
@@ -264,7 +263,7 @@ export default function ListeningAssembler() {
                 filtered.map((p) => {
                   const index = selected.indexOf(p.id);
                   const isSelected = index !== -1;
-                  const qCount = countCmsQuestions(p.blocks || []);
+                  const qCount = p.questionCount ?? 0;
 
                   return (
                     <tr

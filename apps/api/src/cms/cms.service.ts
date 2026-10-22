@@ -142,14 +142,26 @@ function assertEveryQuestionHasAnswer(
 export class CmsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  listPassages() {
-    return this.prisma.cmsPassage.findMany({
+  /**
+   * A summary per passage: title, dates, how many questions and blocks it has, how many papers use
+   * it. The text and blocks (megabytes across the library) are fetched with getPassage when one is
+   * opened. The counts are worked out here so the screens need nothing more.
+   */
+  async listPassages() {
+    const rows = await this.prisma.cmsPassage.findMany({
       orderBy: { createdAt: 'desc' },
-      include: {
-        _count: {
-          select: { sections: true }
-        }
-      }
+      select: {
+        id: true,
+        title: true,
+        createdAt: true,
+        updatedAt: true,
+        blocks: true,
+        _count: { select: { sections: true } },
+      },
+    });
+    return rows.map(({ blocks, ...rest }) => {
+      const list = (Array.isArray(blocks) ? blocks : []) as CmsBlock[];
+      return { ...rest, questionCount: countCmsQuestions(list), blockCount: list.length };
     });
   }
 
@@ -463,9 +475,15 @@ export class CmsService {
   }
 
 
-listListeningParts() {
-    return this.prisma.cmsListeningPart.findMany({
+  /** A summary per part (see listPassages); the blocks come with getListeningPart. */
+  async listListeningParts() {
+    const rows = await this.prisma.cmsListeningPart.findMany({
       orderBy: { createdAt: 'desc' },
+      select: { id: true, title: true, audioUrl: true, createdAt: true, updatedAt: true, blocks: true },
+    });
+    return rows.map(({ blocks, ...rest }) => {
+      const list = (Array.isArray(blocks) ? blocks : []) as CmsBlock[];
+      return { ...rest, questionCount: countCmsQuestions(list), blockCount: list.length };
     });
   }
 

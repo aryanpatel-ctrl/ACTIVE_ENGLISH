@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { countCmsQuestions } from '@ielts/shared';
 import { listCmsPassages, publishCmsPaper } from '@/lib/auth-client';
 import {
   BookOpen,
@@ -44,7 +43,7 @@ export default function PaperAssembler() {
     () =>
       selected.reduce((acc, id) => {
         const passage = passages.find((p) => p.id === id);
-        return acc + countCmsQuestions(passage?.blocks || []);
+        return acc + (passage?.questionCount ?? 0);
       }, 0),
     [selected, passages],
   );
@@ -158,7 +157,7 @@ export default function PaperAssembler() {
           {[0, 1, 2].map((slotIndex) => {
             const passageId = selected[slotIndex];
             const passage = passages.find((p) => p.id === passageId);
-            const qCount = passage ? countCmsQuestions(passage.blocks || []) : 0;
+            const qCount = passage?.questionCount ?? 0;
 
             return (
               <div
@@ -202,7 +201,7 @@ export default function PaperAssembler() {
                         {passage.title}
                       </p>
                       <p className="mt-1 text-[11px] font-semibold text-[#71767d]">
-                        {qCount} questions · {passage.blocks?.length || 0} blocks
+                        {qCount} questions · {passage.blockCount ?? 0} blocks
                       </p>
                     </div>
                   ) : (
@@ -304,7 +303,7 @@ export default function PaperAssembler() {
                 filtered.map((p) => {
                   const index = selected.indexOf(p.id);
                   const isSelected = index !== -1;
-                  const qCount = countCmsQuestions(p.blocks || []);
+                  const qCount = p.questionCount ?? 0;
 
                   return (
                     <tr
@@ -337,7 +336,7 @@ export default function PaperAssembler() {
                         {qCount} questions
                       </td>
                       <td className="px-5 py-3.5 text-[#71767d]">
-                        {p.blocks?.length || 0} blocks
+                        {p.blockCount ?? 0} blocks
                       </td>
                       <td className="px-5 py-3.5 text-[#71767d]">
                         {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : '—'}

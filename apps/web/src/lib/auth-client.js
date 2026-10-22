@@ -300,6 +300,10 @@ export function listCmsPassages() {
   return apiFetch('/api/cms/passages');
 }
 
+export function getCmsPassage(passageId) {
+  return apiFetch(`/api/cms/passages/${passageId}`);
+}
+
 export function createCmsPassage(payload) {
   return apiFetch('/api/cms/passages', {
     method: 'POST',
@@ -528,6 +532,10 @@ export function markAllStudentNotificationsRead() {
 
 export function listCmsListeningParts() {
   return apiFetch('/api/cms/listening-parts');
+}
+
+export function getCmsListeningPart(partId) {
+  return apiFetch(`/api/cms/listening-parts/${partId}`);
 }
 
 export function createCmsListeningPart(payload) {

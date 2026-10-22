@@ -37,6 +37,7 @@ import { compressAudioToMp3 } from '@/lib/compress-audio';
 import {
   createCmsListeningPart,
   deleteCmsListeningPart,
+  getCmsListeningPart,
   listCmsListeningParts,
   updateCmsListeningPart,
   uploadCmsAudio,
@@ -174,7 +175,15 @@ export default function ListeningBuilder() {
     setView('editor');
   };
 
-  const startEdit = (part) => {
+  // The list only carries a summary; the blocks are fetched when one is opened.
+  const startEdit = async (summary) => {
+    let part = summary;
+    try {
+      part = await getCmsListeningPart(summary.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not open the part');
+      return;
+    }
     setEditingPartId(part.id);
     setPartTitle(part.title || '');
     setAudioUrl(part.audioUrl || '');
@@ -335,7 +344,7 @@ export default function ListeningBuilder() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-[#71767d] font-semibold">
-                        {countCmsQuestions(p.blocks || [])} questions · {p.blocks?.length || 0} blocks
+                        {p.questionCount ?? 0} questions · {p.blockCount ?? 0} blocks
                       </td>
                       <td className="px-5 py-3.5">
                         {p.audioUrl ? (
