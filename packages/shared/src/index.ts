@@ -30,6 +30,7 @@ export {
   stripLeadingQuestionNumbers,
   scrubCmsBlocksForStudent,
   findMissingAnswerKeys,
+  findUnmatchedAnswerKeys,
 } from './cms-blocks';
 export type { CmsBlock, CmsBlockType, CmsMappedQuestion } from './cms-blocks';
 export { getAnswerSheetSlots } from './ptp-mapper';

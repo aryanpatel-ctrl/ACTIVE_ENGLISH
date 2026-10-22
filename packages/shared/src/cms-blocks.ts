@@ -460,6 +460,17 @@ function choiceLegend(instruction: string, isYesNo: boolean): string {
   return base ? `${base}\n${legend}` : legend;
 }
 
+/** The option an authored answer refers to (exact, any case, or one of a "B/C" list); null when none. */
+function resolveOptionId(options: Array<{ id: string }>, correct: string): string | null {
+  const parts = String(correct).split(/[\/,]/).map((s) => s.trim().toLowerCase());
+  return (
+    options.find((o) => o.id === correct)?.id ||
+    options.find((o) => o.id.toLowerCase() === String(correct).toLowerCase())?.id ||
+    options.find((o) => parts.includes(o.id.toLowerCase()))?.id ||
+    null
+  );
+}
+
 function radioQuestion(
   number: number,
   part: number,
@@ -471,13 +482,7 @@ function radioQuestion(
   imageUrl?: string,
   imageUrls?: string[],
 ): CmsMappedQuestion {
-  const parts = String(correct).split(/[\/,]/).map((s) => s.trim().toLowerCase());
-  const correctId =
-    options.find((o) => o.id === correct)?.id ||
-    options.find((o) => o.id.toLowerCase() === String(correct).toLowerCase())?.id ||
-    options.find((o) => parts.includes(o.id.toLowerCase()))?.id ||
-    options[0]?.id ||
-    correct;
+  const correctId = resolveOptionId(options, correct) || options[0]?.id || correct;
   return {
     number,
     numbers: [number],
@@ -1377,3 +1382,43 @@ export const cmsBlocksEnvelopeSchema = z
     }),
   )
   .max(200);
+
+/**
+ * Questions, in the given blocks, whose authored answer is not one of their options. When such a
+ * question is built the answer silently becomes the first option, so it would be scored against a
+ * key nobody wrote. Missing answers are reported by findMissingAnswerKeys instead.
+ */
+export function findUnmatchedAnswerKeys(
+  blocks: unknown,
+  startNumber = 1,
+  passageHtml = '',
+): Array<{ number: number; answer: string }> {
+  const numbered = renumberCmsBlocksWithPassage(normalizeCmsBlocks(blocks), passageHtml, startNumber).blocks;
+  const found: Array<{ number: number; answer: string }> = [];
+  const check = (number: number, answer: unknown, options: Array<{ id: string }>) => {
+    const given = str(answer).trim();
+    if (given && !resolveOptionId(options, given)) found.push({ number, answer: given });
+  };
+
+  for (const block of numbered) {
+    const config = asRecord(block.config);
+    const type = String(block.type);
+    if (type === 'TrueFalseNotGiven' || type === 'YesNoNotGiven') {
+      const options = type === 'YesNoNotGiven' ? YES_NO : TRUE_FALSE;
+      for (const q of asArray<Record<string, unknown>>(config.questions)) {
+        check(Number(q.number), q.correctAnswer || q.answer, options);
+      }
+    } else if (type === 'MultipleChoice') {
+      for (const q of asArray<Record<string, unknown>>(config.questions)) {
+        const options = asArray<Record<string, unknown>>(q.options).map((o) => ({ id: str(o.id) }));
+        check(Number(q.number), q.correctAnswer || q.answer, options);
+      }
+    } else if (type === 'MatchingTable') {
+      const options = asArray<Record<string, unknown>>(config.options).map((o) => ({ id: str(o.id) }));
+      for (const st of asArray<Record<string, unknown>>(config.statements)) {
+        check(Number(st.number), st.correctAnswer || st.answer, options);
+      }
+    }
+  }
+  return found.sort((a, b) => a.number - b.number);
+}
