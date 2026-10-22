@@ -305,10 +305,25 @@ scoring rules were **not** approved yet and are untouched; Listening keys must b
 | 3.6 writing band weighting | **Waiting for approval.** Official IELTS: (Task 1 + 2 x Task 2) / 3, nearest half band; publish only after both tasks are reviewed. |
 | 3.7 mock overall band | Not started (needs a look at the rounding rules). |
 
-**Listening keys:** the owner does not have them. The suggested source (engnovate.com) answers automated requests with
-HTTP 403, so it cannot be read by a script and no workaround is attempted. Options: the owner copies the keys by
-hand into a spreadsheet (book, test, question number, answer) and an importer written here applies and verifies
-them; or the official Cambridge answer keys from the books. Until then those blanks cannot be scored.
+**Listening keys (LOCAL database only, 2026-10-22):** the owner does not have them and engnovate.com answers
+automated requests with HTTP 403 (not bypassed). Keys were instead taken from public answer pages (two independent
+sources per test, plus ielts-hub.com for books 10-21), parsed from raw HTML, and a key was accepted only when a
+strict majority agreed; anything unresolved was left out, never guessed. A backup was taken first. The importer and
+the key data are scratch tooling and are **not committed**.
+
+| Result (local database) | Before | After |
+|---|---|---|
+| Listening papers fully keyed | 0 of 84 | **37 of 84** (books 10-19) |
+| Listening marks scored against a made-up key | 1,966 of 3,372 (plus every MC / matching default) | 1,175 (35%) |
+| Reading marks without a key | 0 | 0 |
+
+Verified on the 37 papers: no placeholder `_` keys remain; a student answering every question correctly scores
+40/40; answering "A" everywhere scores at most 6 (chance); wrong typed words score 0. The other 47 papers still
+award up to 18 marks for guessing "A" and cannot be scored fairly.
+
+Still open: books 1-9 (no source found), books 20-21 (a single unverified source), and three tests with one
+unresolved question each (13-1 Q38, 14-1 Q6, 19-3 Q3). **Production was not touched**; it needs the same import
+(with a fresh backup) once the owner approves.
 
 ---
 
