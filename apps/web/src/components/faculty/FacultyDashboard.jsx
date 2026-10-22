@@ -394,7 +394,7 @@ export default function FacultyDashboard() {
           </div>
 
           <div className="mt-3 rounded-lg border border-[#e5e7eb] bg-[#f8f9fa] p-2.5 text-[11px] text-[#565b61] text-center">
-            Final Overall Band uses official IELTS 0.25 / 0.75 rounding logic.
+            Writing band = (Task 1 + 2 × Task 2) ÷ 3. The estimated overall band averages Listening, Reading and Writing (no Speaking) with the official 0.25 / 0.75 rounding.
           </div>
         </div>
       </div>

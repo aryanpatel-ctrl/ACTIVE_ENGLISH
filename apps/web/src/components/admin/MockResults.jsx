@@ -218,7 +218,7 @@ export default function MockResults({ mockId }) {
         <Card className="p-5">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-xs font-medium text-muted-foreground">Average overall</p>
+              <p className="text-xs font-medium text-muted-foreground">Average est. overall</p>
               <p className="mt-3 text-3xl font-semibold tracking-[-0.05em]">
                 {formatBand(summary.averageOverall)}
               </p>
@@ -315,7 +315,7 @@ export default function MockResults({ mockId }) {
       <Card>
         <CardHeader>
           <div>
-            <h2 className="font-semibold">Overall band distribution</h2>
+            <h2 className="font-semibold">Estimated overall band distribution</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Count of students at each overall band (0.5 steps).
             </p>
@@ -376,7 +376,7 @@ export default function MockResults({ mockId }) {
                 <th className="px-4 py-3 font-semibold">R</th>
                 <th className="px-4 py-3 font-semibold">L</th>
                 <th className="px-4 py-3 font-semibold">W</th>
-                <th className="px-4 py-3 font-semibold">Overall</th>
+                <th className="px-4 py-3 font-semibold">Est. overall</th>
                 <th className="px-4 py-3 font-semibold">Attempt</th>
                 <th className="px-4 py-3 font-semibold">Writing review</th>
                 <th className="px-4 py-3 font-semibold">Submitted</th>

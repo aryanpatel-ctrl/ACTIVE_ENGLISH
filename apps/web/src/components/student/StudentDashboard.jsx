@@ -127,7 +127,7 @@ export default function StudentDashboard() {
       },
       {
         key: 'score',
-        header: 'Overall Band',
+        header: 'Est. Overall Band',
         render: (row) =>
           row.overallBandScore != null ? (
             <span className="font-bold text-[#137333]">
@@ -337,7 +337,7 @@ export default function StudentDashboard() {
         <div className="rounded-xl border border-[#d2e3fc] bg-[#f8fbff] p-4 shadow-2xs hover:border-[#adc9f9] transition-all">
           <div className="flex items-center justify-between">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1967d2]">
-              Composite Band
+              Est. Overall Band
             </p>
             <span className="grid size-6 place-items-center rounded-md bg-[#e8f0fe] text-[#1967d2]">
               <Trophy className="size-3.5" />
