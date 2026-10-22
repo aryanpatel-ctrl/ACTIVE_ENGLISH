@@ -42,6 +42,48 @@ function radioCorrect(
 }
 
 /**
+ * Blanks that share an `order_group` ("IN ANY ORDER") are matched as a set: the
+ * student's answers are paired with the blanks so that as many blanks as
+ * possible are satisfied, each answer used once. Returns the ids of the blanks
+ * that got a matching answer. Groups are tiny (2-4), so a plain augmenting-path
+ * search is plenty.
+ */
+function anyOrderMatches(
+  blanks: ReadonlyArray<{ id: string; correct_answers: string[]; order_group?: string }>,
+  given: Record<string, string> | undefined,
+): Set<string> {
+  const matched = new Set<string>();
+  const groups = new Map<string, typeof blanks[number][]>();
+  for (const blank of blanks) {
+    if (!blank.order_group) continue;
+    groups.set(blank.order_group, [...(groups.get(blank.order_group) ?? []), blank]);
+  }
+  for (const members of groups.values()) {
+    // answers[i] may fill blank j when it matches that blank's accepted answers
+    const answers = members.map((blank) => given?.[blank.id]);
+    const fits = (answer: number, blank: number) => textsMatch(answers[answer], members[blank].correct_answers);
+    const blankOwner: number[] = members.map(() => -1); // blank index -> answer index
+    const place = (answer: number, seen: boolean[]): boolean => {
+      for (let blank = 0; blank < members.length; blank += 1) {
+        if (seen[blank] || !fits(answer, blank)) continue;
+        seen[blank] = true;
+        if (blankOwner[blank] === -1 || place(blankOwner[blank], seen)) {
+          blankOwner[blank] = answer;
+          return true;
+        }
+      }
+      return false;
+    };
+    for (let answer = 0; answer < members.length; answer += 1) place(answer, members.map(() => false));
+    // The tick belongs to the box the answer was typed in, so the results table stays truthful.
+    blankOwner.forEach((answer) => {
+      if (answer !== -1) matched.add(members[answer].id);
+    });
+  }
+  return matched;
+}
+
+/**
  * Grade one question payload against a student answer.
  * Awards 1 mark per answer-sheet slot / blank / item (IELTS style).
  */
@@ -117,9 +159,12 @@ export function gradeQuestion(
       if (answer.primitive !== QuestionPrimitive.TEXT_BLANK) {
         return emptyResult(payload.blanks.length);
       }
+      const inGroup = anyOrderMatches(payload.blanks, answer.blanks);
       const slotResults = payload.blanks.map((blank) => ({
         slotId: blank.id,
-        correct: textsMatch(answer.blanks?.[blank.id], blank.correct_answers),
+        correct: blank.order_group
+          ? inGroup.has(blank.id)
+          : textsMatch(answer.blanks?.[blank.id], blank.correct_answers),
       }));
       const marksAwarded = slotResults.filter((row) => row.correct).length;
       return {

@@ -314,11 +314,11 @@ taken before each import. The importer and the key data are scratch tooling and 
 
 | Result (local database) | Before | After |
 |---|---|---|
-| Listening papers fully keyed | 0 of 84 | **82 of 84** (all except 3-3 and 9-1) |
-| Listening papers that award marks for guessing "A" | 84 | 2 |
+| Listening papers fully keyed | 0 of 84 | **84 of 84** |
+| Listening papers that award marks for guessing "A" | 84 | 0 |
 | Reading marks without a key | 0 | 0 |
 
-Verified on the 82 papers: no placeholder `_` keys remain; a student answering every question correctly scores full
+Verified on the 84 papers: no placeholder `_` keys remain; a student answering every question correctly scores full
 marks; answering "A" everywhere scores at most 6 (chance); wrong typed words score 0.
 
 **Single-source warning:** books 2-9 and 20-21 come from one site each and were not cross-checked. Books 10-19 were
@@ -340,10 +340,18 @@ content was compared with ieltsextremes.com:
   source does not have), 15-4 part 4 (extra word "life"), 14-4 part 3 ("how few books", source "how new books").
 - Books 1-12 and 13-2 to 13-4 have no question text on the source, so their wording could not be compared.
 
-Still open (2 papers): 3-3 (Q25-27 "in any order") and 9-1 (Q33 "both required for one mark"). Their answers
-do not fit one-answer-per-blank grading and need a rule from the owner. Book 1 and 2-3 were finished from the owner's
-screenshots of the source pages, which showed that the Book 1 key itself numbers its answers 1-41/42, matching the
-stored papers. **Production was not touched**; it needs the same
+**"In any order" typed answers (3.8, done):** Cambridge lets some answers be typed in any of several boxes (for
+example Book 3 Test 3 questions 25-27). Keyed by position, a correct answer in the wrong box lost its mark. A typed
+blank can now carry an optional `order_group`; blanks sharing one are marked as a set (each distinct correct answer
+earns one mark in whichever box, a repeated answer earns one mark only, best pairing found). Authoring: a
+FillInTheBlanks / TableCompletion block takes `anyOrderGroups: [["q25","q26","q27"]]`, which survives renumbering
+and is carried into the payload. Without a group nothing changes. Applied locally to 6 groups in 5 papers (2-4 twice,
+3-2, 3-3, 6-1, 7-4); the other "any order" answers were already "choose several" questions, which are order-free.
+Known gap: the CMS builder has no control for `anyOrderGroups` yet, and re-saving a part in the builder may drop
+it (then that question is order-strict again, as before). Add a builder control, or make saving keep unknown keys.
+Book 9 Test 1 Q33 needed no rule: the stored sentence already prints "or animals", so the blank takes "plants" only.
+Book 1 and 2-3 were finished from the owner's screenshots, which showed that the Book 1 key numbers its answers 1-41/42,
+matching the stored papers. **Production was not touched**; it needs the same
 import (with a fresh backup) once the owner approves.
 
 ---|---|---|

@@ -51,6 +51,29 @@ const YES_NO = [
 
 const PLACEHOLDER_RE = /\{\{([^}]+)\}\}/g;
 
+/**
+ * "IN ANY ORDER" answers: a block may list sets of placeholder ids whose
+ * answers can be typed in any of those boxes, e.g. `anyOrderGroups: [['q25', 'q26', 'q27']]`.
+ * Returns the `order_group` label for one placeholder, or nothing.
+ */
+function orderGroupFor(config: Record<string, unknown>, oldId: string): { order_group?: string } {
+  const groups = asArray<unknown>(config.anyOrderGroups);
+  for (let index = 0; index < groups.length; index += 1) {
+    if (asArray<unknown>(groups[index]).map((v) => str(v)).includes(oldId)) {
+      return { order_group: `any-order-${index + 1}` };
+    }
+  }
+  return {};
+}
+
+/** After placeholders are renumbered, carry `anyOrderGroups` over to the new ids. */
+function remapAnyOrderGroups(config: Record<string, unknown>, idMap: Record<string, string>): void {
+  if (!Array.isArray(config.anyOrderGroups)) return;
+  config.anyOrderGroups = config.anyOrderGroups.map((group) =>
+    asArray<unknown>(group).map((id) => idMap[str(id).trim()] ?? str(id)),
+  );
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -242,16 +265,19 @@ export function renumberCmsBlocksWithPassage(
       }));
     } else if (type === 'FillInTheBlanks' || type === 'DragAndDropSummary') {
       const newCorrect: Record<string, string> = {};
+      const idMap: Record<string, string> = {};
       const oldCorrect = asRecord(config.correctAnswers);
       config.templates = asArray<string>(config.templates).map((template) =>
         str(template).replace(PLACEHOLDER_RE, (_match, oldId: string) => {
           const newId = `q${currentNum++}`;
+          idMap[String(oldId).trim()] = newId;
           const prev = oldCorrect[String(oldId).trim()];
           if (prev !== undefined) newCorrect[newId] = str(prev);
           return `{{${newId}}}`;
         }),
       );
       config.correctAnswers = newCorrect;
+      remapAnyOrderGroups(config, idMap);
     } else if (type === 'HeadingsList') {
       const newCorrect: Record<string, string> = {};
       const oldCorrect = asRecord(config.correctAnswers);
@@ -328,12 +354,14 @@ export function renumberCmsBlocksWithPassage(
       }
     } else if (type === 'TableCompletion') {
       const newCorrect: Record<string, string> = {};
+      const idMap: Record<string, string> = {};
       const oldCorrect = asRecord(config.correctAnswers);
       if (config.lead || config.prompt) {
         const lead = str(config.lead || config.prompt);
         if (PLACEHOLDER_RE.test(lead)) {
           config.lead = lead.replace(PLACEHOLDER_RE, (_match, oldId: string) => {
             const newId = `q${currentNum++}`;
+            idMap[String(oldId).trim()] = newId;
             const prev = oldCorrect[String(oldId).trim()];
             if (prev !== undefined) newCorrect[newId] = str(prev);
             return `{{${newId}}}`;
@@ -345,6 +373,7 @@ export function renumberCmsBlocksWithPassage(
         return cells.map((cell) =>
           str(cell).replace(PLACEHOLDER_RE, (_match, oldId: string) => {
             const newId = `q${currentNum++}`;
+            idMap[String(oldId).trim()] = newId;
             const prev = oldCorrect[String(oldId).trim()];
             if (prev !== undefined) newCorrect[newId] = str(prev);
             return `{{${newId}}}`;
@@ -352,6 +381,7 @@ export function renumberCmsBlocksWithPassage(
         );
       });
       config.correctAnswers = newCorrect;
+      remapAnyOrderGroups(config, idMap);
     }
 
     return { ...block, config };
@@ -600,7 +630,7 @@ export function cmsBlocksToQuestions(
         fixBlankSpacing(stripLeadingQuestionNumbers(stripHtml(str(t)), correct))
       );
       const idToNumber: Record<string, number> = {};
-      const blanks: Array<{ id: string; correct_answers: string[] }> = [];
+      const blanks: Array<{ id: string; correct_answers: string[]; order_group?: string }> = [];
       const numbers: number[] = [];
       for (const template of templates) {
         for (const oldId of placeholdersIn(template)) {
@@ -612,6 +642,7 @@ export function cmsBlocksToQuestions(
           blanks.push({
             id: String(num),
             correct_answers: ans ? [ans] : ['_'],
+            ...orderGroupFor(config, oldId),
           });
         }
       }
@@ -652,7 +683,7 @@ export function cmsBlocksToQuestions(
       const correct = asRecord(config.correctAnswers);
       const headers = asArray<string>(config.headers).map((h) => str(h));
       const idToNumber: Record<string, number> = {};
-      const blanks: Array<{ id: string; correct_answers: string[] }> = [];
+      const blanks: Array<{ id: string; correct_answers: string[]; order_group?: string }> = [];
       const numbers: number[] = [];
 
       let leadText = str(config.lead || config.prompt);
@@ -668,6 +699,7 @@ export function cmsBlocksToQuestions(
             blanks.push({
               id: String(num),
               correct_answers: ans ? [ans] : ['_'],
+              ...orderGroupFor(config, oldId),
             });
           }
         }
@@ -688,6 +720,7 @@ export function cmsBlocksToQuestions(
               blanks.push({
                 id: String(num),
                 correct_answers: ans ? [ans] : ['_'],
+                ...orderGroupFor(config, oldId),
               });
             }
           }
