@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseEnumPipe,
   ParseUUIDPipe,
   Post,
   Put,
@@ -12,6 +13,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { TASK_TYPES } from '../common/query-enums';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { UserRole } from '@ielts/shared';
@@ -69,7 +71,9 @@ export class CmsController {
   }
 
   @Get('writing-tasks')
-  listWritingTasks(@Query('taskType') taskType?: 'task1' | 'task2') {
+  listWritingTasks(
+    @Query('taskType', new ParseEnumPipe(TASK_TYPES, { optional: true })) taskType?: 'task1' | 'task2',
+  ) {
     return this.cmsService.listWritingTasks(taskType);
   }
 

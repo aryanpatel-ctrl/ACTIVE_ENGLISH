@@ -4,6 +4,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { AdminOverviewService } from './admin-overview.service';
+import { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto';
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -17,16 +18,8 @@ export class AdminOverviewController {
   }
 
   @Get('audit-logs')
-  listAuditLogs(
-    @Query('page') page?: string,
-    @Query('pageSize') pageSize?: string,
-    @Query('action') action?: string,
-  ) {
-    return this.overviewService.listAuditLogs({
-      page: page ? Number(page) : 1,
-      pageSize: pageSize ? Number(pageSize) : 30,
-      action,
-    });
+  listAuditLogs(@Query() query: ListAuditLogsQueryDto) {
+    return this.overviewService.listAuditLogs(query);
   }
 
   @Get('students/:id')
