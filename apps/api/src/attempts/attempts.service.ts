@@ -22,6 +22,7 @@ import {
   scrubCmsBlocksForStudent,
   type QuestionPayload,
 } from '@ielts/shared';
+import { TtlCache } from '../common/ttl-cache';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { FacultyService } from '../faculty/faculty.service';
@@ -43,6 +44,16 @@ const WRITING_TASK2_DURATION_SECONDS = 40 * 60;
 // (laptop sleep, network handoff) doesn't end the sitting mid-exam.
 const HEARTBEAT_STALE_MS = 3 * 60_000;
 const START_GRACE_MS = 15_000;
+
+type PaperRow = NonNullable<Awaited<ReturnType<PrismaService['paper']['findUnique']>>>;
+type PaperPage = {
+  paper: PaperRow & {
+    writingPrompts: any[];
+    sections: any[];
+    paperQuestions: any[];
+  };
+  views: { live?: unknown; reviewed?: unknown };
+};
 
 type WritingEssays = { task1: string; task2: string };
 type WritingWordCounts = { task1: number; task2: number };
@@ -206,6 +217,19 @@ export class AttemptsService implements OnModuleInit {
   }
 
   private readonly ignoredAnswerWarned = new Set<string>();
+
+  // A published paper is read by every student sitting it and almost never changes while they do.
+  // Both caches are short-lived (PAPER_CACHE_SECONDS, default 30; 0 turns them off) so an edited
+  // paper shows up within that time, and concurrent first requests share a single load.
+  private readonly paperTtlMs = (() => {
+    const raw = process.env.PAPER_CACHE_SECONDS;
+    const seconds = raw === undefined || raw === '' ? 30 : Number(raw);
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : 30_000;
+  })();
+  /** What autosave needs to know about a paper: its kind and which questions belong to it. */
+  private readonly paperIdentity = new TtlCache<{ skill: PaperSkill; questionIds: Set<string> }>(this.paperTtlMs, 200);
+  /** The paper as the attempt page shows it, plus its two ready-made views (with and without keys). */
+  private readonly paperPage = new TtlCache<PaperPage>(this.paperTtlMs, 30);
 
   /** One warning per attempt, so a student answering several such questions does not flood the log. */
   private noteIgnoredAnswers(attemptId: string, paperId: string, questionIds: string[]) {
@@ -384,10 +408,15 @@ export class AttemptsService implements OnModuleInit {
   async getForStudent(studentId: string, attemptId: string) {
     await this.expireIfPastDeadline(attemptId);
     await this.expireStaleInProgress(attemptId, studentId);
-    const attempt = await this.loadAttempt(attemptId);
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      include: { answers: true },
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
     if (attempt.studentId !== studentId) {
       throw new ForbiddenException('This attempt does not belong to you');
     }
+    const page = await this.paperPage.get(attempt.paperId, () => this.loadPaperPage(attempt.paperId));
 
     const answersMap: Record<string, unknown> = {};
     for (const row of attempt.answers) {
@@ -438,11 +467,11 @@ export class AttemptsService implements OnModuleInit {
       bandScore: toNumber(attempt.bandScore),
       essayText: attempt.essayText ?? '',
       wordCount: attempt.wordCount ?? 0,
-      essays: parseWritingEssays(attempt.essayText, attempt.paper.skill),
+      essays: parseWritingEssays(attempt.essayText, page.paper.skill),
       essayWordCounts: parseWritingWordCounts(
         attempt.wordCount,
-        parseWritingEssays(attempt.essayText, attempt.paper.skill),
-        attempt.paper.skill,
+        parseWritingEssays(attempt.essayText, page.paper.skill),
+        page.paper.skill,
       ),
       integrity: {
         leaveCount,
@@ -451,61 +480,123 @@ export class AttemptsService implements OnModuleInit {
         events: integrityEvents,
       },
       answers: answersMap,
-      paper: {
-        id: attempt.paper.id,
-        title: attempt.paper.title,
-        skill: attempt.paper.skill,
-        status: attempt.paper.status,
-        writingPrompts: mapWritingPrompts(attempt.paper.writingPrompts ?? []),
-        writingPrompt: attempt.paper.writingPrompts?.[0]
-          ? {
-              taskType: attempt.paper.writingPrompts[0].taskType,
-              promptText: attempt.paper.writingPrompts[0].promptText,
-              chartImageUrl: attempt.paper.writingPrompts[0].chartImageUrl,
-              minWordCount: attempt.paper.writingPrompts[0].minWordCount,
-            }
-          : null,
-        sections: attempt.paper.sections.map((section) => ({
-          ...section,
-          // The exam rebuilds its questions from the CMS blocks, and those hold
-          // the answer keys, so mid-sitting the student gets a scrubbed copy
-          // with the same structure.
-          cmsPassage:
-            includeKeys || !section.cmsPassage
-              ? section.cmsPassage
-              : {
-                  ...section.cmsPassage,
-                  blocks: scrubCmsBlocksForStudent(section.cmsPassage.blocks),
-                },
-          cmsListeningPart:
-            includeKeys || !section.cmsListeningPart
-              ? section.cmsListeningPart
-              : {
-                  ...section.cmsListeningPart,
-                  blocks: scrubCmsBlocksForStudent(section.cmsListeningPart.blocks),
-                },
-          transcriptText:
-            includeKeys || attempt.paper.skill !== 'listening'
-              ? section.transcriptText
-              : null,
-        })),
-        paperQuestions: attempt.paper.paperQuestions.map((row) => ({
-          questionId: row.questionId,
-          orderIndex: row.orderIndex,
-          sectionId: row.sectionId,
-          question: {
-            id: row.question.id,
-            skill: row.question.skill,
-            payload: includeKeys
-              ? row.question.payload
-              : stripAnswerKeys(row.question.payload),
-          },
-        })),
-      },
+      paper: this.paperView(page, includeKeys),
     };
   }
 
+  /** The paper graph the attempt page needs, read once and shared by everyone sitting it. */
+  private async loadPaperPage(paperId: string): Promise<PaperPage> {
+    const paper = await this.prisma.paper.findUnique({
+      where: { id: paperId },
+      include: {
+        writingPrompts: {
+          orderBy: { taskType: 'asc' },
+          include: { cmsWritingTask: true },
+        },
+        sections: {
+          orderBy: { orderIndex: 'asc' },
+          include: { cmsPassage: true, cmsListeningPart: true },
+        },
+        paperQuestions: {
+          orderBy: { orderIndex: 'asc' },
+          include: { question: true },
+        },
+      },
+    });
+    if (!paper) throw new NotFoundException('Attempt not found');
+    return { paper, views: {} };
+  }
+
+  /**
+   * The paper as sent to the student: with answer keys and transcripts only for a finished sitting,
+   * otherwise scrubbed. Built once per paper and kept with the cached graph.
+   */
+  private paperView(page: PaperPage, includeKeys: boolean) {
+    const cached = page.views[includeKeys ? 'reviewed' : 'live'];
+    if (cached) return cached;
+
+    const { paper } = page;
+    const view = {
+      id: paper.id,
+      title: paper.title,
+      skill: paper.skill,
+      status: paper.status,
+      writingPrompts: mapWritingPrompts(paper.writingPrompts ?? []),
+      writingPrompt: paper.writingPrompts?.[0]
+        ? {
+            taskType: paper.writingPrompts[0].taskType,
+            promptText: paper.writingPrompts[0].promptText,
+            chartImageUrl: paper.writingPrompts[0].chartImageUrl,
+            minWordCount: paper.writingPrompts[0].minWordCount,
+          }
+        : null,
+      sections: paper.sections.map((section) => ({
+        ...section,
+        // The exam rebuilds its questions from the CMS blocks, and those hold
+        // the answer keys, so mid-sitting the student gets a scrubbed copy
+        // with the same structure.
+        cmsPassage:
+          includeKeys || !section.cmsPassage
+            ? section.cmsPassage
+            : {
+                ...section.cmsPassage,
+                blocks: scrubCmsBlocksForStudent(section.cmsPassage.blocks),
+              },
+        cmsListeningPart:
+          includeKeys || !section.cmsListeningPart
+            ? section.cmsListeningPart
+            : {
+                ...section.cmsListeningPart,
+                blocks: scrubCmsBlocksForStudent(section.cmsListeningPart.blocks),
+              },
+        transcriptText:
+          includeKeys || paper.skill !== 'listening' ? section.transcriptText : null,
+      })),
+      paperQuestions: paper.paperQuestions.map((row) => ({
+        questionId: row.questionId,
+        orderIndex: row.orderIndex,
+        sectionId: row.sectionId,
+        question: {
+          id: row.question.id,
+          skill: row.question.skill,
+          payload: includeKeys ? row.question.payload : stripAnswerKeys(row.question.payload),
+        },
+      })),
+    };
+    page.views[includeKeys ? 'reviewed' : 'live'] = view;
+    return view;
+  }
+
   async heartbeat(studentId: string, attemptId: string) {
+    // Normal case, one statement: record the beat only if this is the student's own attempt, still
+    // open, inside its deadline (plus grace) and its mock's window. Anything else falls through to
+    // the full path below, which closes an overdue attempt or says why it is refused.
+    const rows = await this.prisma.$queryRaw<Array<{ server_deadline: Date }>>`
+      UPDATE test_attempts t
+      SET last_heartbeat_at = now()
+      WHERE t.id = ${attemptId}::uuid
+        AND t.student_id = ${studentId}::uuid
+        AND t.status = 'in_progress'
+        AND t.server_deadline + (${this.graceMs()}::double precision * interval '1 millisecond') > now()
+        AND NOT EXISTS (
+          SELECT 1 FROM mock_tests m
+          WHERE m.id = t.mock_test_id
+            AND (m.status IN ('cancelled', 'completed')
+                 OR (m.available_until IS NOT NULL AND m.available_until <= now()))
+        )
+      RETURNING t.server_deadline`;
+    if (rows.length === 1) {
+      const serverDeadline = rows[0].server_deadline;
+      return {
+        ok: true,
+        attemptId,
+        status: AttemptStatus.in_progress,
+        serverDeadline,
+        remainingSeconds: this.remainingSeconds(serverDeadline, AttemptStatus.in_progress),
+        serverNow: new Date().toISOString(),
+      };
+    }
+
     const attempt = await this.requireActiveAttempt(studentId, attemptId);
     await this.prisma.testAttempt.update({
       where: { id: attemptId },
@@ -566,22 +657,17 @@ export class AttemptsService implements OnModuleInit {
 
   async autosave(studentId: string, attemptId: string, dto: AutosaveAnswersDto) {
     const attempt = await this.requireActiveAttempt(studentId, attemptId);
-    const paper = await this.prisma.paper.findUnique({
-      where: { id: attempt.paperId },
-      select: { skill: true },
+    const identity = await this.paperIdentity.get(attempt.paperId, async () => {
+      const [paper, rows] = await Promise.all([
+        this.prisma.paper.findUnique({ where: { id: attempt.paperId }, select: { skill: true } }),
+        this.prisma.paperQuestion.findMany({ where: { paperId: attempt.paperId }, select: { questionId: true } }),
+      ]);
+      return { skill: (paper?.skill ?? PaperSkill.reading) as PaperSkill, questionIds: new Set(rows.map((row) => row.questionId)) };
     });
-    if (paper && isWritingSkill(paper.skill)) {
+    if (isWritingSkill(identity.skill)) {
       throw new BadRequestException('Use essay autosave for writing attempts');
     }
-
-    const paperQuestionIds = new Set(
-      (
-        await this.prisma.paperQuestion.findMany({
-          where: { paperId: attempt.paperId },
-          select: { questionId: true },
-        })
-      ).map((row) => row.questionId),
-    );
+    const paperQuestionIds = identity.questionIds;
 
     const prepared: Array<{
       questionId: string;
@@ -619,16 +705,18 @@ export class AttemptsService implements OnModuleInit {
       if (open.count === 0) {
         throw new BadRequestException('Attempt is no longer open for answers');
       }
-      for (const item of prepared) {
-        await tx.answer.upsert({
-          where: { attemptId_questionId: { attemptId, questionId: item.questionId } },
-          create: {
-            attemptId,
-            questionId: item.questionId,
-            studentAnswer: item.studentAnswer,
-          },
-          update: { studentAnswer: item.studentAnswer },
-        });
+      if (prepared.length) {
+        // One statement for the whole batch. If a question appears twice the later answer wins
+        // (a single INSERT cannot touch the same row twice).
+        const latest = new Map(prepared.map((item) => [item.questionId, item.studentAnswer]));
+        const ids = [...latest.keys()];
+        const values = ids.map((id) => JSON.stringify(latest.get(id)));
+        await tx.$executeRaw`
+          INSERT INTO answers (id, attempt_id, question_id, student_answer, created_at, updated_at)
+          SELECT gen_random_uuid(), ${attemptId}::uuid, t.question_id, t.answer::jsonb, now(), now()
+          FROM unnest(${ids}::uuid[], ${values}::text[]) AS t(question_id, answer)
+          ON CONFLICT (attempt_id, question_id)
+          DO UPDATE SET student_answer = EXCLUDED.student_answer, updated_at = now()`;
       }
     });
 
@@ -854,16 +942,7 @@ export class AttemptsService implements OnModuleInit {
   private async finalizeAttempt(attemptId: string, status: AttemptStatus) {
     const attempt = await this.prisma.testAttempt.findUnique({
       where: { id: attemptId },
-      include: {
-        paper: {
-          include: {
-            writingPrompts: true,
-            paperQuestions: {
-              include: { question: true },
-            },
-          },
-        },
-      },
+      include: { paper: { select: { skill: true } } },
     });
     if (!attempt) throw new NotFoundException('Attempt not found');
     if (attempt.status !== AttemptStatus.in_progress) {
@@ -875,9 +954,15 @@ export class AttemptsService implements OnModuleInit {
       attempt.paper.skill === PaperSkill.listening ? 'listening' : 'reading';
 
     // Parse the question payloads once, outside the transaction.
+    const paperQuestions = writing
+      ? []
+      : await this.prisma.paperQuestion.findMany({
+          where: { paperId: attempt.paperId },
+          select: { questionId: true, question: { select: { payload: true, marks: true } } },
+        });
     const gradable: GradableQuestion[] = writing
       ? []
-      : attempt.paper.paperQuestions.flatMap((pq): GradableQuestion[] => {
+      : paperQuestions.flatMap((pq): GradableQuestion[] => {
           const parsed = safeParseQuestionPayload(pq.question.payload);
           if (!parsed.success) {
             // Do not drop it: a skipped question shrinks the maximum score, and
@@ -1009,6 +1094,7 @@ export class AttemptsService implements OnModuleInit {
 
     let rawScore = 0;
     let maxScore = 0;
+    const graded: Array<{ id: string; correct: boolean; marks: number }> = [];
     for (const { questionId, payload, marks } of gradable) {
       if (!payload) {
         maxScore += marks; // unreadable question: available, but nobody can earn it
@@ -1026,12 +1112,16 @@ export class AttemptsService implements OnModuleInit {
       rawScore += grade.marksAwarded;
       maxScore += grade.marksPossible;
 
-      if (saved) {
-        await tx.answer.update({
-          where: { id: saved.id },
-          data: { isCorrect: grade.isCorrect, marksAwarded: grade.marksAwarded },
-        });
-      }
+      if (saved) graded.push({ id: saved.id, correct: grade.isCorrect, marks: grade.marksAwarded });
+    }
+
+    // All the answers in one statement instead of one update each.
+    if (graded.length) {
+      await tx.$executeRaw`
+        UPDATE answers a
+        SET is_correct = v.correct, marks_awarded = v.marks, updated_at = now()
+        FROM unnest(${graded.map((g) => g.id)}::uuid[], ${graded.map((g) => g.correct)}::boolean[], ${graded.map((g) => g.marks)}::numeric[]) AS v(id, correct, marks)
+        WHERE a.id = v.id`;
     }
 
     const bandScore = bandFromSkill(skill, rawScore, maxScore || 40);
@@ -1132,13 +1222,30 @@ export class AttemptsService implements OnModuleInit {
   }
 
   private async requireActiveAttempt(studentId: string, attemptId: string) {
-    await this.expireIfPastDeadline(attemptId);
-    const attempt = await this.prisma.testAttempt.findUnique({
-      where: { id: attemptId },
-      include: {
-        mockTest: { select: { status: true, availableUntil: true } },
-      },
-    });
+    const read = () =>
+      this.prisma.testAttempt.findUnique({
+        where: { id: attemptId },
+        include: {
+          mockTest: { select: { status: true, availableUntil: true } },
+        },
+      });
+
+    // One read on the normal path. Only when the attempt is past its deadline, or its mock's
+    // window has closed, is it closed here and read again.
+    let attempt = await read();
+    if (attempt && attempt.status === AttemptStatus.in_progress) {
+      const now = Date.now();
+      const mock = attempt.mockTest;
+      const windowClosed =
+        mock != null &&
+        ((mock.availableUntil != null && mock.availableUntil.getTime() <= now) ||
+          mock.status === 'cancelled' ||
+          mock.status === 'completed');
+      if (this.closeAt(attempt.serverDeadline).getTime() <= now || windowClosed) {
+        await this.finalizeAttempt(attemptId, AttemptStatus.auto_submitted);
+        attempt = await read();
+      }
+    }
     if (!attempt) throw new NotFoundException('Attempt not found');
     if (attempt.studentId !== studentId) {
       throw new ForbiddenException('This attempt does not belong to you');
