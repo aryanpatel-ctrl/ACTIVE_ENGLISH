@@ -197,7 +197,7 @@ Listening parts complete.
 
 | # | Item | Status |
 |---|---|---|
-| 1 | 13 Reading papers with a garbled or placeholder option list (18 questions with placeholder options, 16 range mismatches) | **In progress** |
+| 1 | 13 Reading papers with a garbled or placeholder option list (18 questions with placeholder options, 16 range mismatches) | **Done 2026-10-22.** 21 more papers repaired in place (PTP53, 54, 63, Vol 5 T6, 234, 241, 250, 283, 296, 300, 173, 41, 43, 243, 272, Cambridge 4 T2, 9 T2, 3 T1, Vol 5 T5, 12, 2), each checked against all 40 source answers. Placeholder options 18 → 0. Range mismatches 16 → 1, which is a false alarm (PTP176 is correct). Exam-vs-stored check: 0 of 7,213 questions lose marks; 403/403 papers consistent. Found and fixed: PTP234 Q40 had the wrong key (A → C). Judgement calls: PTP243 Q9 key is garbled in the source, set to A from the passage; PTP300 Q32 has two accepted answers in the source (C/A), grading takes C only (belongs with item 3). Still incomplete in the source: PTP250 term list and PTP272 ending texts (A–I) are missing, so those show letters only |
 | 2 | Listening: single-source keys (books 2-9, 20-21) and unchecked question wording | Not started |
 | 3 | 6 arguable answers (True/False/Not Given and "choose three" calls) | Not started; needs the publisher's key, so only the owner's book can settle them |
 | 4 | About 117 typed answers across 49 Reading papers that differ from the source (mostly wording) | Not started |
