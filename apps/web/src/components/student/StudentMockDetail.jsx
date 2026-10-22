@@ -1,5 +1,6 @@
 'use client';
 
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -18,10 +19,7 @@ export default function StudentMockDetail() {
   const [starting, setStarting] = useState('');
   const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setNow(Date.now()), 15_000);
 
   useEffect(() => {
     if (!assignmentId) return undefined;

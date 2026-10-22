@@ -1,5 +1,6 @@
 'use client';
 
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Clock, FileText, LayoutGrid, List, Play } from 'lucide-react';
@@ -16,10 +17,7 @@ export default function StudentMocks() {
   const [now, setNow] = useState(() => Date.now());
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setNow(Date.now()), 30_000);
 
   useEffect(() => {
     let cancelled = false;

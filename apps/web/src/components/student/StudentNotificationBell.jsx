@@ -11,6 +11,7 @@ import {
 } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { safeNotificationLink } from '@/lib/safe-link';
 
 export default function StudentNotificationBell() {
@@ -65,14 +66,13 @@ export default function StudentNotificationBell() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
     load({ announce: false });
-    const id = setInterval(() => load({ announce: true }), 15000);
     const onFocus = () => load({ announce: true });
     window.addEventListener('focus', onFocus);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener('focus', onFocus);
-    };
+    return () => window.removeEventListener('focus', onFocus);
   }, []);
+
+  // Poll only while the tab is visible; a returning tab refreshes at once.
+  useVisibleInterval(() => load({ announce: true }), 15000);
 
   useEffect(() => {
     if (!open) return undefined;

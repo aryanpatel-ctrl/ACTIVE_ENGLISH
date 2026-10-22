@@ -1,5 +1,8 @@
 const USER_KEY = 'ielts_auth_user';
 const CSRF_KEY = 'ielts_csrf';
+// /me is asked for by the shell and the page together (see fetchMe).
+let meInFlight = null;
+let meCached = null;
 const LEGACY_ACCESS_KEY = 'ielts_access_token';
 const LEGACY_REFRESH_KEY = 'ielts_refresh_token';
 
@@ -46,6 +49,9 @@ export function storeAuth({ user, csrfToken }) {
 }
 
 export function clearAuth() {
+  // Signing out (or in as someone else) must never be answered from the last person's cached /me.
+  meCached = null;
+  meInFlight = null;
   localStorage.removeItem(USER_KEY);
   localStorage.removeItem(LEGACY_ACCESS_KEY);
   localStorage.removeItem(LEGACY_REFRESH_KEY);
@@ -93,7 +99,26 @@ export async function loginRequest(email, password) {
   return data;
 }
 
-export async function fetchMe() {
+// The shell and the page under it both ask who is signed in. One request answers both, and the
+// answer is reused for a few seconds; a failure is never kept.
+const ME_TTL_MS = 5_000;
+
+export function fetchMe() {
+  if (meCached && meCached.expires > Date.now()) return Promise.resolve(meCached.data);
+  if (!meInFlight) {
+    meInFlight = fetchMeFresh()
+      .then((data) => {
+        meCached = { data, expires: Date.now() + ME_TTL_MS };
+        return data;
+      })
+      .finally(() => {
+        meInFlight = null;
+      });
+  }
+  return meInFlight;
+}
+
+async function fetchMeFresh() {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/me`, {
     credentials: 'include',
   });
