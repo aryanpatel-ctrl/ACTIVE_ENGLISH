@@ -154,6 +154,17 @@ Listening parts complete.
   words or TRUE/FALSE/NOT GIVEN flattened into the options). Both need the original test to repair, which the owner's
   source files can provide. The scan is not a substitute for looking at the screens: it checks pictures, instruction
   text, placeholders and option lists, not layout.
+- **Independent blind-solve pilot (2026-10-22).** To test the 268 papers whose key equals the source key, six papers (one
+  per family) were exported as student-view text with no answers, and an independent reader solved each cold. Result:
+  211 of 234 answers agreed (90.2%). Of the 23 differences: 5 were wording only, 8 were picture-dependent questions a
+  text reader cannot see (diagram labels), 1 was a real content defect (Cambridge 14 Test 4 Q5 read "how (5). They
+  attacked prey"; fixed), and 9 were genuine disagreements about the answer. Each of the 9 was read against the
+  passage: the key is clearly right in 3 (Cambridge 14 Test 4 Q27 FALSE, Vol 1 Test 6 Q17 NOT GIVEN, PTP45 Q29 D) and
+  the other 6 are arguable either way (Trainer 1 Test 3 Q8, Q19, Q30; PTP45 Q1, Q37; Vol 1 Test 6 Q38), mostly
+  True/False/Not Given and "choose three" calls that cannot be settled without the publisher's key. **No wrong key
+  was found.** Cost was about 42,000 tokens per paper, so all 268 would be roughly 11 million tokens for an expected
+  yield of a few content defects and no confirmed key errors; not recommended as a blanket run. The export tooling is
+  in the scratchpad (not committed).
 - Seven authored content parts had an answer that is not one of their options. The five Listening ones (Cambridge 21
   Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2) were replaced by validated keys during the Listening import.
   Reading: PTP289 and Practice Tests Plus 2 Test 3 remain (see above).
