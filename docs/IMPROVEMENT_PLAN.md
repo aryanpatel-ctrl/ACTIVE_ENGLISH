@@ -134,7 +134,14 @@ Listening parts complete.
   parts, 7,212 questions) found and fixed three more of the same kind: the sentence "Write the correct letter ..." was
   written twice in 31 authored instructions (the copy matching the real list was kept); a literal
   "[Diagram / Illustration]" placeholder was visible in 9 blocks (removed; PTP58 and PTP63 also had no picture at all,
-  and the two diagrams already in Cloudinary were attached). **Still open:** (a) 41 papers whose instruction names a
+  and the two diagrams already in Cloudinary were attached). **Repaired from the owner's screenshots and source files:** Cambridge 1 Test 1 Q26-28 (instruction said A-E over a list
+  A-F), Cambridge 1 Test 3 Q35-38 (option H missing, instruction said A-E), Cambridge 6 Test 1 Q23-26 (options J and K
+  missing), PTP127 Q37-40 (option A missing, instruction said A-I), PTP48 Q28-35 (the people list was mangled with
+  "Option A/B" placeholders; rebuilt as initials AP, BB, PJ, PL, RH, SB, TB) and PTP288 Q24-26 (a typed note
+  completion that had been built as a matching grid). Each equals its source key. PTP288 and Cambridge 1 Test 1 have
+  attempts, so questions were updated in place (ids kept). Found along the way: Cambridge 1 Test 3 has no Q39-40 at all
+  (38 marks) and PTP127 Q5 differs from its source (a letter answer where ours is a True/False/Not Given).
+  **Still open:** (a) 36 papers (42 questions) whose instruction names a
   different letter range from the list shown (for example the list ends at I but the instruction says A-J; mostly
   option lists a letter short, plus some instructions that are simply wrong); (b) 8 papers with junk entries in a
   matching or summary list (PTP136, PTP234, PTP243, PTP63, Cambridge 3 Test 4, PTP288, PTP296, PTP300: table column
