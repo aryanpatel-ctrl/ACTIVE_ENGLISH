@@ -306,13 +306,31 @@ scoring rules were **not** approved yet and are untouched; Listening keys must b
 | 3.7 mock overall band | Not started (needs a look at the rounding rules). |
 
 **Listening keys (LOCAL database only, 2026-10-22):** the owner does not have them and engnovate.com answers
-automated requests with HTTP 403 (not bypassed). Keys were instead taken from public answer pages (two independent
-sources per test, plus ielts-hub.com for books 10-21), parsed from raw HTML, and a key was accepted only when a
-strict majority agreed; anything unresolved was left out, never guessed. A backup was taken first. The importer and
-the key data are scratch tooling and are **not committed**.
+automated requests with HTTP 403 (not bypassed). Keys were taken from public answer pages that allow crawling
+(two independent sources for books 10-19, then ielts-hub.com for books 10-21 and ieltsextremes.com for books 2-9),
+parsed from raw HTML. Every key is checked against the stored question (a letter where a letter is expected, answers
+among the options, exactly 40 answers); anything that did not validate was left out, never guessed. A backup was
+taken before each import. The importer and the key data are scratch tooling and are **not committed**.
 
 | Result (local database) | Before | After |
 |---|---|---|
+| Listening papers fully keyed | 0 of 84 | **77 of 84** (books 2-21 except 2-3, 3-3, 9-1) |
+| Listening papers that award marks for guessing "A" | 84 | 7 |
+| Reading marks without a key | 0 | 0 |
+
+Verified on the 77 papers: no placeholder `_` keys remain; a student answering every question correctly scores full
+marks; answering "A" everywhere scores at most 6 (chance); wrong typed words score 0.
+
+**Single-source warning:** books 2-9 and 20-21 come from one site each and were not cross-checked. Books 10-19 were
+confirmed by two sources. A second-source pass is still to do.
+
+Still open (7 papers): Book 1 tests 1-4 (the source numbers its answers inconsistently, and our stored papers have
+41-42 question slots for a 40-question test, so the answers cannot be matched safely); 2-3 (pair questions do not
+line up with the stored slots); 3-3 and 9-1 (answers marked "in any order" or "both for one mark" do not fit the
+one-answer-per-blank grading and need a rule from the owner). **Production was not touched**; it needs the same
+import (with a fresh backup) once the owner approves.
+
+---|---|---|
 | Listening papers fully keyed | 0 of 84 | **37 of 84** (books 10-19) |
 | Listening marks scored against a made-up key | 1,966 of 3,372 (plus every MC / matching default) | 1,175 (35%) |
 | Reading marks without a key | 0 | 0 |
