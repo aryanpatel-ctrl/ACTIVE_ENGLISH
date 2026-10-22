@@ -71,17 +71,27 @@ Listening parts complete.
 
 ### Known problems confirmed but not yet fixed
 - A stale attempt (no heartbeat for 3 minutes) is expired without being graded (2.3, on hold, see below).
-- **Nine published Reading papers silently lose marks** (found 2026-10-22 by comparing each passage's live content
-  with the stored questions, local database). The exam shows questions built live from the passage; where the stored
-  paper has no matching question the answers cannot be kept or graded, and the server used to drop them without a
-  word. Marks affected: The Official Cambridge Guide to IELTS Reading Test 7 (18 of 35), Test 6 (13 of 27);
-  IELTS Recent Actual Tests Vol 2 Reading Test 1 (8 of 42); PTP54 (5 of 40, Q5-9); PTP60 (12 of 43); PTP68 (13 of 36);
-  PTP69 (6 of 40, Q35-40); PTP72 (9 of 36); PTP75 (7 of 36). Several totals are not 40, so the authored content itself
-  looks incomplete. **Fix: re-publish these papers from the CMS** (an admin task, no code). The code now logs it and
-  tells the student ("Some answers on this paper cannot be saved. Please tell your invigilator.") so it is no longer
-  silent. Re-run the check on the production content.
-- Seven authored content parts have an answer that is not one of their options (Reading: PTP289, Practice Tests Plus 2
-  Test 3; Listening: Cambridge 21 Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2). Fix in the CMS.
+- **Reading papers whose questions do not match their passage (found 2026-10-22, repaired in part, LOCAL database).**
+  The exam builds each part's questions live from the passage blocks and matches them to the stored questions by
+  question number; a live question with no stored match gets a temporary id and its answers cannot be saved or
+  scored. 11 of 403 published Reading/Listening papers were affected (no attempts exist on any of them).
+  - **Repaired (5):** PTP54, PTP68, PTP69, PTP72, PTP75. The stored questions were replaced by the ones derived from
+    the blocks (same count, types and marks; numbers and payloads refreshed, stored images kept). PTP54 and PTP69 are
+    now correct 40-mark papers. **PTP68, PTP72 and PTP75 total 36 marks: four questions each were never authored
+    anywhere (for example PTP68 passage 1 has no questions 7-10), so these three are still incomplete.**
+  - **Not repaired (6), content problem, need the original test:** Official Guide Test 6 and Test 7 and Practice Tests
+    Plus 2 Test 3 (a drag-and-drop block lost its word list: its options hold sentences and the answers are words,
+    so the live view shows no question while the stored copy is a typed version; PTP289 passage 1 has a heading answer
+    ("viii") that is not in its heading list); PTP60 and Recent Actual Tests Vol 2 Test 1 ("choose TWO" questions are
+    two marks in the blocks but one mark in the stored copy, so the live total is 43 and 42 instead of 40).
+    These cannot be repaired from the data without guessing. Options: supply the original tests so they can be
+    re-authored; or unpublish them until then. Re-publishing from the CMS creates a NEW paper rather than updating
+    the old one, so the old paper would also need archiving.
+  - Prevention: a check that compares the live questions with the stored ones should run on publish and in CI
+    (the scratch script `live-vs-stored` did this; turn it into a real test over the seed data).
+- Seven authored content parts had an answer that is not one of their options. The five Listening ones (Cambridge 21
+  Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2) were replaced by validated keys during the Listening import.
+  Reading: PTP289 and Practice Tests Plus 2 Test 3 remain (see above).
 
 ### Decisions
 - **Decided 2026-10-22:** leaving or refreshing ends the sitting and the student starts a new one (also for mocks).
