@@ -5,6 +5,7 @@
  * Publish and live preview convert to the six CBT primitives students already sit.
  */
 
+import { z } from 'zod';
 import { parseQuestionPayload, type QuestionPayload } from './question-payload';
 import { QuestionPrimitive } from './question-primitives';
 
@@ -1362,3 +1363,17 @@ export function defaultCmsBlockConfig(type: CmsBlockType): Record<string, unknow
       return {};
   }
 }
+
+/**
+ * The outer shape of authored blocks, checked on the way in. Only the envelope: each block's own
+ * config is validated when the paper is published, because authors save half-finished blocks.
+ */
+export const cmsBlocksEnvelopeSchema = z
+  .array(
+    z.object({
+      id: z.string().min(1).max(100),
+      type: z.string().min(1).max(60),
+      config: z.record(z.string(), z.unknown()),
+    }),
+  )
+  .max(200);

@@ -24,6 +24,7 @@ export {
   renumberCmsBlocks,
   renumberCmsBlocksWithPassage,
   cmsBlocksToQuestions,
+  cmsBlocksEnvelopeSchema,
   defaultCmsBlockConfig,
   fixBlankSpacing,
   stripLeadingQuestionNumbers,
