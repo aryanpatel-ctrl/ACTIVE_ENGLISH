@@ -193,6 +193,16 @@ Listening parts complete.
   Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2) were replaced by validated keys during the Listening import.
   Reading: PTP289 and Practice Tests Plus 2 Test 3 remain (see above).
 
+### Content closure checklist (started 2026-10-22; update this as each step finishes)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | 13 Reading papers with a garbled or placeholder option list (18 questions with placeholder options, 16 range mismatches) | **In progress** |
+| 2 | Listening: single-source keys (books 2-9, 20-21) and unchecked question wording | Not started |
+| 3 | 6 arguable answers (True/False/Not Given and "choose three" calls) | Not started; needs the publisher's key, so only the owner's book can settle them |
+| 4 | About 117 typed answers across 49 Reading papers that differ from the source (mostly wording) | Not started |
+| 5 | Permanent safety net: commit the end-to-end grading check as a QA script and run it in CI | Not started |
+
 ### Decisions
 - **Decided 2026-10-22:** leaving or refreshing ends the sitting and the student starts a new one (also for mocks).
   So 2.11 needs no change and 1.4 is closed.
