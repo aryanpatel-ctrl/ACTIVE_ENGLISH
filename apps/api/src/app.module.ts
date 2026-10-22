@@ -10,6 +10,7 @@ import { UserThrottlerGuard } from './common/user-throttler.guard';
 import { validateEnv } from './config/env.validation';
 import { CsrfGuard } from './auth/guards/csrf.guard';
 import { HealthController } from './health.controller';
+import { SentryShutdown } from './observability/sentry-shutdown';
 import { PapersModule } from './papers/papers.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
@@ -55,6 +56,7 @@ import { AiEvalModule } from './ai-eval/ai-eval.module';
   ],
   controllers: [HealthController],
   providers: [
+    SentryShutdown,
     {
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,

@@ -45,15 +45,14 @@ export class SessionEventsService implements OnModuleInit, OnModuleDestroy {
     }
     set.add(subject);
 
-    // Initial hello so the client knows the stream is live.
-    subject.next({ data: { type: 'connected' } } as MessageEvent);
-
-    const heartbeat = setInterval(() => {
-      subject.next({ data: { type: 'ping' } } as MessageEvent);
-    }, 25_000);
-
     return new Observable<MessageEvent>((observer) => {
       const sub = subject.subscribe(observer);
+      // Both of these start on subscribe, not at creation: a Subject has no replay, so a hello sent
+      // earlier is never seen, and a timer started earlier leaks if nobody subscribes.
+      subject.next({ data: { type: 'connected' } } as MessageEvent);
+      const heartbeat = setInterval(() => {
+        subject.next({ data: { type: 'ping' } } as MessageEvent);
+      }, 25_000);
       return () => {
         clearInterval(heartbeat);
         sub.unsubscribe();
