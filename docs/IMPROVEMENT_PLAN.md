@@ -314,20 +314,20 @@ taken before each import. The importer and the key data are scratch tooling and 
 
 | Result (local database) | Before | After |
 |---|---|---|
-| Listening papers fully keyed | 0 of 84 | **77 of 84** (books 2-21 except 2-3, 3-3, 9-1) |
-| Listening papers that award marks for guessing "A" | 84 | 7 |
+| Listening papers fully keyed | 0 of 84 | **82 of 84** (all except 3-3 and 9-1) |
+| Listening papers that award marks for guessing "A" | 84 | 2 |
 | Reading marks without a key | 0 | 0 |
 
-Verified on the 77 papers: no placeholder `_` keys remain; a student answering every question correctly scores full
+Verified on the 82 papers: no placeholder `_` keys remain; a student answering every question correctly scores full
 marks; answering "A" everywhere scores at most 6 (chance); wrong typed words score 0.
 
 **Single-source warning:** books 2-9 and 20-21 come from one site each and were not cross-checked. Books 10-19 were
 confirmed by two sources. A second-source pass is still to do.
 
-Still open (7 papers): Book 1 tests 1-4 (the source numbers its answers inconsistently, and our stored papers have
-41-42 question slots for a 40-question test, so the answers cannot be matched safely); 2-3 (pair questions do not
-line up with the stored slots); 3-3 and 9-1 (answers marked "in any order" or "both for one mark" do not fit the
-one-answer-per-blank grading and need a rule from the owner). **Production was not touched**; it needs the same
+Still open (2 papers): 3-3 (Q25-27 "in any order") and 9-1 (Q33 "both required for one mark"). Their answers
+do not fit one-answer-per-blank grading and need a rule from the owner. Book 1 and 2-3 were finished from the owner's
+screenshots of the source pages, which showed that the Book 1 key itself numbers its answers 1-41/42, matching the
+stored papers. **Production was not touched**; it needs the same
 import (with a fresh backup) once the owner approves.
 
 ---|---|---|
