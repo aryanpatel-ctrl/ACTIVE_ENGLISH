@@ -35,7 +35,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     // 5xx is our bug and needs the stack. 4xx is the client being told "no",
     // which is normal traffic — record it without the noise.
-    const detail = `${req.method} ${req.originalUrl ?? req.url} -> ${status} [${req.requestId ?? '-'}]`;
+    // Path only in logs and reports: a query string can carry a token.
+    const logPath = (req.originalUrl ?? req.url ?? '').split('?')[0];
+    const detail = `${req.method} ${logPath} -> ${status} [${req.requestId ?? '-'}]`;
     if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(
         detail,
@@ -44,7 +46,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       captureServerError(exception, {
         requestId: req.requestId,
         method: req.method,
-        route: req.route?.path ?? req.originalUrl ?? req.url,
+        route: req.route?.path ?? logPath,
         userId: (req.user as { id?: string } | undefined)?.id,
       });
     } else {

@@ -48,9 +48,10 @@ export class MailService {
 
   async send(payload: MailPayload) {
     if (!this.transporter) {
-      this.logger.log(
-        `[mail skipped] to=${payload.to} subject=${payload.subject}\n${payload.text}`,
-      );
+      // The body usually holds a one-time link (password reset). Outside development
+      // it must not reach logs that are shipped and retained.
+      const body = (process.env.NODE_ENV ?? 'development') !== 'production' ? `\n${payload.text}` : '';
+      this.logger.log(`[mail skipped] to=${payload.to} subject=${payload.subject}${body}`);
       return { sent: false };
     }
 
