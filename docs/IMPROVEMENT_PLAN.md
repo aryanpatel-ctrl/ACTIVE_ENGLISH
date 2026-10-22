@@ -139,8 +139,14 @@ Listening parts complete.
   missing), PTP127 Q37-40 (option A missing, instruction said A-I), PTP48 Q28-35 (the people list was mangled with
   "Option A/B" placeholders; rebuilt as initials AP, BB, PJ, PL, RH, SB, TB) and PTP288 Q24-26 (a typed note
   completion that had been built as a matching grid). Each equals its source key. PTP288 and Cambridge 1 Test 1 have
-  attempts, so questions were updated in place (ids kept). Found along the way: Cambridge 1 Test 3 has no Q39-40 at all
-  (38 marks) and PTP127 Q5 differs from its source (a letter answer where ours is a True/False/Not Given).
+  attempts, so questions were updated in place (ids kept). Cambridge 1 Test 3 had no Q39-40 at all (38 marks);
+  the two one-word completion sentences (answers "efficiency" and "profitable") were added from the source, so it is
+  a 40-mark paper. PTP127 Q5 was left alone: the source key says "B", which cannot answer a True/False/Not Given
+  statement and looks like the worked example for Q6-9 numbered by mistake, so ours (Not Given) is unverified.
+  PTP288's passage 2 had no paragraph letters at all (a single block of text under a question that asks "which
+  paragraph contains..."); the eight paragraphs were lettered A-H in source order (D, C, G, A, H, E, A for Q14-20).
+  A scan for the same defect elsewhere found six other candidates, all false alarms (the source has no letters in the
+  same places).
   **Still open:** (a) 36 papers (42 questions) whose instruction names a
   different letter range from the list shown (for example the list ends at I but the instruction says A-J; mostly
   option lists a letter short, plus some instructions that are simply wrong); (b) 8 papers with junk entries in a
