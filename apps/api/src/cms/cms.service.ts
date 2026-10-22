@@ -13,6 +13,7 @@ import {
   type CmsBlock,
   type CmsMappedQuestion,
 } from '@ielts/shared';
+import { sanitizeBlocks, sanitizeHtml } from '../common/sanitize-html';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CmsPassageDto,
@@ -164,8 +165,8 @@ export class CmsService {
     return this.prisma.cmsPassage.create({
       data: {
         title: dto.title.trim(),
-        htmlContent: dto.htmlContent ?? '',
-        blocks: (dto.blocks ?? []) as Prisma.InputJsonValue,
+        htmlContent: sanitizeHtml(dto.htmlContent),
+        blocks: sanitizeBlocks(dto.blocks) as Prisma.InputJsonValue,
         createdBy: actorId,
       },
     });
@@ -177,8 +178,8 @@ export class CmsService {
       where: { id },
       data: {
         title: dto.title.trim(),
-        htmlContent: dto.htmlContent ?? '',
-        blocks: (dto.blocks ?? []) as Prisma.InputJsonValue,
+        htmlContent: sanitizeHtml(dto.htmlContent),
+        blocks: sanitizeBlocks(dto.blocks) as Prisma.InputJsonValue,
       },
     });
   }
@@ -356,7 +357,7 @@ export class CmsService {
       taskType,
       visualType: taskType === WritingTaskType.task1 ? dto.visualType ?? null : null,
       essayType: taskType === WritingTaskType.task2 ? dto.essayType ?? null : null,
-      promptHtml: dto.promptHtml,
+      promptHtml: sanitizeHtml(dto.promptHtml),
       chartImageUrl: taskType === WritingTaskType.task1 ? chartImageUrl : null,
       minWordCount: dto.minWordCount ?? (taskType === WritingTaskType.task2 ? 250 : 150),
     };
@@ -479,7 +480,7 @@ listListeningParts() {
       data: {
         title: dto.title.trim(),
         audioUrl: dto.audioUrl ?? '',
-        blocks: (dto.blocks ?? []) as Prisma.InputJsonValue,
+        blocks: sanitizeBlocks(dto.blocks) as Prisma.InputJsonValue,
         createdBy: actorId,
       },
     });
@@ -492,7 +493,7 @@ listListeningParts() {
       data: {
         title: dto.title.trim(),
         audioUrl: dto.audioUrl ?? '',
-        blocks: (dto.blocks ?? []) as Prisma.InputJsonValue,
+        blocks: sanitizeBlocks(dto.blocks) as Prisma.InputJsonValue,
       },
     });
   }
