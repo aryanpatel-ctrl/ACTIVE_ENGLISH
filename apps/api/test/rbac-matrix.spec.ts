@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '../src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../src/auth/guards/roles.guard';
 import { CmsController } from '../src/cms/cms.controller';
 import { FacultyController } from '../src/faculty/faculty.controller';
+import { ContactController } from '../src/contact/contact.controller';
 import { HealthController } from '../src/health.controller';
 import { MockTestsController } from '../src/mock-tests/mock-tests.controller';
 import { PapersController } from '../src/papers/papers.controller';
@@ -49,6 +50,7 @@ const CONTROLLERS = [
   CmsController,
   FacultyController,
   HealthController,
+  ContactController,
   MockTestsController,
   PapersController,
   StudentController,
@@ -113,6 +115,7 @@ const PUBLIC = new Set([
   'GET /health',
   'GET /health/live',
   'GET /health/ready',
+  'POST /contact',
 ]);
 
 /** Routes that need a session but are open to every role by design. */

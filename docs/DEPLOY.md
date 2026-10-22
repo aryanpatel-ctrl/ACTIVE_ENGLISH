@@ -49,6 +49,23 @@ SMTP_FROM="IeltsEdge <noreply@example.com>"
 
 If SMTP is unset, in-app notifications still work; password-reset and score emails are logged only.
 
+## Email (SMTP)
+
+The API sends mock-test notices, password-reset links and the website contact form by SMTP. Set these on the
+API server (never commit them):
+
+| Setting | Meaning |
+|---|---|
+| `SMTP_HOST`, `SMTP_PORT` | The provider's mail server (port 587 STARTTLS, or 465 for SSL). |
+| `SMTP_USER`, `SMTP_PASS` | The login. For Gmail use an app password, not the account password. |
+| `SMTP_FROM` | Sender shown on every email, for example `IeltsEdge <noreply@yourdomain>`. |
+| `CONTACT_TO` | The inbox that receives contact-form messages. |
+
+With `SMTP_HOST` unset the API only logs "mail skipped" (outside production it also logs the body, so a reset
+link can be read in development). Contact-form messages are always saved first (`contact_messages` table) and
+emailed second, so a mail outage loses nothing: rows with an empty `emailed_at` were saved but not delivered.
+The form allows 5 messages an hour per visitor and has a hidden field that drops simple bots.
+
 ## Environment — Web (`apps/web/.env`)
 
 ```bash

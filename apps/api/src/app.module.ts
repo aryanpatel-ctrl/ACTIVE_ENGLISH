@@ -22,6 +22,7 @@ import { AttemptsModule } from './attempts/attempts.module';
 import { FacultyModule } from './faculty/faculty.module';
 import { CmsModule } from './cms/cms.module';
 import { MailModule } from './mail/mail.module';
+import { ContactModule } from './contact/contact.module';
 import { AiEvalModule } from './ai-eval/ai-eval.module';
 
 @Module({
@@ -43,6 +44,7 @@ import { AiEvalModule } from './ai-eval/ai-eval.module';
     PrismaModule,
     RedisModule,
     MailModule,
+    ContactModule,
     AuthModule,
     UsersModule,
     PapersModule,
