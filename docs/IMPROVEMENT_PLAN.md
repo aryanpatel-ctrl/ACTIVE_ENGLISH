@@ -101,6 +101,26 @@ Listening parts complete.
     comparison into a real test over the seed data and run it on publish and in CI. (d) Re-publishing from the CMS
     creates a NEW paper, so repairs were done in place instead; the CMS builder also has no control for `marks` or
     `anyOrderGroups` yet.
+- **Reading answer keys compared with the owner's source files (2026-10-22, LOCAL database).** Each of the 319
+  Reading papers was matched to its file in `~/Desktop/ptp_readings/txt` (318 matched) and every answer checked by
+  question number. **Half of all "choose several" questions (96 of 163, in 74 papers) carried a placeholder key
+  (`A, B`, `A, B, C` ...) instead of the real letters, so a student who answered them correctly was marked wrong.**
+  The earlier "Reading keys are complete" check missed this because the placeholder is a valid-looking answer.
+  90 of those questions in 68 papers were corrected from the source keys (real letters, and the lowercase option
+  labels `c`/`d` made uppercase); each fix was applied in place (question ids unchanged, authored block and stored
+  question updated together) and re-checked. Papers matching their source exactly: 210 of 318 before, **268 of 318
+  after**; every one of the 403 papers is still consistent between the live view and the stored questions.
+  Still open (needs a human look; the scripts are in the scratchpad, not committed):
+  - Six "choose several" questions whose source letters do not fit the options the question has: Barron's Reading
+    Test 2 Q38-40, PTP73 Q22-26, PTP247 Q27-33, Vol 4 Test 6 Q35-40 (options beyond I are missing from the block),
+    PTP136 Q13 and PTP168 Q21 (three letters for one number).
+  - Cambridge 3 Test 4 (ptp25): answers from Q18 to Q40 are shifted by one (a question is extra or missing).
+  - PTP43: matching lists with merged option text and different letters (Q1-13, Q24-32).
+  - PTP127 Q5, PTP234 Q40, Cambridge 1 Test 3 Q39-40 and Test 4 Q40, Vol 5 Test 1 (37 marks) and Test 4 Q39-40,
+    PTP134 Q40: single answers or whole questions that differ or are missing.
+  - About 80 typed-text answers differ in wording from the source (alternative spellings, extra or missing
+    alternatives, a few source typos such as "flse"); not reviewed one by one.
+  - The same comparison has not been run for Listening, which has no source files of this kind.
 - Seven authored content parts had an answer that is not one of their options. The five Listening ones (Cambridge 21
   Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2) were replaced by validated keys during the Listening import.
   Reading: PTP289 and Practice Tests Plus 2 Test 3 remain (see above).
