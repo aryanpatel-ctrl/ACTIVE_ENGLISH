@@ -71,24 +71,36 @@ Listening parts complete.
 
 ### Known problems confirmed but not yet fixed
 - A stale attempt (no heartbeat for 3 minutes) is expired without being graded (2.3, on hold, see below).
-- **Reading papers whose questions do not match their passage (found 2026-10-22, repaired in part, LOCAL database).**
+- **Reading papers whose questions did not match their passage (found 2026-10-22, all repaired, LOCAL database).**
   The exam builds each part's questions live from the passage blocks and matches them to the stored questions by
   question number; a live question with no stored match gets a temporary id and its answers cannot be saved or
-  scored. 11 of 403 published Reading/Listening papers were affected (no attempts exist on any of them).
-  - **Repaired (5):** PTP54, PTP68, PTP69, PTP72, PTP75. The stored questions were replaced by the ones derived from
-    the blocks (same count, types and marks; numbers and payloads refreshed, stored images kept). PTP54 and PTP69 are
-    now correct 40-mark papers. **PTP68, PTP72 and PTP75 total 36 marks: four questions each were never authored
-    anywhere (for example PTP68 passage 1 has no questions 7-10), so these three are still incomplete.**
-  - **Not repaired (6), content problem, need the original test:** Official Guide Test 6 and Test 7 and Practice Tests
-    Plus 2 Test 3 (a drag-and-drop block lost its word list: its options hold sentences and the answers are words,
-    so the live view shows no question while the stored copy is a typed version; PTP289 passage 1 has a heading answer
-    ("viii") that is not in its heading list); PTP60 and Recent Actual Tests Vol 2 Test 1 ("choose TWO" questions are
-    two marks in the blocks but one mark in the stored copy, so the live total is 43 and 42 instead of 40).
-    These cannot be repaired from the data without guessing. Options: supply the original tests so they can be
-    re-authored; or unpublish them until then. Re-publishing from the CMS creates a NEW paper rather than updating
-    the old one, so the old paper would also need archiving.
-  - Prevention: a check that compares the live questions with the stored ones should run on publish and in CI
-    (the scratch script `live-vs-stored` did this; turn it into a real test over the seed data).
+  scored. 11 of 403 published Reading/Listening papers were affected (no attempts exist on any of them). The
+  owner's source files (`~/Desktop/ptp_readings/txt`) supplied the missing content and an answer key to check
+  against. **All 403 papers are now consistent between the live view and the stored questions, and the seven PTP
+  papers plus Official Guide 6 and 7 and Practice Tests Plus 2 Test 3 equal their source key on all 40 answers.**
+  - PTP54: the fire-triangle blank was numbered last (9) instead of first (5); fixed, plus a stray
+    "[Diagram / Illustration]" placeholder removed.
+  - PTP68 (Q7-10), PTP72 (Q24-27), PTP75 (Q6-9): a diagram question group was never authored; the diagram image was
+    attached to a neighbouring block instead. Rebuilt from the diagram images and the source keys; each is now 40 marks.
+  - PTP69: a table numbered down its columns was relabelled in reading order (see "blank order" below).
+  - PTP60 and Vol 2 Test 1: "choose TWO letters" worth one mark (both letters needed) could not be authored; see
+    "marks on choose-several questions" below.
+  - PTP289: the source key itself has a typo (heading "viii" in a list of i-vii); Paragraph D is "vii". Corrected.
+  - Official Guide 6 and 7, Plus 2 Test 3: a word-list summary block had lost its list and showed nothing live;
+    rebuilt as the typed note-completion the source and key describe. Official Guide 6 passage 2 was missing the
+    marker for its seventh paragraph (heading question 20); added. "Choose TWO" blocks in Official Guide 6 and 7 and
+    Plus 2 Test 3 carried placeholder answers (`A, B`) instead of the real ones (`C,E`; `B,E` and `A,E`; `C,D`).
+  - Code changes: (1) a "choose several" question may carry `marks` ("choose TWO", worth one mark) and then needs
+    every correct letter for that mark (before, one correct letter already earned it); (2) blanks authored out of
+    reading order keep their authored order when renumbered, and a question starts at its lowest blank number.
+    Both are covered by tests that fail on the old code. Affected data: PTP60 Q28-30, Vol 2 Test 1 Q23-24; the four
+    out-of-order blocks are PTP69, Vol 2 Test 4, Vol 3 Test 6, Vol 5 Test 1.
+  - **Found along the way, not yet done:** (a) a "choose several" block with placeholder answers (`A, B`) is not
+    detected as missing a key, so more papers may carry wrong keys; the next step is to compare every Reading paper
+    with its source file. (b) Vol 5 Test 1 totals 37 marks, not 40. (c) Prevention: turn the live-vs-stored
+    comparison into a real test over the seed data and run it on publish and in CI. (d) Re-publishing from the CMS
+    creates a NEW paper, so repairs were done in place instead; the CMS builder also has no control for `marks` or
+    `anyOrderGroups` yet.
 - Seven authored content parts had an answer that is not one of their options. The five Listening ones (Cambridge 21
   Test 2, 19 Test 3, 13 Test 1, 12 Test 3, 12 Test 2) were replaced by validated keys during the Listening import.
   Reading: PTP289 and Practice Tests Plus 2 Test 3 remain (see above).

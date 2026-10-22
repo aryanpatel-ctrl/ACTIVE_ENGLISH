@@ -137,7 +137,10 @@ export function gradeQuestion(
       }
       const key = new Set(payload.correct_answers.map((c) => normalizeAnswerText(c)));
       const hits = picked.slice(0, allowed).filter((id) => key.has(id)).length;
-      const marksAwarded = Math.min(hits, possible);
+      // When the question has fewer marks than correct letters ("choose TWO" worth ONE
+      // mark) the mark needs every correct letter; a partial pick earns nothing.
+      const marksAwarded =
+        possible < key.size ? (hits >= key.size ? possible : 0) : Math.min(hits, possible);
 
       const slotIds = (
         payload.answer_slots?.length ? payload.answer_slots : payload.correct_answers

@@ -74,6 +74,31 @@ function remapAnyOrderGroups(config: Record<string, unknown>, idMap: Record<stri
   );
 }
 
+/**
+ * How many question numbers (= marks) a "choose several" question takes. Normally the number of
+ * letters to choose; `marks` overrides it for tests that ask for two letters but give one mark.
+ */
+function checkboxMarks(q: Record<string, unknown>): number {
+  const marks = Number(q.marks);
+  return Number.isInteger(marks) && marks > 0 ? marks : Number(q.limit) || 1;
+}
+
+/**
+ * Blanks authored out of reading order (a table numbered down its columns) keep their relative
+ * order when renumbered, so the blank authored as 38 stays the sixth of six. Returns old id ->
+ * new id, or null when the ids are not distinct whole numbers (then positions decide, as before).
+ */
+function rankedPlaceholderIds(oldIds: string[], start: number): Map<string, string> | null {
+  const ids = oldIds.map((id) => String(id).trim());
+  const nums = ids.map((id) => {
+    const m = id.match(/^q?(\d+)$/i);
+    return m ? Number(m[1]) : Number.NaN;
+  });
+  if (!nums.length || nums.some((n) => !Number.isInteger(n)) || new Set(nums).size !== nums.length) return null;
+  const sorted = [...nums].sort((a, b) => a - b);
+  return new Map(ids.map((id, index) => [id, `q${start + sorted.indexOf(nums[index])}`]));
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -188,7 +213,7 @@ export function countCmsQuestions(blocks: CmsBlock[]): number {
       count += asArray(config.questions).length;
     } else if (type === 'CheckboxMultipleChoice') {
       count += asArray<Record<string, unknown>>(config.questions).reduce(
-        (acc, q) => acc + (Number(q.limit) || 1),
+        (acc, q) => acc + checkboxMarks(q),
         0,
       );
     } else if (type === 'MatchingTable') {
@@ -253,9 +278,9 @@ export function renumberCmsBlocksWithPassage(
       }));
     } else if (type === 'CheckboxMultipleChoice') {
       config.questions = asArray<Record<string, unknown>>(config.questions).map((q) => {
-        const limit = Number(q.limit) || 1;
+        const count = checkboxMarks(q);
         const numbers: number[] = [];
-        for (let i = 0; i < limit; i += 1) numbers.push(currentNum++);
+        for (let i = 0; i < count; i += 1) numbers.push(currentNum++);
         return { ...q, numbers };
       });
     } else if (type === 'MatchingTable') {
@@ -267,9 +292,12 @@ export function renumberCmsBlocksWithPassage(
       const newCorrect: Record<string, string> = {};
       const idMap: Record<string, string> = {};
       const oldCorrect = asRecord(config.correctAnswers);
+      const allIds = asArray<string>(config.templates).flatMap((t) => [...str(t).matchAll(PLACEHOLDER_RE)].map((m) => m[1]));
+      const ranked = rankedPlaceholderIds(allIds, currentNum);
+      if (ranked) currentNum += allIds.length;
       config.templates = asArray<string>(config.templates).map((template) =>
         str(template).replace(PLACEHOLDER_RE, (_match, oldId: string) => {
-          const newId = `q${currentNum++}`;
+          const newId = ranked ? (ranked.get(String(oldId).trim()) as string) : `q${currentNum++}`;
           idMap[String(oldId).trim()] = newId;
           const prev = oldCorrect[String(oldId).trim()];
           if (prev !== undefined) newCorrect[newId] = str(prev);
@@ -356,11 +384,18 @@ export function renumberCmsBlocksWithPassage(
       const newCorrect: Record<string, string> = {};
       const idMap: Record<string, string> = {};
       const oldCorrect = asRecord(config.correctAnswers);
+      const tableCells = asArray(config.rows).flatMap((row) => (Array.isArray(row) ? row : asArray(asRecord(row).cells)));
+      const allIds = [
+        ...str(config.lead || config.prompt).matchAll(PLACEHOLDER_RE),
+        ...tableCells.flatMap((cell) => [...str(cell).matchAll(PLACEHOLDER_RE)]),
+      ].map((m) => m[1]);
+      const ranked = rankedPlaceholderIds(allIds, currentNum);
+      if (ranked) currentNum += allIds.length;
       if (config.lead || config.prompt) {
         const lead = str(config.lead || config.prompt);
         if (PLACEHOLDER_RE.test(lead)) {
           config.lead = lead.replace(PLACEHOLDER_RE, (_match, oldId: string) => {
-            const newId = `q${currentNum++}`;
+            const newId = ranked ? (ranked.get(String(oldId).trim()) as string) : `q${currentNum++}`;
             idMap[String(oldId).trim()] = newId;
             const prev = oldCorrect[String(oldId).trim()];
             if (prev !== undefined) newCorrect[newId] = str(prev);
@@ -372,7 +407,7 @@ export function renumberCmsBlocksWithPassage(
         const cells = Array.isArray(row) ? row : asArray(asRecord(row).cells);
         return cells.map((cell) =>
           str(cell).replace(PLACEHOLDER_RE, (_match, oldId: string) => {
-            const newId = `q${currentNum++}`;
+            const newId = ranked ? (ranked.get(String(oldId).trim()) as string) : `q${currentNum++}`;
             idMap[String(oldId).trim()] = newId;
             const prev = oldCorrect[String(oldId).trim()];
             if (prev !== undefined) newCorrect[newId] = str(prev);
@@ -562,7 +597,7 @@ export function cmsBlocksToQuestions(
           numbers: slots.map(Number),
           part,
           questionType: 'multiple_choice_multi',
-          marks: limit,
+          marks: slots.length,
           payload: parseQuestionPayload({
             primitive: QuestionPrimitive.CHECKBOX_MULTI,
             prompt: str(q.statement) || str(q.text) || `Questions ${slots[0]}–${slots[slots.length - 1]}`,
@@ -605,7 +640,7 @@ export function cmsBlocksToQuestions(
           ? [imageUrl]
           : [];
       out.push({
-        number: numbers[0],
+        number: Math.min(...numbers),
         numbers,
         part,
         questionType: hideBox ? 'matching_information' : 'matching_features',
@@ -661,7 +696,7 @@ export function cmsBlocksToQuestions(
         }
       }
       out.push({
-        number: numbers[0],
+        number: Math.min(...numbers),
         numbers,
         part,
         questionType: 'note_completion',
@@ -740,7 +775,7 @@ export function cmsBlocksToQuestions(
         label: str(opt.text) || str(opt.label) || str(opt.id),
       }));
       out.push({
-        number: numbers[0],
+        number: Math.min(...numbers),
         numbers,
         part,
         questionType: 'table_completion',
@@ -806,7 +841,7 @@ export function cmsBlocksToQuestions(
           ? [singleImageUrl]
           : [];
       out.push({
-        number: numbers[0],
+        number: Math.min(...numbers),
         numbers,
         part,
         questionType: 'summary_completion_list',
@@ -882,7 +917,7 @@ export function cmsBlocksToQuestions(
           ? str(config.instruction)
           : 'Choose the correct heading for each paragraph from the list of headings below.';
       out.push({
-        number: numbers[0],
+        number: Math.min(...numbers),
         numbers,
         part,
         questionType: 'matching_headings',
