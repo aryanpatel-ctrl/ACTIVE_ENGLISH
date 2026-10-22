@@ -25,7 +25,11 @@ export function proxy(request, event) {
 
   const response = NextResponse.next();
 
-  if (isPageRequest && !alreadyAlerted && token && chatId) {
+  // Off unless VISITOR_ALERTS=on: this sends each visitor's IP to Telegram and to a geolocation
+  // service, and the cookie it sets makes every page response uncacheable.
+  const enabled = process.env.VISITOR_ALERTS === 'on';
+
+  if (enabled && isPageRequest && !alreadyAlerted && token && chatId) {
     const ip = getClientIp(request);
     const alertPromise = sendAlert(ip, path, token, chatId).catch((error) => {
       console.error('Visitor Telegram alert failed:', error);
