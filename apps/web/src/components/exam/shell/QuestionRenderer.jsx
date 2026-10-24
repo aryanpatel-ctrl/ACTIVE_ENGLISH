@@ -1,5 +1,6 @@
 'use client';
 
+import { memo, useCallback } from 'react';
 import { QuestionPrimitive } from '@ielts/shared';
 import RadioSelect from '../primitives/RadioSelect';
 import CheckboxMulti from '../primitives/CheckboxMulti';
@@ -39,14 +40,21 @@ function isCmsSummary(payload) {
  * Routes a Zod-validated payload to one of the six CBT primitives.
  * CMS Drag & Drop Summary uses SO's native HTML5 DnD; Cambridge list-completion stays on DragDropBank.
  */
-export default function QuestionRenderer({
+function QuestionRenderer({
   payload,
   value,
-  onChange,
+  onChange: onChangeProp,
+  questionId,
+  onAnswer,
   disabled = false,
   questionNumber,
   hideInstructions = false,
 }) {
+  // Callers either pass `onChange(value)` or, to keep the block memoised, a stable
+  // `onAnswer(questionId, value)` together with the `questionId`.
+  const onChangeFromAnswer = useCallback((next) => onAnswer?.(questionId, next), [onAnswer, questionId]);
+  const onChange = onChangeProp ?? onChangeFromAnswer;
+
   if (!payload?.primitive) {
     return <p className="prim-error">Invalid question payload.</p>;
   }
@@ -79,3 +87,5 @@ export default function QuestionRenderer({
     />
   );
 }
+
+export default memo(QuestionRenderer);
