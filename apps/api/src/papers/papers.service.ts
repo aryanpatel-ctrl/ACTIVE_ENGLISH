@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PaperSkill, PaperStatus, Prisma } from '@prisma/client';
+import { cmsBlocksToQuestions, type CmsBlock } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePaperDto } from './dto/create-paper.dto';
 import { UpdatePaperDto } from './dto/update-paper.dto';
@@ -127,6 +128,10 @@ export class PapersService {
 
     if (dto.status === 'published') {
       await this.assertPublishable(id);
+      // Putting an archived paper back on sale: its questions were stored when it was first
+      // published, but the exam is drawn from the live passage. Archiving is when a passage may be
+      // edited freely, so check they still agree.
+      if (current.status !== 'published') this.assertContentUnchangedSincePublish(current);
     }
 
     const paper = await this.prisma.paper.update({
@@ -148,6 +153,44 @@ export class PapersService {
     });
 
     return paper;
+  }
+
+  /**
+   * The passage or listening part behind each section must still produce the questions that were
+   * stored when the paper was published (same numbers, types and marks). If it does not, the exam
+   * would show one question and grade another.
+   */
+  private assertContentUnchangedSincePublish(paper: Awaited<ReturnType<PapersService['getById']>>) {
+    const changed = (section: { title: string | null }) =>
+      new BadRequestException(
+        `The content of "${section.title ?? 'a section'}" was changed after this paper was published (questions added, removed or retyped), so it cannot be put back on sale. Publish a new paper from the updated passage instead.`,
+      );
+
+    for (const section of paper.sections) {
+      const source = section.cmsPassage ?? section.cmsListeningPart;
+      if (!source) continue;
+      const stored = paper.paperQuestions.filter((row) => row.sectionId === section.id);
+      const start = stored.length ? Math.min(...stored.map((row) => row.orderIndex)) : 1;
+
+      let mapped;
+      try {
+        mapped = cmsBlocksToQuestions((Array.isArray(source.blocks) ? source.blocks : []) as CmsBlock[], section.orderIndex, {
+          startNumber: start,
+        });
+      } catch {
+        throw changed(section);
+      }
+      const fingerprint = (rows: Array<{ number: number; type: string; marks: number }>) =>
+        rows
+          .map((row) => `${row.number}:${row.type}:${row.marks}`)
+          .sort()
+          .join('|');
+      const now = fingerprint(mapped.map((q) => ({ number: q.number, type: String(q.questionType), marks: Number(q.marks) })));
+      const then = fingerprint(
+        stored.map((row) => ({ number: row.orderIndex, type: String(row.question.questionType), marks: Number(row.question.marks) })),
+      );
+      if (now !== then) throw changed(section);
+    }
   }
 
   private async assertPublishable(paperId: string) {
