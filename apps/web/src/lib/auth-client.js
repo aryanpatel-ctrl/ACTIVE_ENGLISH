@@ -784,13 +784,3 @@ export function getAdminAttempt(attemptId) {
 export function getFacultySkillResults() {
   return apiFetch('/api/faculty/results');
 }
-
-export function getAiEvaluation(submissionId) {
-  return apiFetch(`/api/ai-eval/submissions/${submissionId}`);
-}
-
-export function triggerAiEvaluation(submissionId) {
-  return apiFetch(`/api/ai-eval/submissions/${submissionId}/evaluate`, {
-    method: 'POST',
-  });
-}

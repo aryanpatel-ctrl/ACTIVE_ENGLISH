@@ -12,15 +12,7 @@ import {
   Loader2,
   UsersRound,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { CountBarChart, MockSkillChart } from '@/components/charts/lazy';
 import { getMockResults } from '@/lib/auth-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -263,18 +255,7 @@ export default function MockResults({ mockId }) {
           </CardHeader>
           <CardContent>
             <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={charts?.statusBreakdown ?? []}
-                  margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={11} />
-                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} fontSize={10} />
-                  <Tooltip cursor={{ fill: 'var(--secondary)' }} />
-                  <Bar dataKey="count" name="Students" fill="var(--primary)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <CountBarChart data={charts?.statusBreakdown ?? []} xKey="name" />
             </div>
           </CardContent>
         </Card>
@@ -290,23 +271,7 @@ export default function MockResults({ mockId }) {
           </CardHeader>
           <CardContent>
             <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={skillChartData}
-                  margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={11} />
-                  <YAxis domain={[0, 9]} axisLine={false} tickLine={false} fontSize={10} />
-                  <Tooltip
-                    formatter={(value, _name, item) =>
-                      item?.payload?.hasData ? [Number(value).toFixed(1), 'Average'] : ['—', 'Average']
-                    }
-                    cursor={{ fill: 'var(--secondary)' }}
-                  />
-                  <Bar dataKey="average" name="Average" fill="var(--primary)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <MockSkillChart data={skillChartData} />
             </div>
           </CardContent>
         </Card>
@@ -323,18 +288,7 @@ export default function MockResults({ mockId }) {
         </CardHeader>
         <CardContent>
           <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={charts?.overallDistribution ?? []}
-                margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="band" axisLine={false} tickLine={false} fontSize={10} />
-                <YAxis allowDecimals={false} axisLine={false} tickLine={false} fontSize={10} />
-                <Tooltip cursor={{ fill: 'var(--secondary)' }} />
-                <Bar dataKey="count" name="Students" fill="var(--primary)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <CountBarChart data={charts?.overallDistribution ?? []} xKey="band" />
           </div>
         </CardContent>
       </Card>
