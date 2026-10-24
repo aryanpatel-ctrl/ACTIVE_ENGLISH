@@ -55,6 +55,15 @@ export class MailService {
       return { sent: false };
     }
 
+    const first = await this.deliver(payload);
+    if (first) return { sent: true };
+    this.scheduleRetries(payload);
+    return { sent: false, retrying: true };
+  }
+
+  /** One attempt; false (and a log line) when the mail server refused or could not be reached. */
+  private async deliver(payload: MailPayload): Promise<boolean> {
+    if (!this.transporter) return false;
     try {
       await this.transporter.sendMail({
         from: this.from,
@@ -63,13 +72,46 @@ export class MailService {
         text: payload.text,
         html: payload.html ?? `<p>${payload.text.replace(/\n/g, '<br/>')}</p>`,
       });
-      return { sent: true };
+      return true;
     } catch (err) {
       this.logger.error(
         `Failed to send mail to ${payload.to}`,
         err instanceof Error ? err.stack : undefined,
       );
-      return { sent: false };
+      return false;
     }
+  }
+
+  /**
+   * A mail server that is briefly down should not lose a password-reset or an exam announcement.
+   * The caller is not kept waiting: two more attempts run in the background after RETRY_DELAYS_MS.
+   * This is memory only, so a restart in between drops them; mail that must survive a restart needs
+   * an outbox table (not built).
+   */
+  private scheduleRetries(payload: MailPayload) {
+    const delays = this.retryDelays();
+    const attempt = (index: number) => {
+      if (index >= delays.length) {
+        this.logger.error(`Giving up on mail to ${payload.to} after ${delays.length + 1} attempts.`);
+        return;
+      }
+      const timer = setTimeout(() => {
+        void this.deliver(payload).then((ok) => {
+          if (ok) this.logger.log(`Mail to ${payload.to} delivered on retry ${index + 1}.`);
+          else attempt(index + 1);
+        });
+      }, delays[index]);
+      timer.unref();
+    };
+    attempt(0);
+  }
+
+  private retryDelays(): number[] {
+    const raw = this.config.get<string>('MAIL_RETRY_DELAYS_MS');
+    if (raw === undefined || raw === '') return [30_000, 300_000];
+    return raw
+      .split(',')
+      .map((v) => Number(v.trim()))
+      .filter((v) => Number.isFinite(v) && v >= 0);
   }
 }
