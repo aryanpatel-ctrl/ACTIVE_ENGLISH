@@ -189,18 +189,23 @@ export class MockTestsService {
         studentId: true,
         status: true,
         paper: { select: { skill: true } },
-        _count: {
-          select: {
-            integrityEvents: true,
-          },
-        },
-        integrityEvents: {
-          where: { eventType: { in: ['visibility_hidden', 'window_blur'] } },
-          select: { id: true },
-        },
       },
       orderBy: { startedAt: 'desc' },
     });
+
+    // Counted in the database: loading every leave event row for a class of
+    // students made this page slow for no reason.
+    const leaveRows = await this.prisma.attemptIntegrityEvent.groupBy({
+      by: ['attemptId'],
+      where: {
+        attempt: { mockTestId: id },
+        eventType: { in: ['visibility_hidden', 'window_blur'] },
+      },
+      _count: { _all: true },
+    });
+    const leavesByAttempt = new Map(
+      leaveRows.map((row) => [row.attemptId, row._count._all]),
+    );
 
     const toNumber = (value: Prisma.Decimal | number | null | undefined) =>
       value == null ? null : Number(value);
@@ -216,7 +221,7 @@ export class MockTestsService {
           ? {
               id: row.id,
               status: row.status,
-              leaveCount: row.integrityEvents.length,
+              leaveCount: leavesByAttempt.get(row.id) ?? 0,
             }
           : null;
       return {
@@ -239,7 +244,7 @@ export class MockTestsService {
         },
         integrity: {
           leaveCount: studentAttempts.reduce(
-            (sum, row) => sum + row.integrityEvents.length,
+            (sum, row) => sum + (leavesByAttempt.get(row.id) ?? 0),
             0,
           ),
         },
