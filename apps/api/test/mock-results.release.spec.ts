@@ -296,6 +296,49 @@ describe('what a student can find out about a mock', () => {
   });
 });
 
+describe('a released result that changes afterwards', () => {
+  it('a regrade of Reading after release (a late sync) updates the bands and tells the student once', async () => {
+    const c = await setup();
+    await prisma.mockTest.update({ where: { id: c.mock.id }, data: { writingPaperId: null } });
+    const reading = await sit(c, c.r.id);
+    await sit(c, c.l.id);
+    await prisma.testAttempt.update({ where: { id: reading.id }, data: { bandScore: 5 } });
+    await prisma.testAttempt.updateMany({ where: { paperId: c.l.id }, data: { bandScore: 6 } });
+    await markRL(c, 5, 6);
+    expect(await release.evaluate(c.assignment.id)).toBe('released');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toContain('Reading: 5.0');
+
+    // The late sync regrades the Reading sitting; it no longer writes the assignment itself.
+    await prisma.testAttempt.update({ where: { id: reading.id }, data: { bandScore: 7 } });
+    const outcomes = await Promise.all([release.evaluate(c.assignment.id), release.evaluate(c.assignment.id)]);
+    expect(outcomes.filter((o) => o === 'updated')).toHaveLength(1); // two checks at once: one change, one mail
+    const row = await fresh(c);
+    expect(Number(row.readingBandScore)).toBe(7);
+    expect(Number(row.overallBandScore)).toBe(6.5);
+    expect(sent).toHaveLength(2);
+    expect(sent[1].subject).toContain('updated');
+    expect(sent[1].text).toContain('Reading: 7.0');
+    expect(await release.evaluate(c.assignment.id)).toBe('unchanged');
+  });
+
+  it('the sweep picks up a faculty score whose release check failed at the time', async () => {
+    const c = await setup({ marking: 'ai' });
+    await sit(c, c.r.id); await sit(c, c.l.id); await markRL(c);
+    const attempt = await writingAttempt(c, { ai: [6, 6] });
+    expect(await release.evaluate(c.assignment.id)).toBe('released');
+    // Faculty score both tasks, but nobody ran the release check (it failed and was only logged).
+    const subs = await prisma.writingSubmission.findMany({ where: { attemptId: attempt.id } });
+    await prisma.writingSubmission.updateMany({ where: { attemptId: attempt.id }, data: { status: 'reviewed' } });
+    await prisma.writingScore.createMany({
+      data: subs.map((s) => ({ submissionId: s.id, taskAchievement: 7, coherenceCohesion: 7, lexicalResource: 7, grammarAccuracy: 7, bandScore: 7, reviewedById: c.faculty.id })),
+    });
+    await release.sweep();
+    expect(Number((await fresh(c)).writingBandScore)).toBe(7);
+    expect(sent.filter((m) => m.subject.includes('updated'))).toHaveLength(1);
+  });
+});
+
 describe('sittings of a mock the student may not see', () => {
   it('a cancelled mock that was never released adds nothing to practice counts, averages or history', async () => {
     const c = await setup();

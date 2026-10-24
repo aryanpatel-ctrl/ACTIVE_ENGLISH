@@ -70,6 +70,7 @@ export class MockReleaseService {
         id: true,
         paperId: true,
         status: true,
+        bandScore: true,
         writingSubmissions: {
           select: {
             taskType: true,
@@ -123,8 +124,19 @@ export class MockReleaseService {
       }
     }
 
-    const reading = toNumber(assignment.readingBandScore);
-    const listening = toNumber(assignment.listeningBandScore);
+    // Reading and Listening come from the sittings themselves when they exist, so a regrade after
+    // release (a late sync of answers written offline) is seen here too. The assignment's own
+    // copy is the fallback, and is what the release stores.
+    const sittingBand = (paperId: string | null, stored: number | null) => {
+      const attempt = attempts.find(
+        (a) =>
+          a.paperId === paperId &&
+          (a.status === AttemptStatus.submitted || a.status === AttemptStatus.auto_submitted),
+      );
+      return toNumber(attempt?.bandScore) ?? stored;
+    };
+    const reading = sittingBand(mock.readingPaperId, toNumber(assignment.readingBandScore));
+    const listening = sittingBand(mock.listeningPaperId, toNumber(assignment.listeningBandScore));
     const parts = [
       { configured: mock.readingPaperId, sat: sat(mock.readingPaperId), band: reading },
       { configured: mock.listeningPaperId, sat: sat(mock.listeningPaperId), band: listening },
@@ -141,21 +153,49 @@ export class MockReleaseService {
       : null;
 
     if (assignment.resultsReleasedAt) {
-      // Already released. The only later change is faculty scoring Writing that the AI had scored.
+      // Already released. Later changes: faculty scoring Writing that the AI had scored, or a late
+      // sync regrading Reading or Listening. Any band that differs is stored and announced once.
+      const stored = {
+        reading: toNumber(assignment.readingBandScore),
+        listening: toNumber(assignment.listeningBandScore),
+        writing: toNumber(assignment.writingBandScore),
+        overall: toNumber(assignment.overallBandScore),
+      };
+      const next = {
+        reading: reading ?? stored.reading,
+        listening: listening ?? stored.listening,
+        writing: writingBand ?? stored.writing,
+        overall: overall ?? stored.overall,
+      };
+      const sourceNow = writingBand != null ? writingSource : assignment.writingBandSource;
       const same =
-        toNumber(assignment.writingBandScore) === writingBand &&
-        assignment.writingBandSource === writingSource &&
-        toNumber(assignment.overallBandScore) === (overall ?? toNumber(assignment.overallBandScore));
-      if (same || writingBand == null) return 'unchanged';
-      await this.prisma.mockTestAssignment.update({
-        where: { id: assignment.id },
+        next.reading === stored.reading &&
+        next.listening === stored.listening &&
+        next.writing === stored.writing &&
+        next.overall === stored.overall &&
+        sourceNow === assignment.writingBandSource;
+      if (same) return 'unchanged';
+      // Compare-and-set on what was read: two checks racing here change the row, and mail, once.
+      const changed = await this.prisma.mockTestAssignment.updateMany({
+        where: {
+          id: assignment.id,
+          resultsReleasedAt: { not: null },
+          readingBandScore: assignment.readingBandScore,
+          listeningBandScore: assignment.listeningBandScore,
+          writingBandScore: assignment.writingBandScore,
+          overallBandScore: assignment.overallBandScore,
+          writingBandSource: assignment.writingBandSource,
+        },
         data: {
-          writingBandScore: writingBand,
-          writingBandSource: writingSource,
-          ...(overall != null ? { overallBandScore: overall } : {}),
+          readingBandScore: next.reading,
+          listeningBandScore: next.listening,
+          writingBandScore: next.writing,
+          overallBandScore: next.overall,
+          writingBandSource: sourceNow,
         },
       });
-      await this.announce(assignment, { reading, listening, writing: writingBand, overall, source: writingSource }, true);
+      if (changed.count === 0) return 'unchanged';
+      await this.announce(assignment, { ...next, source: sourceNow }, true);
       return 'updated';
     }
 
@@ -275,6 +315,24 @@ export class MockReleaseService {
       take: limit,
       orderBy: { updatedAt: 'asc' },
     });
+    // Results released in the last week whose Writing band came from the AI (or is still missing):
+    // faculty may have scored since, and a failed check at that moment must not lose their band.
+    const recent = await this.prisma.mockTestAssignment.findMany({
+      where: {
+        resultsReleasedAt: { gt: new Date(Date.now() - 7 * 24 * 3_600_000) },
+        OR: [{ writingBandSource: 'ai' }, { writingBandScore: null }],
+      },
+      select: { id: true },
+      take: limit,
+    });
+    for (const row of recent) {
+      try {
+        await this.evaluate(row.id);
+      } catch (err) {
+        this.logger.error(`Update check failed for ${row.id}`, err instanceof Error ? err.stack : undefined);
+      }
+    }
+
     let released = 0;
     for (const row of rows) {
       try {

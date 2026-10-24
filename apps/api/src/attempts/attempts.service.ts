@@ -1187,7 +1187,7 @@ export class AttemptsService implements OnModuleInit {
     const gradable = await this.gradableForPaper(attempt.paperId);
     const skill = attempt.paper.skill === PaperSkill.listening ? 'listening' : 'reading';
 
-    return this.prisma.$transaction(
+    const outcome = await this.prisma.$transaction(
       async (tx) => {
         const locked = await tx.$queryRaw<Array<{ id: string }>>`
           SELECT id FROM test_attempts WHERE id = ${attemptId}::uuid AND late_synced_at IS NULL FOR UPDATE`;
@@ -1213,10 +1213,20 @@ export class AttemptsService implements OnModuleInit {
       },
       { timeout: 20_000, maxWait: 20_000 },
     );
+    await this.recheckMockResult(attempt);
+    return outcome;
+  }
+
+  /** After answers are regraded, a released mock result may have changed; the release service says so. */
+  private async recheckMockResult(attempt: { id: string; studentId: string; mockTestId: string | null }) {
+    if (!attempt.mockTestId || !this.release) return;
+    await this.release.evaluateForStudent(attempt.mockTestId, attempt.studentId).catch((err) =>
+      this.logger.error(`Release check failed for attempt ${attempt.id}`, err instanceof Error ? err.stack : undefined),
+    );
   }
 
   private async lateSyncEssays(
-    attempt: { id: string; studentId: string; paperId: string; paper: { skill: PaperSkill } },
+    attempt: { id: string; studentId: string; paperId: string; mockTestId: string | null; paper: { skill: PaperSkill } },
     dto: LateSyncDto,
     onTime: (capturedAt: string) => boolean,
   ) {
@@ -1227,7 +1237,8 @@ export class AttemptsService implements OnModuleInit {
     });
     const ignored = (['task1', 'task2'] as const).filter((task) => dto.essays?.[task]).length - taken.length;
 
-    return this.prisma.$transaction(
+    let changedRows: Awaited<ReturnType<FacultyService['createSubmissionsForAttempt']>> = [];
+    const outcome = await this.prisma.$transaction(
       async (tx) => {
         const locked = await tx.$queryRaw<Array<{ essay_text: string | null }>>`
           SELECT essay_text FROM test_attempts WHERE id = ${attempt.id}::uuid AND late_synced_at IS NULL FOR UPDATE`;
@@ -1248,7 +1259,7 @@ export class AttemptsService implements OnModuleInit {
           where: { id: attempt.id },
           data: { essayText: serialized.essayText, wordCount: serialized.wordCount, lateSyncedAt: new Date() },
         });
-        await this.faculty.createSubmissionsForAttempt(attempt.id, tx);
+        changedRows = (await this.faculty.createSubmissionsForAttempt(attempt.id, tx)) ?? [];
         await tx.auditLog.create({
           data: {
             actorId: attempt.studentId,
@@ -1261,6 +1272,17 @@ export class AttemptsService implements OnModuleInit {
       },
       { timeout: 20_000, maxWait: 20_000 },
     );
+    // The essay changed after the AI and the reviewer were first told about the old one: tell them
+    // again, so the AI evaluates the essay the student actually wrote.
+    if ('accepted' in outcome && (outcome.accepted ?? 0) > 0 && changedRows.length) {
+      try {
+        await this.faculty.notifyReviewers(changedRows);
+      } catch (err) {
+        this.logger.error(`Failed to notify reviewers after late sync of ${attempt.id}`, err instanceof Error ? err.stack : undefined);
+      }
+      await this.recheckMockResult(attempt);
+    }
+    return outcome;
   }
 
   private async finalizeObjective(
@@ -1372,6 +1394,11 @@ export class AttemptsService implements OnModuleInit {
       },
     });
     if (!assignment) return;
+
+    // Once the result is released the stored bands change only through the release service, which
+    // compares them with the sittings, stores the difference and tells the student. The sitting
+    // itself already holds the new band.
+    if (assignment.resultsReleasedAt != null) return;
 
     const data: Prisma.MockTestAssignmentUpdateInput = {
       status: 'in_progress',

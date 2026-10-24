@@ -127,6 +127,17 @@ export class StudentService {
           studentId,
           status: { in: ['submitted', 'auto_submitted'] },
           paper: { status: 'published' },
+          // Practice sittings, or sittings of a mock whose result has been released to this student:
+          // a hidden mock must not even move a "papers completed" counter.
+          OR: [
+            { mockTestId: null },
+            {
+              mockTest: {
+                status: { in: STUDENT_VISIBLE_MOCK_STATUSES },
+                assignments: { some: { studentId, resultsReleasedAt: { not: null } } },
+              },
+            },
+          ],
         },
         distinct: ['paperId'],
         select: {

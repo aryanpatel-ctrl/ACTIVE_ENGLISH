@@ -60,3 +60,40 @@ describe('a mock sitting', () => {
     expect(JSON.stringify(submitted.paper)).toMatch(/correct_answer/);
   });
 });
+
+describe('a mock result released before an offline sitting reached the server', () => {
+  it('the late sync updates the bands and the student is told, once', async () => {
+    const { studentId, readingPaperId, questionIds } = await seedReadingPaper(prisma);
+    const { mockTestId } = await seedMock(prisma, { readingPaperId, studentId });
+    await prisma.user.update({ where: { id: studentId }, data: { email: `late-${studentId}@test.local` } });
+
+    // The connection dropped; the timer closed the sitting with nothing answered, and the result
+    // (a Reading-only mock) was released at once.
+    const started = await service.start(studentId, { paperId: readingPaperId, mockTestId });
+    const deadline = new Date(Date.now() - 60_000);
+    await prisma.testAttempt.update({
+      where: { id: started.id },
+      data: { serverDeadline: deadline, lastHeartbeatAt: new Date(deadline.getTime() - 600_000) },
+    });
+    await service.autoSubmitExpired(started.id);
+    const before = await prisma.mockTestAssignment.findFirstOrThrow({ where: { mockTestId, studentId } });
+    expect(before.resultsReleasedAt).not.toBeNull();
+    expect(Number(before.readingBandScore)).toBeLessThan(2);
+    expect(sent).toHaveLength(1);
+
+    // The connection returns: what the student wrote offline arrives and is regraded.
+    const at = new Date(deadline.getTime() - 30_000).toISOString();
+    await service.lateSync(studentId, started.id, {
+      answers: [
+        { questionId: questionIds[0], studentAnswer: { primitive: 'radio_select', selected_option_id: 'B' }, capturedAt: at },
+        { questionId: questionIds[1], studentAnswer: { primitive: 'radio_select', selected_option_id: 'NOT_GIVEN' }, capturedAt: at },
+        { questionId: questionIds[2], studentAnswer: { primitive: 'text_blank', blanks: { b1: 'granite' } }, capturedAt: at },
+      ],
+    } as never);
+
+    const after = await prisma.mockTestAssignment.findFirstOrThrow({ where: { mockTestId, studentId } });
+    expect(Number(after.readingBandScore)).toBeGreaterThan(Number(before.readingBandScore));
+    expect(Number(after.overallBandScore)).toBe(Number(after.readingBandScore));
+    expect(sent).toHaveLength(2); // the second is the "updated" mail
+  });
+});
