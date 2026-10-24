@@ -6,7 +6,7 @@ Findings come from reading the code; nothing was run. Items marked **(verified)*
 
 ## Progress tracker (updated 2026-10-24)
 
-**72 of 95 items done (about 76%), and 10 more partly done.** Phase 6 has not started. Weighted by risk (Phases 0-2 hold
+**81 of 95 items done (about 85%), and 12 more partly done.** Phase 6 is mostly done (branch `perf/phase-5-leftovers`). Weighted by risk (Phases 0-2 hold
 the most dangerous findings, and all of those are done) it is higher. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
 run on any of it yet.
 
@@ -17,8 +17,8 @@ run on any of it yet.
 | 2 Exam reliability | 17 | 17 | Done. 2.3 (dropped connection) built 2026-10-24 on `feat/offline-exam`. |
 | 3 Scoring correctness | 7 | 7 | Done. Listening keys 84/84, Reading repairs, the exam-vs-stored grading fix, IELTS answer-matching rules (3.1), Writing band (Task 1 out of 3, Task 2 out of 6) (3.6), mock overall labelled as an estimate (3.7). Open: 6 arguable answers need the printed publisher key. Branches `fix/phase-3-scoring`, `feat/grading-qa-check`, `fix/answer-matching`, `fix/writing-band-weighting`, `fix/mock-overall-label`. |
 | 4 Admin / CMS / API hardening | 19 | 15 | 15 done (4.18 contact form now done), 4 mostly done (4.8, 4.10, 4.15, 4.16: a durable queue, the IP-throttle choice and Cloudinary clean-up are left). Branches `feat/phase-4-hardening`, `feat/contact-form`. |
-| 5 Performance | 23 | 15 | 15 done, 6 partly (5.6, 5.8, 5.13, 5.18, 5.19, 5.22), 5.12 and 5.15 not done. Exam journey for 1,500 students 77.7 s -> 35.8 s; submit p50 -65%; auto-submit tail 10.8 s -> 2.7 s. Branch `perf/phase-5`. See the Phase 5 status table. |
-| 6 Structure and cleanup | 11 | 0 | Not started. Do last. |
+| 5 Performance | 23 | 17 | 17 done, 5 partly (5.8, 5.12, 5.13, 5.18, 5.19, 5.22 less 5.6/5.15 now done), 5.12 only partly. Exam journey for 1,500 students 77.7 s -> 35.8 s; submit p50 -65%; auto-submit tail 10.8 s -> 2.7 s. Branches `perf/phase-5`, `perf/phase-5-leftovers`. See the Phase 5 status table. |
+| 6 Structure and cleanup | 11 | 7 | 6.1, 6.2, 6.6, 6.7, 6.9, 6.10, 6.11 done; 6.3, 6.4, 6.5, 6.8 partly. See the Phase 6 status table. Branch `perf/phase-5-leftovers`. |
 
 Legend: done, deferred, not started.
 
@@ -631,16 +631,16 @@ last one finalised **10.8 s -> 2.7 s** (worker concurrency 1 -> 8).
 | 5.3 | Done. Heartbeat is one `UPDATE .. RETURNING`; an overdue, foreign or closed attempt falls through to the old full path, so the messages and the closing behaviour are unchanged. |
 | 5.4 | Done. The paper graph shown on the attempt page (and its with-keys / scrubbed views) is cached per paper for 30 s, `PAPER_CACHE_SECONDS` (0 = off). An edited paper reaches students within that time. |
 | 5.5 | Done. Submit grades all answers with one `UPDATE .. FROM unnest(..)` and no longer loads the writing prompts and CMS text of an objective paper. |
-| 5.6 | Done. Auto-submit worker runs `AUTO_SUBMIT_CONCURRENCY` (default 8) jobs at once. Running it as a separate process is **not done**. |
+| 5.6 | Done. Auto-submit worker runs `AUTO_SUBMIT_CONCURRENCY` (default 8) jobs at once. `PROCESS_ROLE=web` / `worker` moves the worker, the overdue-attempt sweep and the daily clean-ups to their own process (`docs/DEPLOY.md`); the default `all` changes nothing. |
 | 5.7 | Done. Integrity events: the same event inside a second counts once, at most 1,000 per attempt, details over 500 characters are replaced by a marker, and the extra audit-log row and second count are gone. |
-| 5.8 | Partly. The CMS lists send summaries (title, dates, question and block counts) instead of every passage's text and blocks (about 8.6 MB for the 957 passages); the full item is fetched when opened. **Not done:** student progress/practice lists, admin student detail, mock results aggregated in SQL, faculty cursor paging, and the 50-student / 100-paper caps in MockBuilder. |
+| 5.8 | Partly. The mock builder searches papers per skill on the server, says when more exist, keeps an attached paper selectable and pages students; mock results count leave events in SQL. The CMS lists send summaries (title, dates, question and block counts) instead of every passage's text and blocks (about 8.6 MB for the 957 passages); the full item is fetched when opened. **Not done:** student progress/practice lists, admin student detail and faculty cursor paging. |
 | 5.9 | Done. Audit-log filter is a prefix match that can use the index (`%` and `_` are plain characters); optional retention `AUDIT_LOG_RETENTION_DAYS` (off by default, minimum 30). |
 | 5.10 | Done. `DB_POOL_SIZE` / `DB_POOL_TIMEOUT_SECONDS`; `docs/DEPLOY.md` has the `max_connections` headroom sum. |
 | 5.11 | Done. The user behind a token is cached 15 s (`AUTH_USER_CACHE_SECONDS`); a deactivation still takes effect at once through the force-logout path, on every instance. |
-| 5.12 | **Not done.** Splitting the exam shell's timer, audio clock and drag state into leaf components is a large refactor of the screen students sit; it needs a browser check that I cannot run here. |
-| 5.13 | Partly. A given text is sanitised once and remembered (it was re-cleaned on every keystroke). Not done: `React.memo` on question blocks, stable callbacks, the `DragAndDropSummary` effects. |
+| 5.12 | Partly. The two costs that mattered are gone without restructuring the screen: the passage HTML (regex work) is built once per paper instead of on every clock tick and audio update, and each question block is memoised with a stable answer callback so a tick no longer re-renders the questions. Not done: moving the timer and audio clock into their own leaf components. The 7 browser tests pass on it. |
+| 5.13 | Mostly. A given text is sanitised once and remembered; question blocks are `React.memo` with stable callbacks (see 5.12). Not done: memoising `ExamFooter`. |
 | 5.14 | Done (the same memo). |
-| 5.15 | **Not done.** Lazy-loading the charts means moving chart markup into separate files; deferred with 5.12. |
+| 5.15 | Done. Every chart lives in `components/charts/charts.jsx` and is loaded with `next/dynamic` only when a page shows one; an unused chart import in the admin overview was removed. |
 | 5.16 | Done. Fonts come from `next/font`; the blocking Google Fonts `@import` is gone. |
 | 5.17 | Done. Notification polling and the clock refreshes stop in a hidden tab and catch up when it returns (the exam heartbeat is untouched); the shell and page share one `/me` request (cleared on sign-out). |
 | 5.18 | Partly. Logo 533 KB -> 26 KB, home backdrop 281 KB -> 138 KB, unused `copperlane` files removed; a test keeps public images under 150 KB. Not done: `next/image` for exam figures. |
@@ -672,6 +672,25 @@ Do these last, each in its own PR, each protected by tests.
 | 6.9 | Dead code removal: unused components/config/data (`StudentCalendar`, `student-navigation`, `navigation`, `data/features|platform|footer`), unused `CbtShell` state/props, unused `getAiEvaluation`/`triggerAiEvaluation` or wire them up (poll AI status, handle `failed`) |
 | 6.10 | Repo hygiene: move `scripts/fix-*`, `deep-audit-*`, `import-ptp-*` and `apps/api/src/scripts/import-*.ts` into `scripts/archive/` (they delete student attempts and use hardcoded personal paths); delete `fix_prisma_writing.py`; add guards (`--apply`, dry-run default) to anything kept; move local `.git/info/exclude` entries into `.gitignore`; generate `ielts_question_types_reference.json` instead of tracking it |
 | 6.11 | Docs: mark `plan.md` as the original design (infra is Azure + Cloudinary); fix README/DEPLOY/`db/README` mismatches (email domains, `lint` job, health behaviour); update `PROGRESS.md` |
+
+
+### Phase 6 status - mostly done (2026-10-24, branch `perf/phase-5-leftovers`)
+
+| # | Result |
+|---|--------|
+| 6.1 | Done. Reading and Listening share one block editor (`components/admin/question-forms/QuestionForms.jsx`, switched on `skill`) and one list of block types; the two old files are thin wrappers. A test pins the differences that are real (wording, paragraph-only matching and heading drop zones for Reading, "Section" for Listening). |
+| 6.2 | Done. `useCmsList` (list, search, paging, delete) is used by the Reading, Listening and Writing builders; one editor toolbar in `lib/quill-modules.js` (with the cancel guard on the image picker) replaces the two private copies. |
+| 6.3 | Partly. Users admin is now a short page plus three dialogs and a utilities file; the passage HTML builder (`exam/passage-html.js`), the paper picker hook and the block forms are out of their big files. Not split: the rest of CbtShell, the three builders' list/editor views, MockResults. |
+| 6.4 | Partly. One `ExamHeader` for all exam screens (it carries the keyboard and screen-reader fixes of 6.7). The footer, submit dialog and options sheet were already shared. The resizer is still in each layout. |
+| 6.5 | Partly. `usePortalUser(role)` is the sign-in check for the admin, faculty and student shells (it keeps the hydration-safe first render). The sidebar and top bar are still three similar files. |
+| 6.6 | Done. Each builder warns before the tab is closed or Back is pressed with unsaved work, keeps a copy in the browser a second after each change and offers it back next time (`useDraftGuard`), and the Writing builder now stays on the task after saving like the other two. |
+| 6.7 | Done for the exam: header buttons are real buttons with names, the question palette and part boxes work from the keyboard and say answered / not answered, the timer is a `timer` and a polite announcement is made at 10, 5 and 1 minute, the options sheet is a labelled dialog that takes focus, closes on Esc and returns focus, the essay box is labelled, and the system "reduce motion" setting is respected. Not audited: a full screen-reader pass by a person. |
+| 6.8 | Partly. `auth-client`, `exam-results`, `student-utils`, `exam-journal`, `server-clock` and `safe-link` are TypeScript. The API layer's parameters are typed; its replies are still loose and should be tightened per endpoint against the shared schemas. Components and shells are still JavaScript. |
+| 6.9 | Done. Unused navigation configs, home-page data files, the student calendar and the unused AI evaluation helpers are deleted, and unused imports across the components removed. (The AI evaluation endpoints stay on the server; the web page does not poll them.) |
+| 6.10 | Done. Import, audit and repair scripts moved to `scripts/archive/` with a note that they are not to be run again; `fix_prisma_writing.py` deleted; the generated question-types file is no longer tracked; local-only sync files are in `.gitignore`. |
+| 6.11 | Done. `plan.md` is marked as the original design; README, DEPLOY and PROGRESS corrected (health endpoints, blocking lint job, offline exam, contact form). |
+
+Phase 4 leftover closed on the way: a mail the server refuses is tried twice more in the background (`MAIL_RETRY_DELAYS_MS`); it is memory only, so a restart drops it. Not done: a durable outbox table, the per-IP login throttle (kept per account on purpose) and Cloudinary orphan clean-up.
 
 ---
 
