@@ -227,10 +227,12 @@ async function apiFetch(path, options = {}, allowRefresh = true, retriedCsrf = f
       ...(controller ? { signal: controller.signal } : {}),
     });
   } catch (err) {
+    // "network" means the request never got an answer (no connection, or it timed out), as opposed
+    // to the server answering no. The exam keeps going offline on the first, and reports the second.
     if (controller?.signal.aborted) {
-      throw new Error('The server took too long to respond');
+      throw Object.assign(new Error('The server took too long to respond'), { network: true });
     }
-    throw err;
+    throw Object.assign(err instanceof Error ? err : new Error(String(err)), { network: true });
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -258,7 +260,7 @@ async function apiFetch(path, options = {}, allowRefresh = true, retriedCsrf = f
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(jsonError(data, 'Request failed'));
+    throw Object.assign(new Error(jsonError(data, 'Request failed')), { status: response.status });
   }
 
   return data;
@@ -497,6 +499,15 @@ export function autosaveAttemptEssay(attemptId, taskType, essayText, wordCount) 
   return apiFetch(`/api/attempts/${attemptId}/essay`, {
     method: 'PUT',
     body: JSON.stringify({ taskType, essayText, wordCount }),
+    timeoutMs: EXAM_SAVE_TIMEOUT_MS,
+  });
+}
+
+/** Answers and essays captured offline, sent after the deadline (the server decides whether to keep them). */
+export function lateSyncAttempt(attemptId, payload) {
+  return apiFetch(`/api/attempts/${attemptId}/late-sync`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
     timeoutMs: EXAM_SAVE_TIMEOUT_MS,
   });
 }

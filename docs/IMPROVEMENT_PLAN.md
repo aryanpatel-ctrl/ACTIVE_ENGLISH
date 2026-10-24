@@ -6,7 +6,7 @@ Findings come from reading the code; nothing was run. Items marked **(verified)*
 
 ## Progress tracker (updated 2026-10-24)
 
-**71 of 95 items done (about 75%), and 10 more partly done.** Phase 6 has not started. Weighted by risk (Phases 0-2 hold
+**72 of 95 items done (about 76%), and 10 more partly done.** Phase 6 has not started. Weighted by risk (Phases 0-2 hold
 the most dangerous findings, and all of those are done) it is higher. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
 run on any of it yet.
 
@@ -14,7 +14,7 @@ run on any of it yet.
 |---|---|---|---|
 | 0 Safety net | 8 | 8 | Done. Browser test not yet in CI. |
 | 1 Exam integrity | 10 | 10 | Done. 1.4 closed by decision (retake after leaving stays allowed). |
-| 2 Exam reliability | 17 | 16 | Done except 2.3 (on hold for an owner decision). Branch `fix/phase-2-exam-reliability`. |
+| 2 Exam reliability | 17 | 17 | Done. 2.3 (dropped connection) built 2026-10-24 on `feat/offline-exam`. |
 | 3 Scoring correctness | 7 | 7 | Done. Listening keys 84/84, Reading repairs, the exam-vs-stored grading fix, IELTS answer-matching rules (3.1), Writing band (Task 1 out of 3, Task 2 out of 6) (3.6), mock overall labelled as an estimate (3.7). Open: 6 arguable answers need the printed publisher key. Branches `fix/phase-3-scoring`, `feat/grading-qa-check`, `fix/answer-matching`, `fix/writing-band-weighting`, `fix/mock-overall-label`. |
 | 4 Admin / CMS / API hardening | 19 | 15 | 15 done (4.18 contact form now done), 4 mostly done (4.8, 4.10, 4.15, 4.16: a durable queue, the IP-throttle choice and Cloudinary clean-up are left). Branches `feat/phase-4-hardening`, `feat/contact-form`. |
 | 5 Performance | 23 | 15 | 15 done, 6 partly (5.6, 5.8, 5.13, 5.18, 5.19, 5.22), 5.12 and 5.15 not done. Exam journey for 1,500 students 77.7 s -> 35.8 s; submit p50 -65%; auto-submit tail 10.8 s -> 2.7 s. Branch `perf/phase-5`. See the Phase 5 status table. |
@@ -70,7 +70,7 @@ Listening parts complete.
   "Start a new sitting". Owner decision 2026-10-22: this is the intended rule.
 
 ### Known problems confirmed but not yet fixed
-- A stale attempt (no heartbeat for 3 minutes) is expired without being graded (2.3, on hold, see below).
+- A stale attempt (no heartbeat for 3 minutes) is expired without being graded when the page is opened afresh or a new sitting starts; a student whose connection merely dropped is not affected (2.3, done).
 - **Reading papers whose questions did not match their passage (found 2026-10-22, all repaired, LOCAL database).**
   The exam builds each part's questions live from the passage blocks and matches them to the stored questions by
   question number; a live question with no stored match gets a temporary id and its answers cannot be saved or
@@ -341,7 +341,7 @@ Goal: a flaky network, a slow server, or a Redis blip never destroys a sitting.
 |---|-------|-----|
 | 2.1 | Redis down ⇒ `start`/`submit`/`leave` hang forever (`maxRetriesPerRequest:null`, awaited calls) | Wrap Redis/BullMQ calls in try/catch with a short timeout; failures are logged and never block the request. Postgres stays the authority |
 | 2.2 | Auto-submit exists only as delayed BullMQ jobs; no reconciliation; job has no retries | Add retries + backoff to the job. Add a **sweeper** (cron / interval) that finds `in_progress` attempts with `server_deadline < now` (uses the existing `(server_deadline,status)` index) and finalizes them. Works even when Redis is off |
-| 2.3 | Attempts expire 3 min after the last heartbeat and are never graded | **ON HOLD (owner decision 2026-10-22):** leaving or refreshing ends the sitting and the student starts a new one, so an expired attempt is not graded. Still to confirm with the owner: should a *network-drop* expiry (no heartbeat for 3 min, student did not leave) be graded on its saved answers, or also just end the sitting? Do not implement until confirmed. |
+| 2.3 | Attempts expire 3 min after the last heartbeat and are never graded | **Done 2026-10-24, owner decision: a dropped connection must not end the exam.** The browser keeps the whole sitting on the device (answers and essays are written to local storage before they are sent) and sends it when the connection is good; with a good connection it saves straight away as before. The student sees a "Connection lost" bar and carries on. If they submit, or the timer ends, while offline, the exam locks and the submit waits ("keep this page open") until the connection returns. The progress poll no longer expires a quiet attempt. If the connection returns after the deadline, the server accepts what was captured before the deadline, once (`POST /attempts/:id/late-sync`), regrades, and marks the attempt (`late_synced_at`, audit `attempt.late_sync`). Tested in a real browser (`apps/web/e2e/student-offline.spec.mjs`, network switched off and on) and in unit and database tests. |
 | 2.4 | No grace window — last autosave after deadline is rejected | Accept autosave for a small grace (e.g. 5–10 s) past the deadline |
 | 2.5 | Unparseable question payload silently shrinks `maxScore` | Fail loudly / log + exclude from publish; never rescale silently |
 | 2.6 | Autosave and heartbeat share the 120/min throttle with everything else | Separate, higher bucket for exam endpoints (`heartbeat`, `answers`, `remaining`); keep submit unthrottled-ish |
@@ -391,6 +391,15 @@ Branch `fix/phase-2-exam-reliability`.
 Verification: shared 152, API 309 and web 311 tests pass; three browser tests (Reading, Writing, refresh rule) pass
 and run beside a developer's own dev server; every new test was shown to fail on the previous code; the real-data
 grading check (24 real papers, 438 questions, half closed by the sweeper after the grace window) matches the plain grader.
+
+### Offline exam (2.3): how it works and its limits
+
+- **While the connection is down** the student keeps answering and writing. Every change goes to the browser's local storage first. A bar at the top says so and counts what is waiting.
+- **When the connection is good** answers are sent as before (about 1 second after a change) and marked sent only after the server confirms.
+- **Submit or timer end while offline:** the exam locks, the student is told to keep the page open, and the browser retries every 5 seconds and the moment the connection returns. The result appears once the server has really accepted it.
+- **Connection returns after the deadline:** the server keeps what was captured before the deadline, if (a) the attempt was closed by the timer, (b) it has been less than `OFFLINE_SYNC_WINDOW_MINUTES` (default 15, 0 = off) since the deadline, and (c) the server heard nothing from the attempt in the 45 seconds before the deadline. Each answer carries the time the browser wrote it (corrected by the clock offset learned while online); later ones are ignored. It works once; a repeat after a lost reply is harmless. A newer answer already on the server is not overwritten. Essays can be replaced only if no reviewer has started on them.
+- **Who can see it:** the attempt carries `late_synced_at` and an `attempt.late_sync` audit row with how many answers were accepted and ignored.
+- **Honest limits:** the answer times come from the student's browser, so a determined student could write after the deadline and claim earlier times, but only inside the window and only for an attempt that went quiet before the deadline; every such attempt is marked for review. Refreshing or closing the page still ends the sitting (the earlier decision), so offline answers survive a dropped connection and a quick reload of a still-open attempt, not a closed tab. No screen for staff shows the late-sync mark yet (it is in the data and the audit log).
 
 ---
 

@@ -60,6 +60,8 @@ export default defineConfig({
         SMTP_HOST: '',
         SENTRY_DSN: '',
         AI_PROVIDER: 'mock',
+        // The offline test waits for the timer sweep to close an attempt; the default is every 30 s.
+        ATTEMPT_SWEEP_INTERVAL_MS: '3000',
       },
     },
     {

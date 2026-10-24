@@ -85,6 +85,7 @@ async function mount(attempt = readingAttempt) {
 }
 
 beforeEach(() => {
+  localStorage.clear(); // the exam keeps its own copy of an attempt here (plan 2.3)
   vi.useFakeTimers();
   online = true;
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
@@ -225,11 +226,13 @@ describe('attempt page: offline and reconnect', () => {
     ]);
   });
 
-  it('refuses to submit while offline', async () => {
+  // Plan 2.3 (owner decision 2026-10-24): offline, a submit is kept on the device and delivered when the
+  // connection returns, instead of being refused. See AttemptPage.offline.spec.jsx for the full behaviour.
+  it('does not send a submit while offline; it waits for the connection', async () => {
     await mount();
     act(() => setOnline(false));
 
-    await expect(h.exam.current.onSubmitAttempt()).rejects.toThrow(/offline/i);
+    await expect(h.exam.current.onSubmitAttempt()).resolves.toBeUndefined();
     expect(h.api.submitAttempt).not.toHaveBeenCalled();
   });
 });

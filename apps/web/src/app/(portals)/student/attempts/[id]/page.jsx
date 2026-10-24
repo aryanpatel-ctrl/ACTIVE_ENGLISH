@@ -13,14 +13,19 @@ import {
   getAttempt,
   getAttemptRemaining,
   heartbeatAttempt,
+  lateSyncAttempt,
   logoutRequest,
   startAttempt,
   submitAttempt,
 } from '@/lib/auth-client';
+import { openJournal } from '@/lib/exam-journal';
 import { useAttemptIntegrity } from '@/hooks/useAttemptIntegrity';
 
 const RETRY_MIN_MS = 2_000;
 const RETRY_MAX_MS = 15_000;
+// While a submit is waiting for the connection, try again this often.
+const SUBMIT_RETRY_MS = 5_000;
+const OFFLINE_STATUS = 'Offline — your answers are saved on this device';
 
 /**
  * The deadline is the server's clock; the layouts count down against this device's
@@ -38,6 +43,27 @@ function isWritingSkill(skill) {
   return skill === 'writing' || skill === 'writing_task1' || skill === 'writing_task2';
 }
 
+/** The request never got an answer: no connection, or it timed out. */
+function isNetworkError(err) {
+  return Boolean(err?.network) || (typeof navigator !== 'undefined' && navigator.onLine === false);
+}
+
+/** The server says this attempt is no longer open (the timer closed it while the student was offline). */
+function isClosedError(err) {
+  return err?.status === 400 && /no longer open|has ended|deadline has passed/i.test(String(err?.message));
+}
+
+function resultOf(data) {
+  return {
+    rawScore: data.rawScore,
+    maxScore: data.maxScore,
+    bandScore: data.bandScore,
+    status: data.status,
+    startedAt: data.startedAt,
+    submittedAt: data.submittedAt,
+  };
+}
+
 export default function StudentAttemptPage() {
   const params = useParams();
   const router = useRouter();
@@ -52,27 +78,49 @@ export default function StudentAttemptPage() {
   const [deadline, setDeadline] = useState(null);
   // server time minus this device's time, in milliseconds
   const [clockSkewMs, setClockSkewMs] = useState(0);
+  // Connection lost: the exam carries on, everything is kept on this device and sent when it returns.
+  const [connectionLost, setConnectionLost] = useState(false);
+  const [unsentCount, setUnsentCount] = useState(0);
+  // The student (or the timer) submitted while offline; waiting for the connection to deliver it.
+  const [submitPending, setSubmitPending] = useState(false);
+  const skewRef = useRef(0);
+  const journalRef = useRef(null);
   const noteServerTime = useCallback((serverNow) => {
     const serverMs = Date.parse(serverNow);
     if (!Number.isFinite(serverMs)) return;
     const skew = serverMs - Date.now();
     // Network delay jitters this by a few hundred ms; only act on a real change.
-    setClockSkewMs((previous) => (Math.abs(skew - previous) > 750 ? skew : previous));
+    setClockSkewMs((previous) => {
+      const next = Math.abs(skew - previous) > 750 ? skew : previous;
+      skewRef.current = next;
+      return next;
+    });
   }, []);
-  const pendingRef = useRef({});
-  // Unsaved essay text per task. A single slot let a failed Task 1 save be
-  // replaced by Task 2, and a failed save overwrite text typed in the meantime.
-  const essayPendingRef = useRef({});
+  const refreshUnsent = useCallback(() => {
+    const j = journalRef.current;
+    setUnsentCount(j ? j.unsentAnswers().length + j.unsentEssays().length : 0);
+  }, []);
+  /** A request reached the server: the connection is fine. */
+  const noteReachable = useCallback(() => setConnectionLost(false), []);
+  /** A request failed; if it never got an answer, the connection is down. */
+  const noteFailure = useCallback((err) => {
+    if (isNetworkError(err)) setConnectionLost(true);
+  }, []);
   // Saves go out one at a time so an older request can never land after a newer one.
   const answersChainRef = useRef(Promise.resolve());
   const essayChainRef = useRef(Promise.resolve());
+  const lastFlushErrorRef = useRef(null);
   const retryTimerRef = useRef(null);
   const retryDelayRef = useRef(RETRY_MIN_MS);
   const flushAllRef = useRef(() => {});
+  const beatRef = useRef(() => {});
   const flushTimerRef = useRef(null);
   const onlineRef = useRef(true);
   const submittedRef = useRef(false);
   const leaveTimerRef = useRef(null);
+  const submitPendingRef = useRef(false);
+  const deliveringRef = useRef(false);
+  const submitTimerRef = useRef(null);
 
   const integrityEnabled =
     Boolean(attemptId) && attempt?.status === 'in_progress' && !result;
@@ -91,76 +139,77 @@ export default function StudentAttemptPage() {
 
   const noteSaveSucceeded = useCallback(() => {
     retryDelayRef.current = RETRY_MIN_MS;
-  }, []);
+    lastFlushErrorRef.current = null;
+    noteReachable();
+  }, [noteReachable]);
 
   const flushAnswers = useCallback(() => {
     const run = async () => {
-      const entries = Object.entries(pendingRef.current);
-      if (!entries.length || !attemptId) return;
+      const journal = journalRef.current;
+      if (!journal || !attemptId) return;
+      const entries = journal.unsentAnswers();
+      if (!entries.length) return;
       if (!onlineRef.current) {
-        setSaveStatus('Offline — reconnect to save');
+        setSaveStatus(OFFLINE_STATUS);
         return;
       }
 
-      const payload = entries.map(([questionId, studentAnswer]) => ({
-        questionId,
-        studentAnswer,
-      }));
-      pendingRef.current = {};
+      const payload = entries.map(({ questionId, studentAnswer }) => ({ questionId, studentAnswer }));
       setSaveStatus('Saving…');
       try {
         const saved = await autosaveAttemptAnswers(attemptId, payload);
+        // Marked sent only now, and only if not changed since: a newer answer stays unsent.
+        journal.markAnswersSent(entries);
+        refreshUnsent();
         noteSaveSucceeded();
         setSaveStatus("Saved");
         if (saved.ignoredQuestionIds?.length) setSomeAnswersUnsavable(true);
         if (saved.serverDeadline) setDeadline(saved.serverDeadline);
       } catch (err) {
-        // Put the answers back, but never over a newer answer typed meanwhile.
-        for (const [questionId, studentAnswer] of entries) {
-          if (!pendingRef.current[questionId]) {
-            pendingRef.current[questionId] = studentAnswer;
-          }
-        }
-        setSaveStatus(err instanceof Error ? err.message : 'Save failed');
+        // Nothing to put back: the answers never left the journal.
+        lastFlushErrorRef.current = err;
+        noteFailure(err);
+        setSaveStatus(isNetworkError(err) ? OFFLINE_STATUS : err instanceof Error ? err.message : 'Save failed');
         scheduleRetry();
       }
     };
     const next = answersChainRef.current.then(run, run);
     answersChainRef.current = next.catch(() => undefined);
     return next;
-  }, [attemptId, noteSaveSucceeded, scheduleRetry]);
+  }, [attemptId, noteFailure, noteSaveSucceeded, refreshUnsent, scheduleRetry]);
 
   const flushEssay = useCallback(() => {
     const run = async () => {
-      if (!attemptId) return;
-      const tasks = Object.entries(essayPendingRef.current);
+      const journal = journalRef.current;
+      if (!journal || !attemptId) return;
+      const tasks = journal.unsentEssays();
       if (!tasks.length) return;
       if (!onlineRef.current) {
-        setSaveStatus('Offline — reconnect to save');
+        setSaveStatus(OFFLINE_STATUS);
         return;
       }
-      essayPendingRef.current = {};
       setSaveStatus('Saving…');
       let failure = null;
-      for (const [taskType, pending] of tasks) {
+      for (const task of tasks) {
         try {
           const saved = await autosaveAttemptEssay(
             attemptId,
-            taskType,
-            pending.essayText,
-            pending.wordCount,
+            task.taskType,
+            task.essayText,
+            task.wordCount,
           );
+          journal.markEssaysSent([task]);
           if (saved.serverDeadline) setDeadline(saved.serverDeadline);
         } catch (err) {
-          // Keep it for the next try, unless that task was typed in again since.
-          if (!essayPendingRef.current[taskType]) {
-            essayPendingRef.current[taskType] = pending;
-          }
+          // It stays in the journal; typing again since then is kept as the newer text.
           failure = err;
         }
       }
+      refreshUnsent();
       if (failure) {
-        setSaveStatus(failure instanceof Error ? failure.message : 'Save failed');
+        lastFlushErrorRef.current = failure;
+        noteFailure(failure);
+        setSaveStatus(isNetworkError(failure) ? OFFLINE_STATUS : failure instanceof Error ? failure.message : 'Save failed');
         scheduleRetry();
       } else {
         noteSaveSucceeded();
@@ -170,7 +219,7 @@ export default function StudentAttemptPage() {
     const next = essayChainRef.current.then(run, run);
     essayChainRef.current = next.catch(() => undefined);
     return next;
-  }, [attemptId, noteSaveSucceeded, scheduleRetry]);
+  }, [attemptId, noteFailure, noteSaveSucceeded, refreshUnsent, scheduleRetry]);
 
   useEffect(() => {
     flushAllRef.current = () => {
@@ -179,16 +228,106 @@ export default function StudentAttemptPage() {
     };
   }, [flushAnswers, flushEssay]);
 
+  /** The attempt is finished on the server: show the result and drop the local copy. */
+  const finish = useCallback((data) => {
+    submittedRef.current = true;
+    submitPendingRef.current = false;
+    if (submitTimerRef.current) {
+      clearInterval(submitTimerRef.current);
+      submitTimerRef.current = null;
+    }
+    setSubmitPending(false);
+    setConnectionLost(false);
+    setAttempt(data);
+    setResult(resultOf(data));
+    journalRef.current?.clear();
+    setUnsentCount(0);
+  }, []);
+
+  /** Everything captured, in server time (this device's time plus the offset learned while online). */
+  const lateSyncPayload = useCallback(() => {
+    const j = journalRef.current;
+    const iso = (at) => new Date(at + skewRef.current).toISOString();
+    return {
+      answers: j.allAnswers().map((a) => ({ ...a, capturedAt: iso(a.capturedAt) })),
+      essays: Object.fromEntries(
+        Object.entries(j.allEssays()).map(([task, e]) => [task, { essayText: e.essayText, capturedAt: iso(e.capturedAt) }]),
+      ),
+    };
+  }, []);
+
+  /** The timer closed the attempt while we were offline: hand the server what was captured, then show its result. */
+  const lateSyncAndFinish = useCallback(async () => {
+    try {
+      await lateSyncAttempt(attemptId, lateSyncPayload());
+    } catch (err) {
+      if (isNetworkError(err)) throw err; // not delivered; try again when the connection is back
+      // The server declined (too late, or the attempt had stayed connected): show its result as it stands.
+      setSaveStatus('Answers written after the deadline could not be accepted.');
+    }
+    finish(await getAttempt(attemptId));
+  }, [attemptId, finish, lateSyncPayload]);
+
+  /** Send what is unsent, then the submit itself. Throws if any step could not be delivered. */
+  const deliverSubmit = useCallback(async () => {
+    const journal = journalRef.current;
+    // The browser already knows there is no connection: do not even try.
+    if (!navigator.onLine) throw Object.assign(new Error('Offline'), { network: true });
+    if (isWritingSkill(attempt?.paper?.skill)) await flushEssay();
+    else await flushAnswers();
+    if (journal?.hasUnsent()) {
+      throw lastFlushErrorRef.current ?? Object.assign(new Error('Offline'), { network: true });
+    }
+    const data = await submitAttempt(attemptId);
+    finish(data);
+  }, [attempt?.paper?.skill, attemptId, finish, flushAnswers, flushEssay]);
+
+  const runPendingSubmit = useCallback(async () => {
+    if (!submitPendingRef.current || deliveringRef.current || submittedRef.current) return;
+    deliveringRef.current = true;
+    try {
+      await deliverSubmit();
+    } catch (err) {
+      try {
+        if (isClosedError(err)) await lateSyncAndFinish();
+        else if (!isNetworkError(err)) {
+          // A real refusal: stop waiting and let the student see why.
+          submitPendingRef.current = false;
+          setSubmitPending(false);
+          journalRef.current?.cancelSubmit();
+          setSaveStatus(err instanceof Error ? err.message : 'Submit failed');
+        }
+        // network: stay pending; the next tick (or the connection coming back) tries again
+      } catch {
+        /* still offline */
+      }
+    } finally {
+      deliveringRef.current = false;
+    }
+  }, [deliverSubmit, lateSyncAndFinish]);
+
+  const beginPendingSubmit = useCallback(() => {
+    if (submitPendingRef.current) return;
+    submitPendingRef.current = true;
+    setSubmitPending(true);
+    if (!submitTimerRef.current) {
+      submitTimerRef.current = setInterval(() => void runPendingSubmit(), SUBMIT_RETRY_MS);
+    }
+  }, [runPendingSubmit]);
+
   useEffect(() => {
     function onOnline() {
       onlineRef.current = true;
       setSaveStatus('Back online — saving…');
       void flushAnswers();
       void flushEssay();
+      beatRef.current();
+      void runPendingSubmit();
     }
     function onOffline() {
       onlineRef.current = false;
-      setSaveStatus('Offline — reconnect to continue');
+      setConnectionLost(true);
+      setSaveStatus(OFFLINE_STATUS);
     }
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -197,7 +336,7 @@ export default function StudentAttemptPage() {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [flushAnswers, flushEssay]);
+  }, [flushAnswers, flushEssay, runPendingSubmit]);
 
   useEffect(() => {
     let cancelled = false;
@@ -222,18 +361,32 @@ export default function StudentAttemptPage() {
       try {
         const data = await getAttempt(attemptId);
         if (cancelled) return;
-        setAttempt(data);
-        setDeadline(data.serverDeadline);
+        const journal = openJournal(attemptId);
+        journalRef.current = journal;
+        let shown = data;
         if (data.status !== 'in_progress') {
-          setResult({
-            rawScore: data.rawScore,
-            maxScore: data.maxScore,
-            bandScore: data.bandScore,
-            status: data.status,
-            startedAt: data.startedAt,
-            submittedAt: data.submittedAt,
-          });
+          // Finished: a leftover local copy has nothing more to say.
+          journal.clear();
+          setResult(resultOf(data));
+        } else {
+          // A quick reload (or a crash): what was written but not yet sent comes back, and goes out.
+          const unsentAnswers = journal.unsentAnswers();
+          const unsentEssays = journal.unsentEssays();
+          if (unsentAnswers.length || unsentEssays.length) {
+            shown = {
+              ...data,
+              answers: { ...(data.answers ?? {}), ...Object.fromEntries(unsentAnswers.map((a) => [a.questionId, a.studentAnswer])) },
+              ...(unsentEssays.length
+                ? { essays: { ...(data.essays ?? { task1: '', task2: '' }), ...Object.fromEntries(unsentEssays.map((e) => [e.taskType, e.essayText])) } }
+                : {}),
+            };
+            flushTimerRef.current = setTimeout(() => flushAllRef.current(), 800);
+          }
+          if (journal.submitRequested()) beginPendingSubmit();
         }
+        setAttempt(shown);
+        setDeadline(data.serverDeadline);
+        refreshUnsent();
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load attempt');
@@ -247,7 +400,7 @@ export default function StudentAttemptPage() {
     return () => {
       cancelled = true;
     };
-  }, [attemptId, router]);
+  }, [attemptId, beginPendingSubmit, refreshUnsent, router]);
 
   useEffect(() => {
     if (!attemptId || result || attempt?.status !== 'in_progress') return undefined;
@@ -255,32 +408,30 @@ export default function StudentAttemptPage() {
       try {
         const remaining = await getAttemptRemaining(attemptId);
         noteServerTime(remaining.serverNow);
+        noteReachable();
         setDeadline(remaining.serverDeadline);
-        if (remaining.status !== 'in_progress') {
+        if (remaining.status !== 'in_progress' && !submitPendingRef.current) {
           const data = await getAttempt(attemptId);
           setAttempt(data);
-          setResult({
-            rawScore: data.rawScore,
-            maxScore: data.maxScore,
-            bandScore: data.bandScore,
-            status: data.status,
-            startedAt: data.startedAt,
-            submittedAt: data.submittedAt,
-          });
+          setResult(resultOf(data));
         }
-      } catch {
-        // ignore poll errors
+      } catch (err) {
+        noteFailure(err);
       }
     }, 15000);
     return () => clearInterval(id);
-  }, [attemptId, attempt?.status, result, noteServerTime]);
+  }, [attemptId, attempt?.status, result, noteServerTime, noteReachable, noteFailure]);
 
   useEffect(() => {
     if (!attemptId || result || attempt?.status !== 'in_progress') return undefined;
     const beat = () =>
       void heartbeatAttempt(attemptId)
-        .then((reply) => noteServerTime(reply?.serverNow))
-        .catch(() => {});
+        .then((reply) => {
+          noteServerTime(reply?.serverNow);
+          noteReachable();
+        })
+        .catch((err) => noteFailure(err));
+    beatRef.current = beat;
     beat();
     const id = setInterval(beat, 20_000);
 
@@ -301,7 +452,7 @@ export default function StudentAttemptPage() {
         beaconLeaveAttempt(attemptId);
       }, 750);
     };
-  }, [attemptId, attempt?.status, result, noteServerTime]);
+  }, [attemptId, attempt?.status, result, noteServerTime, noteReachable, noteFailure]);
 
   useEffect(() => {
     if (leaveTimerRef.current) {
@@ -314,12 +465,15 @@ export default function StudentAttemptPage() {
     () => () => {
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
       if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+      if (submitTimerRef.current) clearInterval(submitTimerRef.current);
     },
     [],
   );
 
   const handleAnswerChange = (questionId, value) => {
-    pendingRef.current[questionId] = value;
+    // On this device first, whatever the network is doing; then sent shortly after.
+    journalRef.current?.recordAnswer(questionId, value);
+    refreshUnsent();
     if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
     flushTimerRef.current = setTimeout(() => {
       void flushAnswers();
@@ -335,7 +489,8 @@ export default function StudentAttemptPage() {
   }, [flushEssay]);
 
   const handleEssayChange = (taskType, essayText, wordCount) => {
-    essayPendingRef.current[taskType] = { essayText, wordCount };
+    journalRef.current?.recordEssay(taskType, essayText, wordCount);
+    refreshUnsent();
     if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
     flushTimerRef.current = setTimeout(() => {
       void flushEssay();
@@ -344,25 +499,29 @@ export default function StudentAttemptPage() {
 
   const handleSubmit = async () => {
     if (!attemptId) return;
-    if (!navigator.onLine) {
-      throw new Error('You are offline. Reconnect to submit.');
+    journalRef.current?.requestSubmit();
+    try {
+      await deliverSubmit();
+    } catch (err) {
+      if (isClosedError(err)) {
+        // The timer already closed it while we were offline: give the server what was captured.
+        try {
+          await lateSyncAndFinish();
+        } catch (inner) {
+          if (!isNetworkError(inner)) throw inner;
+          beginPendingSubmit();
+        }
+        return;
+      }
+      if (isNetworkError(err)) {
+        // No connection: the submit is kept on this device and delivered when it returns. The exam
+        // locks (nothing more can be written) and the student is told to keep the page open.
+        beginPendingSubmit();
+        return;
+      }
+      journalRef.current?.cancelSubmit();
+      throw err;
     }
-    if (isWritingSkill(attempt?.paper?.skill)) {
-      await flushEssay();
-    } else {
-      await flushAnswers();
-    }
-    const data = await submitAttempt(attemptId);
-    submittedRef.current = true;
-    setAttempt(data);
-    setResult({
-      rawScore: data.rawScore,
-      maxScore: data.maxScore,
-      bandScore: data.bandScore,
-      status: data.status,
-      startedAt: data.startedAt,
-      submittedAt: data.submittedAt,
-    });
   };
 
   const handleRetake = async () => {
@@ -410,49 +569,95 @@ export default function StudentAttemptPage() {
     : saveStatus;
 
   const paper = attempt.paper;
-  const locked = attempt.status !== 'in_progress' || Boolean(result);
+  const locked = attempt.status !== 'in_progress' || Boolean(result) || submitPending;
   const writing = isWritingSkill(paper.skill);
+
+  const overlays = (
+    <>
+      {connectionLost && !result ? (
+        <div
+          data-testid="connection-banner"
+          role="status"
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100000, padding: '8px 16px',
+            background: '#fff4e5', borderBottom: '1px solid #f0b36b', color: '#7a4a00',
+            fontSize: 13, textAlign: 'center', fontFamily: 'system-ui, sans-serif',
+          }}
+        >
+          <strong>Connection lost.</strong> Keep working: your answers are saved on this device
+          {unsentCount ? ` (${unsentCount} waiting)` : ''} and will be sent automatically when you are back online.
+        </div>
+      ) : null}
+      {submitPending && !result ? (
+        <div
+          data-testid="submit-pending"
+          role="alertdialog"
+          style={{
+            position: 'fixed', inset: 0, zIndex: 100001, display: 'grid', placeItems: 'center',
+            background: 'rgba(255,255,255,0.97)', fontFamily: 'system-ui, sans-serif', padding: 24, textAlign: 'center',
+          }}
+        >
+          <div style={{ maxWidth: 520 }}>
+            <h1 style={{ fontSize: 22, marginBottom: 12 }}>Your answers are saved</h1>
+            <p style={{ color: '#444', lineHeight: 1.5 }}>
+              There is no connection right now. Your answers are saved on this device and will be sent
+              automatically as soon as you are back online. Please keep this page open.
+            </p>
+            <p style={{ color: '#777', marginTop: 12, fontSize: 13 }}>
+              {unsentCount ? `${unsentCount} waiting to be sent…` : 'Sending…'}
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
 
   if (writing) {
     return (
-      <WritingCbtLayout
-        attemptId={attemptId}
-        paperTitle={paper.title}
-        writingPrompts={paper.writingPrompts ?? (paper.writingPrompt ? [paper.writingPrompt] : [])}
-        initialEssays={attempt.essays ?? { task1: attempt.essayText || '', task2: '' }}
+      <>
+        {overlays}
+        <WritingCbtLayout
+          attemptId={attemptId}
+          paperTitle={paper.title}
+          writingPrompts={paper.writingPrompts ?? (paper.writingPrompt ? [paper.writingPrompt] : [])}
+          initialEssays={attempt.essays ?? { task1: attempt.essayText || '', task2: '' }}
+          serverDeadline={toLocalDeadline(deadline || attempt.serverDeadline, clockSkewMs)}
+          onEssayChange={locked ? null : handleEssayChange}
+          onBeforeTaskChange={locked ? null : handleBeforeTaskChange}
+          onSubmitAttempt={locked ? null : handleSubmit}
+          onRetake={handleRetake}
+          saveStatus={shownStatus}
+          result={result}
+          readOnly={locked}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {overlays}
+      <CbtExamView
+        skill={paper.skill}
+        sections={paper.sections}
+        questions={paper.paperQuestions.map((row) => ({
+          questionId: row.questionId,
+          orderIndex: row.orderIndex,
+          sectionId: row.sectionId,
+          question: row.question,
+        }))}
+        initialAnswers={attempt.answers}
         serverDeadline={toLocalDeadline(deadline || attempt.serverDeadline, clockSkewMs)}
-        onEssayChange={locked ? null : handleEssayChange}
-        onBeforeTaskChange={locked ? null : handleBeforeTaskChange}
+        startedAt={attempt.startedAt}
+        submittedAt={attempt.submittedAt || result?.submittedAt}
+        onAnswerChange={locked ? null : handleAnswerChange}
         onSubmitAttempt={locked ? null : handleSubmit}
         onRetake={handleRetake}
         saveStatus={shownStatus}
         result={result}
         readOnly={locked}
+        showTranscript={locked && paper.skill === 'listening'}
       />
-    );
-  }
-
-  return (
-    <CbtExamView
-      skill={paper.skill}
-      sections={paper.sections}
-      questions={paper.paperQuestions.map((row) => ({
-        questionId: row.questionId,
-        orderIndex: row.orderIndex,
-        sectionId: row.sectionId,
-        question: row.question,
-      }))}
-      initialAnswers={attempt.answers}
-      serverDeadline={toLocalDeadline(deadline || attempt.serverDeadline, clockSkewMs)}
-      startedAt={attempt.startedAt}
-      submittedAt={attempt.submittedAt || result?.submittedAt}
-      onAnswerChange={locked ? null : handleAnswerChange}
-      onSubmitAttempt={locked ? null : handleSubmit}
-      onRetake={handleRetake}
-      saveStatus={shownStatus}
-      result={result}
-      readOnly={locked}
-      showTranscript={locked && paper.skill === 'listening'}
-    />
+    </>
   );
 }
