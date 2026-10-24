@@ -675,6 +675,29 @@ Asked for by the owner. Built on top of `perf/phase-5-leftovers`, with `fix/writ
 
 ---
 
+## Whole-project review, 2026-10-24: the 12 fixes (branch `fix/audit-top-12`)
+
+Six independent reviews read the code (auth, exam engine, mock release, content, web client, infrastructure). Hosting findings were left out on purpose (the owner will handle Azure settings). The 12 most serious findings are fixed, each with a test that fails without the fix:
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | Offline late sync discarded an answer the student had changed offline (grading re-stamped each answer with the close time) | Grading no longer touches an answer's `updated_at` |
+| 2 | Listening band 4.0 started at 11 correct answers | Starts at 10; both official tables tested for every raw score. **Existing Listening attempts that scored exactly 10 hold band 3.5 and are not recalculated** |
+| 3 | No "updated" mail when faculty re-scored after a release | The stored band is left to the release service once released |
+| 4 | AI-marked mock could release a fixed band from the mock AI provider | Ignored in production; AI marking cannot be chosen without a provider key |
+| 5 | Students could see draft and cancelled mocks | Hidden from the dashboard and by direct link |
+| 6 | Matching-headings paragraph answer (`correctAnswer`) reached students | Scrubbed like `answer` |
+| 7 | A published paper's passage or audio could be edited under students | Wording can change; questions and audio cannot, and deletion is refused, while a published paper uses it |
+| 8 | A choose-N question with more correct letters than N could not be scored | Refused at publish; the builder warns |
+| 9 | Deactivating a faculty member stranded their essays | Returned to the shared queue; a migration repairs stranded ones |
+| 10 | Logout was exempt from CSRF | Needs the token (the web client sends it and retries once) |
+| 11 | An offline submit that was later refused left the exam locked | The shell is not marked submitted until the page says so |
+| 12 | The options dialog pulled focus back every second | Effect no longer depends on an unstable callback |
+
+**Left open from the review (medium and low):** see the review summary given to the owner; the main ones are the mock-release sweep limit of 200, a mock with no closing time never ending, `availableUntil: null` accepted on a started mock, draft mocks reachable, reminder wording after a reschedule, HTML in outgoing mail not escaped, and the matching-headings paragraph-row mode that cannot publish.
+
+---
+
 ## Phase 6 — Structure & maintainability (behaviour-preserving)
 
 Do these last, each in its own PR, each protected by tests.
