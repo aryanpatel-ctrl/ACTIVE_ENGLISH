@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAnswerSheetSlots, cmsBlocksToQuestions } from '@ielts/shared';
-import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
 import { getStoredAuth } from '@/lib/auth-client';
 import QuestionRenderer from '@/components/exam/shell/QuestionRenderer';
 import Instructions from '@/components/exam/shared/Instructions';
@@ -12,6 +12,7 @@ import SelectionPopover from '@/components/exam/shell/SelectionPopover';
 import ExamResultsOverlay from '@/components/exam/shell/ExamResultsOverlay';
 import ExamFooter from '@/components/exam/shell/ExamFooter';
 import SubmitConfirmDialog from '@/components/exam/shell/SubmitConfirmDialog';
+import ExamHeader from '@/components/exam/shell/ExamHeader';
 import TimerAnnouncer from '@/components/exam/shell/TimerAnnouncer';
 import '@/components/exam/shell/styles/ielts-cbt.css';
 import '@/components/exam/shell/styles/ielts-cbt-app.css';
@@ -583,39 +584,9 @@ export default function CbtShell({
       data-theme={theme !== "default" ? theme : undefined}
       data-text-size={textSize !== "regular" ? textSize : undefined}
     >
-      <header 
-        className="ielts-reading-site-header"
-        id="cms-exam-header"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          width: '100%',
-          padding: '5px',
-          backgroundColor: secondsLeft <= 60 && secondsLeft > 0 && !submitted ? '#ffcccc' : 'white',
-          borderBottom: '2px solid #e4e4e4',
-          transition: 'background-color 0.3s ease',
-          zIndex: 100,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div
-            style={{
-              fontSize: '26px',
-              fontWeight: 700,
-              color: '#C86D3B',
-              fontFamily: 'var(--font-quicksand), var(--ielts-cbt-font, sans-serif)',
-              letterSpacing: '0.2px',
-              marginLeft: '7px',
-            }}
-          >
-            ieltsedge
-          </div>
-          <div style={{ marginLeft: '24px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontWeight: 'bold', fontSize: '12px' }}>{candidateName}</div>
-            <div className="archive-exam-timer" role="timer" aria-label="Time remaining" style={{ fontSize: '12px', fontWeight: 'normal' }}>
-              <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
-                {(() => {
+      <ExamHeader
+        candidateName={candidateName}
+        timerText={(() => {
                   // Listening runs to the audio, not to a fixed clock: the
                   // remaining time is every part's recording plus the grace
                   // minute, which is why it reads 1:00 until the audio loads.
@@ -632,34 +603,12 @@ export default function CbtShell({
                   }
                   return formatTimer(secondsLeft);
                 })()}
-              </strong>
-            </div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px', gap: '16px' }}>
-          {saveStatus ? (
-            <span style={{ fontSize: '13px', color: '#555', fontWeight: '500' }}>{saveStatus}</span>
-          ) : null}
-          <button
-            type="button"
-            style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center', background: 'none', border: 'none', padding: '4px' }}
-            onClick={toggleFullScreen}
-            title="Toggle Full Screen"
-            aria-label={isFullScreen ? 'Leave full screen' : 'Enter full screen'}
-          >
-            {isFullScreen ? <Minimize size={20} aria-hidden="true" /> : <Maximize size={20} aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center', background: 'none', border: 'none', padding: '4px' }}
-            onClick={() => setShowOptions(true)}
-            aria-label="Options: contrast and text size"
-            aria-haspopup="dialog"
-          >
-            <Menu size={24} aria-hidden="true" />
-          </button>
-        </div>
-      </header>
+        urgent={secondsLeft <= 60 && secondsLeft > 0 && !submitted}
+        saveStatus={saveStatus}
+        isFullScreen={isFullScreen}
+        onToggleFullScreen={toggleFullScreen}
+        onOpenOptions={() => setShowOptions(true)}
+      />
       <TimerAnnouncer secondsLeft={secondsLeft} active={isTesting && skill !== 'listening' && !submitted} />
 
       {skill === 'listening' && isTesting && audioProblem ? (

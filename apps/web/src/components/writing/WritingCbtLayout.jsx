@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
 import { getStoredAuth, logAttemptIntegrityEvent } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import ExamFooter from '@/components/exam/shell/ExamFooter';
 import OptionsOverlay from '@/components/exam/shell/OptionsOverlay';
 import SubmitConfirmDialog from '@/components/exam/shell/SubmitConfirmDialog';
+import ExamHeader from '@/components/exam/shell/ExamHeader';
 import TimerAnnouncer from '@/components/exam/shell/TimerAnnouncer';
 import '@/components/exam/shell/styles/ielts-cbt.css';
 import '@/components/exam/shell/styles/ielts-cbt-app.css';
@@ -272,70 +273,15 @@ export default function WritingCbtLayout({
       data-theme={theme !== 'default' ? theme : undefined}
       data-text-size={textSize !== 'regular' ? textSize : undefined}
     >
-      <header
-        className="ielts-reading-site-header"
-        id="cms-exam-header"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          width: '100%',
-          padding: '5px',
-          backgroundColor:
-            secondsLeft <= 60 && secondsLeft > 0 && !submitted ? '#ffcccc' : 'white',
-          borderBottom: '2px solid #e4e4e4',
-          transition: 'background-color 0.3s ease',
-          zIndex: 100,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div
-            style={{
-              fontSize: '26px',
-              fontWeight: 700,
-              color: '#C86D3B',
-              fontFamily: 'var(--font-quicksand), var(--ielts-cbt-font, sans-serif)',
-              letterSpacing: '0.2px',
-              marginLeft: '7px',
-            }}
-          >
-            ieltsedge
-          </div>
-          <div style={{ marginLeft: '24px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontWeight: 'bold', fontSize: '12px' }}>{candidateName}</div>
-            <div className="archive-exam-timer" role="timer" aria-label="Time remaining" style={{ fontSize: '12px', fontWeight: 'normal' }}>
-              <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
-                {formatTimer(secondsLeft)}
-              </strong>
-            </div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px', gap: '16px' }}>
-          {saveStatus ? (
-            <span style={{ fontSize: '13px', color: '#555', fontWeight: '500' }}>{saveStatus}</span>
-          ) : null}
-          <button
-            type="button"
-            style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center', background: 'none', border: 'none', padding: '4px' }}
-            onClick={toggleFullScreen}
-            title="Toggle Full Screen"
-            aria-label={isFullScreen ? 'Leave full screen' : 'Enter full screen'}
-          >
-            {isFullScreen ? <Minimize size={20} aria-hidden="true" /> : <Maximize size={20} aria-hidden="true" />}
-          </button>
-          {embedded ? null : (
-            <button
-              type="button"
-              style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center', background: 'none', border: 'none', padding: '4px' }}
-              onClick={() => setShowOptions(true)}
-              aria-label="Options: contrast and text size"
-              aria-haspopup="dialog"
-            >
-              <Menu size={24} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </header>
+      <ExamHeader
+        candidateName={candidateName}
+        timerText={formatTimer(secondsLeft)}
+        urgent={secondsLeft <= 60 && secondsLeft > 0 && !submitted}
+        saveStatus={saveStatus}
+        isFullScreen={isFullScreen}
+        onToggleFullScreen={toggleFullScreen}
+        onOpenOptions={embedded ? null : () => setShowOptions(true)}
+      />
       <TimerAnnouncer secondsLeft={secondsLeft} active={!submitted} />
 
       <div
