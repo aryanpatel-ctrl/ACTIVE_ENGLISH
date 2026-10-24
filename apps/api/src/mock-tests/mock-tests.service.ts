@@ -129,7 +129,7 @@ export class MockTestsService {
             select: { id: true, fullName: true, email: true },
           },
           assignments: { select: { studentId: true } },
-          _count: { select: { assignments: true } },
+          _count: { select: { assignments: true, testAttempts: true } },
         },
       }),
       this.prisma.mockTestAssignment.groupBy({

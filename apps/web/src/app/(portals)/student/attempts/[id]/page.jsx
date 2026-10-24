@@ -1,5 +1,6 @@
 'use client';
 
+import MockSubmittedNotice from '@/components/exam/MockSubmittedNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { UserRole } from '@ielts/shared';
@@ -619,6 +620,20 @@ export default function StudentAttemptPage() {
           Start a new sitting
         </button>
       </div>
+    );
+  }
+
+  // A paper of a mock: say it is submitted and nothing more. Results are released together later.
+  if (
+    attempt.mockTestId &&
+    !submitPending &&
+    (result || attempt.status === 'submitted' || attempt.status === 'auto_submitted')
+  ) {
+    return (
+      <MockSubmittedNotice
+        autoSubmitted={attempt.status === 'auto_submitted'}
+        skill={attempt.paper?.skill ?? ''}
+      />
     );
   }
 

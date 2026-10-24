@@ -655,6 +655,26 @@ Caveats: all numbers are one laptop, so use them as relative; a short paper cach
 
 ---
 
+## Mock results release and scheduling (branch `feat/mock-results-release`, 2026-10-24)
+
+Asked for by the owner. Built on top of `perf/phase-5-leftovers`, with `fix/writing-band-weighting` and `feat/contact-form` merged in (the release uses the Task 1 / Task 2 weighting).
+
+**What a student sees.** A paper sat on a mock ends on a plain "submitted" page: no band, score, answers or transcript, and the server no longer sends them (on submit, when the attempt is opened again, on the mock page, in the dashboard figures). Reading and Listening are marked at once but kept hidden. When every paper the student sat has its band, the result is **released once**: the in-app notice, one email with Reading, Listening, Writing and overall, and the bands appear on the mock's page. Practice papers behave as before.
+
+**Writing marking, per mock.** `Faculty mark it` (default): released after a teacher has scored every task. `AI marks it`: released when the AI evaluation of every task has finished; the band is labelled AI-assessed in the email and on the page, a teacher can still score it, and then the band is replaced and the student gets an "updated" email. If the AI fails, the mock waits for faculty; it never releases a zero. This changes the earlier rule of 3.6 (never from the AI) only for mocks the admin sets to AI.
+
+**A paper the student did not sit** does not hold the result back once the mock has ended; Writing then shows "not given" and there is no overall band. A paper still being sat holds it until it is closed. A cancelled mock releases nothing.
+
+**Admin.** Mock results page: "Result to student" column (Released / Waiting for marking / Not sat), counts, "Release now to everyone waiting" (gives each student what exists; audited), "Resend email" per student.
+
+**Scheduling fixes.** A start or closing time in the past is refused. Once the start time has passed, or anyone has sat a paper, the papers, students, start time and title are frozen; only the instructions and a later closing time can change (the builder shows this). A once-a-minute clock (`MockLifecycleService`, on the worker) opens a scheduled mock at its start, marks it completed at its closing time (the attempt sweep then closes any paper still being sat), sends the reminder emails 24 hours and 15 minutes before the start (each once; the 24-hour one is skipped if the start is under an hour away) and releases finished results.
+
+**Deploy notes.** Migration `20261024200000_mock_results_release` (idempotent): `writing_marking`, reminder stamps, `results_released_at`, `writing_band_source`, two notification types. Mocks already completed are marked released, so nothing vanishes; mocks in progress at deploy time are released when their marking finishes. Needs `WEB_APP_URL` (links in the emails) and SMTP to actually send; optional `MAIL_TIMEZONE`, `MOCK_LIFECYCLE`.
+
+**Not built (suggested, not asked for):** a reminder to faculty when a Writing task is unmarked after 48 hours, extra time for individual students, a CSV export, per-question marks after release, a cron-free guarantee if the worker is down (results then wait until it is back).
+
+---
+
 ## Phase 6 — Structure & maintainability (behaviour-preserving)
 
 Do these last, each in its own PR, each protected by tests.

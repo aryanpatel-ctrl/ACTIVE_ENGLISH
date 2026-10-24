@@ -386,8 +386,27 @@ export class StudentService {
       throw new ForbiddenException('This assignment does not belong to you');
     }
 
+    // Which papers the student has already submitted, so the page can say so without any score.
+    const sittings = await this.prisma.testAttempt.findMany({
+      where: {
+        studentId,
+        mockTestId: row.mockTestId,
+        status: { in: ['submitted', 'auto_submitted'] },
+      },
+      select: { paper: { select: { skill: true } } },
+    });
+    const sat = { reading: false, listening: false, writing: false };
+    for (const sitting of sittings) {
+      const skill = sitting.paper.skill;
+      if (skill === 'listening') sat.listening = true;
+      else if (skill === 'reading') sat.reading = true;
+      else sat.writing = true;
+    }
+
     return {
       ...this.serializeAssignment(row),
+      sat,
+      writingMarking: row.mockTest.writingMarking,
       papers: {
         reading: row.mockTest.readingPaper,
         listening: row.mockTest.listeningPaper,

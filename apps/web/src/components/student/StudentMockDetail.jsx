@@ -107,14 +107,17 @@ export default function StudentMockDetail() {
   const badge = mockBadge(data, now);
   const assignmentDone = data.status === 'completed';
   const canStartAttempts = windowState.canStart && !assignmentDone;
+  const released = Boolean(data.resultsReleased);
+  const anySat = Boolean(data.sat?.reading || data.sat?.listening || data.sat?.writing);
 
   const papers = [
-    { key: 'reading', label: 'Reading', paper: data.papers?.reading, band: data.readingBandScore, icon: BookOpenCheck },
+    { key: 'reading', label: 'Reading', paper: data.papers?.reading, band: data.readingBandScore, sat: data.sat?.reading, icon: BookOpenCheck },
     {
       key: 'listening',
       label: 'Listening',
       paper: data.papers?.listening,
       band: data.listeningBandScore,
+      sat: data.sat?.listening,
       icon: Headphones,
     },
     {
@@ -122,6 +125,7 @@ export default function StudentMockDetail() {
       label: 'Writing (Part 1 + Part 2)',
       paper: data.papers?.writing,
       band: data.writingBandScore,
+      sat: data.sat?.writing,
       icon: PenLine,
     },
   ];
@@ -178,6 +182,26 @@ export default function StudentMockDetail() {
         </div>
       ) : null}
 
+      {/* ── Results: only once released ── */}
+      {!released && anySat ? (
+        <div
+          data-testid="results-pending"
+          className="rounded-xl border border-[#e5e7eb] bg-[#f8f9fa] px-4 py-3 text-xs text-[#565b61]"
+        >
+          Your results are not shown yet. When every paper you sat has been marked
+          {data.writingMarking === 'ai' ? ' (Writing is assessed by AI)' : ' (Writing is marked by your faculty)'}
+          , you will get one email and your bands will appear here.
+        </div>
+      ) : null}
+      {released && data.writingBandSource === 'ai' ? (
+        <div
+          data-testid="ai-assessed-note"
+          className="rounded-xl border border-[#e5e7eb] bg-[#fffbeb] px-4 py-3 text-xs text-[#92400e]"
+        >
+          Your Writing band was assessed by AI. Your faculty may review it, and if it changes you will be told.
+        </div>
+      ) : null}
+
       {/* ── 4 Score Cards ── */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
@@ -213,7 +237,7 @@ export default function StudentMockDetail() {
                       {item.label}
                     </span>
                     <span className="text-xs font-semibold text-[#1f2328]">
-                      {item.band != null ? `Band ${formatBand(item.band)}` : '—'}
+                      {released && item.band != null ? `Band ${formatBand(item.band)}` : '—'}
                     </span>
                   </div>
                   <p className="mt-2 text-xs font-medium text-[#383d45] line-clamp-2">
@@ -222,7 +246,7 @@ export default function StudentMockDetail() {
                 </div>
 
                 <div className="mt-4 border-t border-[#f0f1f2] pt-3">
-                  {item.paper?.id && item.band != null ? (
+                  {item.paper?.id && (item.sat || item.band != null) ? (
                     <span className="text-xs font-medium text-[#059669]">Submitted</span>
                   ) : item.paper?.id && canStartAttempts ? (
                     <button

@@ -13,7 +13,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { CountBarChart, MockSkillChart } from '@/components/charts/lazy';
-import { getMockResults } from '@/lib/auth-client';
+import { getMockResults, releaseMockResults, resendMockResult } from '@/lib/auth-client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -93,6 +93,37 @@ export default function MockResults({ mockId }) {
       cancelled = true;
     };
   }, [mockId]);
+
+  const reload = () =>
+    getMockResults(mockId)
+      .then(setData)
+      .catch(() => undefined);
+
+  async function releaseNow() {
+    if (
+      !window.confirm(
+        'Release results now to every student who has a band? A student whose Writing is not marked yet will see it as "not given" and get no overall band.',
+      )
+    ) {
+      return;
+    }
+    try {
+      const out = await releaseMockResults(mockId);
+      toast.success(`Released to ${out.released} student(s).`);
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not release the results');
+    }
+  }
+
+  async function resend(assignmentId) {
+    try {
+      await resendMockResult(mockId, assignmentId);
+      toast.success('Result email sent again.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not send the email');
+    }
+  }
 
   const students = useMemo(() => {
     const rows = data?.students ?? [];
@@ -333,6 +364,7 @@ export default function MockResults({ mockId }) {
                 <th className="px-4 py-3 font-semibold">Overall</th>
                 <th className="px-4 py-3 font-semibold">Attempt</th>
                 <th className="px-4 py-3 font-semibold">Writing review</th>
+                <th className="px-4 py-3 font-semibold">Result to student</th>
                 <th className="px-4 py-3 font-semibold">Submitted</th>
                 <th className="px-4 py-3 font-semibold">Integrity</th>
                 <th className="px-4 py-3 font-semibold">Sittings</th>
@@ -382,6 +414,27 @@ export default function MockResults({ mockId }) {
                         {reviewLabel(student.writingReviewStatus)}
                       </Badge>
                     </td>
+                    <td className="px-4 py-3" data-testid="release-cell">
+                      {student.resultsReleasedAt ? (
+                        <div className="space-y-1">
+                          <Badge variant="success">Released</Badge>
+                          {student.writingBandSource === 'ai' ? (
+                            <p className="text-[11px] text-muted-foreground">Writing: AI-assessed</p>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="block text-[11px] font-semibold text-primary hover:underline"
+                            onClick={() => void resend(student.assignmentId)}
+                          >
+                            Resend email
+                          </button>
+                        </div>
+                      ) : student.status === 'not_started' ? (
+                        <span className="text-muted-foreground">Not sat</span>
+                      ) : (
+                        <Badge variant="warning">Waiting for marking</Badge>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {formatSubmitted(student.submittedAt)}
                     </td>
@@ -410,7 +463,7 @@ export default function MockResults({ mockId }) {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={11} className="px-6 py-16 text-center">
+                  <td colSpan={12} className="px-6 py-16 text-center">
                     <UsersRound className="mx-auto mb-3 size-7 text-muted-foreground" />
                     <p className="font-semibold">No students match these filters</p>
                   </td>
@@ -420,9 +473,24 @@ export default function MockResults({ mockId }) {
           </table>
         </div>
         <CardContent className="flex items-center justify-between border-t border-border px-5 py-3 text-sm text-muted-foreground">
-          <p>
-            Live bands update as students submit and faculty release writing scores.
-          </p>
+          <div className="space-y-1">
+            <p>
+              Students see their result only when it is released: after every paper they sat is marked
+              {data.mock?.writingMarking === 'ai' ? ' (Writing is assessed by AI on this mock)' : ' (Writing is scored by faculty on this mock)'}.
+            </p>
+            <p data-testid="release-counts">
+              {summary.resultsReleased ?? 0} released · {summary.awaitingRelease ?? 0} waiting
+              {summary.awaitingRelease ? (
+                <button
+                  type="button"
+                  className="ml-3 font-semibold text-primary hover:underline"
+                  onClick={() => void releaseNow()}
+                >
+                  Release now to everyone waiting
+                </button>
+              ) : null}
+            </p>
+          </div>
           <p className="shrink-0 font-medium text-foreground">
             Showing {students.length} of {summary.assigned}
           </p>

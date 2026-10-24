@@ -452,6 +452,14 @@ export function cancelMockTest(mockId: string) {
   return apiFetch(`/api/mock-tests/${mockId}/cancel`, { method: 'POST' });
 }
 
+export function releaseMockResults(mockId: string) {
+  return apiFetch(`/api/mock-tests/${mockId}/release`, { method: 'POST' });
+}
+
+export function resendMockResult(mockId: string, assignmentId: string) {
+  return apiFetch(`/api/mock-tests/${mockId}/assignments/${assignmentId}/resend-result`, { method: 'POST' });
+}
+
 export function launchMockTest(mockId: string) {
   return apiFetch(`/api/mock-tests/${mockId}/launch`, { method: 'POST' });
 }

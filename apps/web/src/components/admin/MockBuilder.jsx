@@ -45,6 +45,7 @@ const schema = z
     scheduledLaunchAt: z.string().optional(),
     availableUntil: z.string().optional(),
     audienceMode: z.enum(['all', 'selected']),
+    writingMarking: z.enum(['faculty', 'ai']),
   })
   .refine(
     (value) =>
@@ -105,6 +106,8 @@ export default function MockBuilder({ mockId }) {
   const [loading, setLoading] = useState(Boolean(mockId));
   const [launching, setLaunching] = useState(false);
   const [mockStatus, setMockStatus] = useState(mockId ? 'draft' : null);
+  const [started, setStarted] = useState(false);
+  const [hasAttempts, setHasAttempts] = useState(false);
 
   const form = useForm({
     resolver: zodResolver(schema),
@@ -117,11 +120,19 @@ export default function MockBuilder({ mockId }) {
       scheduledLaunchAt: '',
       availableUntil: '',
       audienceMode: 'all',
+      writingMarking: 'faculty',
     },
   });
 
   const formValues = useWatch({ control: form.control });
   const audienceMode = formValues?.audienceMode ?? 'all';
+  // Once the start time has passed (or anyone has sat a paper) the server only accepts new
+  // instructions and a later closing time, so the rest of the form is shown as fixed.
+  const frozen = Boolean(
+    mockId &&
+      mockStatus !== 'draft' &&
+      (mockStatus === 'live' || mockStatus === 'completed' || hasAttempts || started),
+  );
 
   const readingOptions = usePaperOptions('reading', paperSearch.reading, formValues?.readingPaperId);
   const listeningOptions = usePaperOptions('listening', paperSearch.listening, formValues?.listeningPaperId);
@@ -141,7 +152,10 @@ export default function MockBuilder({ mockId }) {
           scheduledLaunchAt: toLocalDateTime(mock.scheduledLaunchAt),
           availableUntil: toLocalDateTime(mock.availableUntil),
           audienceMode: mock.audienceMode ?? (mock.assignments?.length ? 'selected' : 'all'),
+          writingMarking: mock.writingMarking ?? 'faculty',
         });
+        setStarted(Boolean(mock.scheduledLaunchAt && new Date(mock.scheduledLaunchAt).getTime() <= Date.now()));
+        setHasAttempts(Boolean(mock._count?.testAttempts));
         setSelectedStudents(
           (mock.assignments ?? []).map((assignment) => assignment.studentId),
         );
@@ -206,7 +220,15 @@ export default function MockBuilder({ mockId }) {
       return;
     }
     try {
-      const payload = toPayload(values, selectedStudents);
+      // A mock that has started only accepts new instructions and a later closing time.
+      const payload = frozen
+        ? {
+            instructions: values.instructions,
+            availableUntil: values.availableUntil
+              ? new Date(values.availableUntil).toISOString()
+              : undefined,
+          }
+        : toPayload(values, selectedStudents);
       const saved = mockId
         ? await updateMockTest(mockId, payload)
         : await createMockTest(payload);
@@ -320,6 +342,7 @@ export default function MockBuilder({ mockId }) {
                 type="text"
                 placeholder="e.g. September Cambridge Full Mock 01"
                 className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                disabled={frozen}
                 {...form.register('title')}
               />
               {form.formState.errors.title && (
@@ -342,6 +365,18 @@ export default function MockBuilder({ mockId }) {
             </div>
           </div>
 
+          {frozen ? (
+            <div
+              data-testid="mock-frozen"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+            >
+              This mock has started, so its papers, students and start time are fixed. You can still
+              change the instructions and move the closing time later. To change anything else,
+              cancel it and create a new mock.
+            </div>
+          ) : null}
+
+          <fieldset disabled={frozen} className="m-0 min-w-0 space-y-6 border-0 p-0">
           {/* Paper Composition Card */}
           <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-4">
             <h2 className="text-sm font-bold text-[#1f2328] flex items-center gap-2">
@@ -523,6 +558,35 @@ export default function MockBuilder({ mockId }) {
               </div>
             )}
           </div>
+
+          {/* Who gives the Writing band */}
+          <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-3">
+            <h2 className="text-sm font-bold text-[#1f2328]">Writing marking</h2>
+            <p className="text-xs text-[#71767d]">
+              Students see no result until every paper is marked, then get one email with their bands.
+              Reading and Listening are marked automatically from the answer key.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {[
+                ['faculty', 'Faculty mark it', 'The result is released after a teacher has scored every Writing task.'],
+                ['ai', 'AI marks it', 'The result is released when the AI evaluation finishes. The band is labelled AI-assessed, and a teacher can still overwrite it later.'],
+              ].map(([value, title, text]) => (
+                <label
+                  key={value}
+                  className={`cursor-pointer rounded-xl border p-3 text-xs ${
+                    (formValues?.writingMarking ?? 'faculty') === value
+                      ? 'border-[#1f2328] bg-[#fafafa]'
+                      : 'border-[#e5e7eb]'
+                  }`}
+                >
+                  <input type="radio" value={value} className="mr-2" {...form.register('writingMarking')} />
+                  <span className="font-semibold text-[#1f2328]">{title}</span>
+                  <span className="mt-1 block text-[#71767d]">{text}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          </fieldset>
         </div>
 
         {/* ── Sidebar: Timing & Launch Readiness ── */}
@@ -539,6 +603,7 @@ export default function MockBuilder({ mockId }) {
               <input
                 type="datetime-local"
                 className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                disabled={frozen}
                 {...form.register('scheduledLaunchAt')}
               />
             </div>
