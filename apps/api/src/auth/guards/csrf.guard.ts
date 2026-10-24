@@ -17,6 +17,7 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/auth/logout',
   '/api/auth/csrf',
   '/api/health',
+  '/api/contact', // public form, no session and so no CSRF cookie
 ]);
 
 // navigator.sendBeacon cannot set headers, so this route may carry the token in the JSON body.

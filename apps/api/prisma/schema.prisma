@@ -571,3 +571,22 @@ model MockTestAssignment {
   @@index([mockTestId, writingReviewStatus])
   @@map("mock_test_assignments")
 }
+
+/// A message from the public contact form. Stored first, then emailed, so a mail failure loses nothing.
+model ContactMessage {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  company     String
+  email       String
+  phone       String
+  inquiryType String    @map("inquiry_type")
+  message     String    @db.Text
+  /// Hash of the sender's address (never the address itself), used only to limit repeat sends.
+  senderHash  String?   @map("sender_hash")
+  emailedAt   DateTime? @map("emailed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([senderHash, createdAt])
+  @@index([createdAt])
+  @@map("contact_messages")
+}

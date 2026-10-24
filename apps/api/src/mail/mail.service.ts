@@ -5,6 +5,8 @@ import type { Transporter } from 'nodemailer';
 
 type MailPayload = {
   to: string;
+  /** Where a reply goes (the visitor, for contact-form mail). */
+  replyTo?: string;
   subject: string;
   text: string;
   html?: string;
@@ -68,6 +70,7 @@ export class MailService {
       await this.transporter.sendMail({
         from: this.from,
         to: payload.to,
+        ...(payload.replyTo ? { replyTo: payload.replyTo } : {}),
         subject: payload.subject,
         text: payload.text,
         html: payload.html ?? `<p>${payload.text.replace(/\n/g, '<br/>')}</p>`,
