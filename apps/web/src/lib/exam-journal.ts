@@ -6,25 +6,63 @@
  * and what is still unsent goes out when the connection returns. Works from memory if local storage
  * is unavailable or full, and never throws into the exam.
  */
+export type JournalValue = unknown;
+export interface UnsentAnswer {
+  questionId: string;
+  studentAnswer: JournalValue;
+  capturedAt: number;
+  v: number;
+}
+export interface UnsentEssay {
+  taskType: string;
+  essayText: string;
+  wordCount: number;
+  capturedAt: number;
+  v: number;
+}
+interface AnswerEntry {
+  value: JournalValue;
+  at: number;
+  v: number;
+  sent: boolean;
+}
+interface EssayEntry {
+  essayText: string;
+  wordCount: number;
+  at: number;
+  v: number;
+  sent: boolean;
+}
+interface StoredJournal {
+  answers?: Record<string, AnswerEntry>;
+  essays?: Record<string, EssayEntry>;
+  submitRequestedAt?: number | null;
+  touchedAt?: number;
+}
+
 const PREFIX = 'ielts_exam_journal:';
 // The waiting integrity events live under their own key (see auth-client.js); pruned together.
 const INTEGRITY_QUEUE_PREFIX = 'ielts_exam_integrity:';
 
-function readStored(key) {
+function readStored(key: string): StoredJournal | null {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : null;
+    return parsed && typeof parsed === 'object' ? (parsed as StoredJournal) : null;
   } catch {
     return null;
   }
 }
 
-export function openJournal(attemptId) {
+export function openJournal(attemptId: string) {
   const key = `${PREFIX}${attemptId}`;
   const stored = readStored(key);
-  const state = {
+  const state: {
+    answers: Record<string, AnswerEntry>;
+    essays: Record<string, EssayEntry>;
+    submitRequestedAt: number | null;
+  } = {
     answers: stored?.answers && typeof stored.answers === 'object' ? stored.answers : {},
     essays: stored?.essays && typeof stored.essays === 'object' ? stored.essays : {},
     submitRequestedAt: stored?.submitRequestedAt ?? null,
@@ -39,7 +77,7 @@ export function openJournal(attemptId) {
   };
 
   let counter = 0;
-  const stamp = () => {
+  const stamp = (): number => {
     counter += 1;
     return counter;
   };
@@ -49,11 +87,11 @@ export function openJournal(attemptId) {
   }
 
   return {
-    recordAnswer(questionId, value, at = Date.now()) {
+    recordAnswer(questionId: string, value: JournalValue, at: number = Date.now()) {
       state.answers[questionId] = { value, at, v: stamp(), sent: false };
       persist();
     },
-    unsentAnswers() {
+    unsentAnswers(): UnsentAnswer[] {
       return Object.entries(state.answers)
         .filter(([, e]) => !e.sent)
         .map(([questionId, e]) => ({ questionId, studentAnswer: e.value, capturedAt: e.at, v: e.v }));
@@ -65,7 +103,7 @@ export function openJournal(attemptId) {
         capturedAt: e.at,
       }));
     },
-    markAnswersSent(sent) {
+    markAnswersSent(sent: Array<{ questionId: string; v: number }>) {
       for (const item of sent) {
         const entry = state.answers[item.questionId];
         if (entry && entry.v === item.v) entry.sent = true;
@@ -73,11 +111,11 @@ export function openJournal(attemptId) {
       persist();
     },
 
-    recordEssay(taskType, essayText, wordCount, at = Date.now()) {
+    recordEssay(taskType: string, essayText: string, wordCount: number, at: number = Date.now()) {
       state.essays[taskType] = { essayText, wordCount, at, v: stamp(), sent: false };
       persist();
     },
-    unsentEssays() {
+    unsentEssays(): UnsentEssay[] {
       return Object.entries(state.essays)
         .filter(([, e]) => !e.sent)
         .map(([taskType, e]) => ({ taskType, essayText: e.essayText, wordCount: e.wordCount, capturedAt: e.at, v: e.v }));
@@ -87,7 +125,7 @@ export function openJournal(attemptId) {
         Object.entries(state.essays).map(([taskType, e]) => [taskType, { essayText: e.essayText, wordCount: e.wordCount, capturedAt: e.at }]),
       );
     },
-    markEssaysSent(sent) {
+    markEssaysSent(sent: Array<{ taskType: string; v: number }>) {
       for (const item of sent) {
         const entry = state.essays[item.taskType];
         if (entry && entry.v === item.v) entry.sent = true;
@@ -95,14 +133,14 @@ export function openJournal(attemptId) {
       persist();
     },
 
-    hasUnsent() {
+    hasUnsent(): boolean {
       return (
         Object.values(state.answers).some((e) => !e.sent) ||
         Object.values(state.essays).some((e) => !e.sent)
       );
     },
 
-    requestSubmit(at = Date.now()) {
+    requestSubmit(at: number = Date.now()) {
       state.submitRequestedAt = at;
       persist();
     },
@@ -110,7 +148,7 @@ export function openJournal(attemptId) {
       state.submitRequestedAt = null;
       persist();
     },
-    submitRequested() {
+    submitRequested(): boolean {
       return state.submitRequestedAt != null;
     },
 
@@ -131,9 +169,9 @@ export function openJournal(attemptId) {
  * Removes copies left behind by sittings that ended some other way (a tab killed offline, a crash):
  * anything not touched for `maxAgeMs` (a day by default), and anything unreadable.
  */
-export function pruneJournals(maxAgeMs = 24 * 3_600_000) {
+export function pruneJournals(maxAgeMs: number = 24 * 3_600_000): void {
   try {
-    const stale = [];
+    const stale: string[] = [];
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
       if (!key || !(key.startsWith(PREFIX) || key.startsWith(INTEGRITY_QUEUE_PREFIX))) continue;

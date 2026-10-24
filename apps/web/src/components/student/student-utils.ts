@@ -1,9 +1,26 @@
-export function formatBand(value) {
+type DateInput = string | number | Date | null | undefined;
+export interface MockWindowInfo {
+  status?: string | null;
+  scheduledLaunchAt?: DateInput;
+  availableUntil?: DateInput;
+}
+export type MockPhase = 'ended' | 'not_open' | 'open';
+export interface AssignmentLike {
+  status?: string | null;
+  mockTest?: MockWindowInfo | null;
+}
+export interface PaperLike {
+  title?: string | null;
+  source?: string | null;
+  sourceVolume?: number | null;
+}
+
+export function formatBand(value: unknown): string {
   if (value == null || Number.isNaN(Number(value))) return '—';
   return Number(value).toFixed(1);
 }
 
-export function assignmentStatusLabel(status) {
+export function assignmentStatusLabel(status: string | null | undefined): string {
   switch (status) {
     case 'not_started':
       return 'Not started';
@@ -16,7 +33,7 @@ export function assignmentStatusLabel(status) {
   }
 }
 
-export function assignmentStatusTone(status) {
+export function assignmentStatusTone(status: string | null | undefined): string {
   switch (status) {
     case 'completed':
       return 'border-emerald-200 bg-emerald-50 text-emerald-700';
@@ -31,7 +48,7 @@ export function assignmentStatusTone(status) {
  * Time-based phase of a mock: before the open time, inside the window, or ended.
  * Drives the badge students see so a finished mock never stays "In progress".
  */
-export function getMockPhase(mockTest, now = Date.now()) {
+export function getMockPhase(mockTest: MockWindowInfo | null | undefined, now: number = Date.now()): MockPhase {
   const status = mockTest?.status ?? '';
   const opensAt = mockTest?.scheduledLaunchAt
     ? new Date(mockTest.scheduledLaunchAt).getTime()
@@ -53,7 +70,7 @@ export function getMockPhase(mockTest, now = Date.now()) {
  * Badge label + tone for an assignment row, combining the student's own
  * progress with the mock's time window.
  */
-export function mockBadge(assignment, now = Date.now()) {
+export function mockBadge(assignment: AssignmentLike | null | undefined, now: number = Date.now()) {
   const phase = getMockPhase(assignment?.mockTest, now);
   const status = assignment?.status ?? '';
 
@@ -89,7 +106,7 @@ export function mockBadge(assignment, now = Date.now()) {
 }
 
 /** Whether a student may start papers on this mock right now. */
-export function getMockWindow(mockTest, now = Date.now()) {
+export function getMockWindow(mockTest: MockWindowInfo | null | undefined, now: number = Date.now()) {
   const status = mockTest?.status ?? '';
   const opensAt = mockTest?.scheduledLaunchAt
     ? new Date(mockTest.scheduledLaunchAt).getTime()
@@ -147,7 +164,7 @@ export function getMockWindow(mockTest, now = Date.now()) {
  * Extract volume number and test number for Cambridge and other IELTS series
  * to enable descending chronological sorting (Cam 21 -> 20 -> 19 -> ... -> 1).
  */
-export function parsePaperSortKey(title = '') {
+export function parsePaperSortKey(title: string | null = '') {
   const t = (title || '').trim().toLowerCase();
 
   // 1. Cambridge IELTS {volume} ... Test {test}
@@ -194,7 +211,7 @@ export function parsePaperSortKey(title = '') {
   };
 }
 
-export function comparePapers(a, b) {
+export function comparePapers(a: PaperLike | null | undefined, b: PaperLike | null | undefined): number {
   const keyA = parsePaperSortKey(a?.title || '');
   const keyB = parsePaperSortKey(b?.title || '');
 
@@ -217,7 +234,7 @@ export function comparePapers(a, b) {
   return (a?.title || '').localeCompare(b?.title || '');
 }
 
-export function sortPapers(papers = []) {
+export function sortPapers<T extends PaperLike>(papers: T[] = []): T[] {
   return [...papers].sort(comparePapers);
 }
 
@@ -229,26 +246,26 @@ export function sortPapers(papers = []) {
  * columns existed — it guesses from wording and defaults everything unknown to
  * "Cambridge", which would mislabel material from any other source.
  */
-export function paperSource(paper) {
+export function paperSource(paper: PaperLike | null | undefined): string {
   if (paper?.source) return paper.source;
   const label = extractSeries(paper?.title ?? '');
   return label.startsWith('Cam') ? 'Cambridge' : label;
 }
 
-export function paperVolume(paper) {
+export function paperVolume(paper: PaperLike | null | undefined): number | null {
   if (paper?.sourceVolume != null) return paper.sourceVolume;
   const match = String(paper?.title ?? '').match(/cambridge\s*(?:ielts)?\s*(\d+)/i);
   return match ? Number(match[1]) : null;
 }
 
 /** "Cambridge 15" for a chip, or just the source when it is not numbered. */
-export function paperSeriesLabel(paper) {
+export function paperSeriesLabel(paper: PaperLike | null | undefined): string {
   const source = paperSource(paper);
   const volume = paperVolume(paper);
   return volume == null ? source : `${source} ${volume}`;
 }
 
-export function extractSeries(title = '') {
+export function extractSeries(title: string | null = ''): string {
   if (!title) return 'Practice Paper';
   if (title.toLowerCase().includes('plus 3')) return 'Plus 3';
   if (title.toLowerCase().includes('plus 2')) return 'Plus 2';
@@ -260,7 +277,7 @@ export function extractSeries(title = '') {
   return 'Cambridge';
 }
 
-export function sortSeriesList(seriesArray = []) {
+export function sortSeriesList(seriesArray: string[] = []): string[] {
   return [...seriesArray].sort((a, b) => {
     const numA = parseInt(a.match(/\d+/)?.[0] || '0', 10);
     const numB = parseInt(b.match(/\d+/)?.[0] || '0', 10);

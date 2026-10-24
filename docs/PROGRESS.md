@@ -71,8 +71,11 @@ Converted so far:
 - `lib/initials.ts`
 - `lib/block-id.ts`
 - `lib/sanitize-html.ts`
+- `lib/server-clock.ts`, `lib/safe-link.ts`, `lib/exam-journal.ts`
+- `lib/exam-results.ts`
+- `components/student/student-utils.ts`
 
-Suggested order for the rest: the remaining `lib/` utilities (pure, no JSX),
-then `components/student/student-utils`, then leaf components, then the shells.
+Next: `lib/auth-client.js` (the single API layer, 780 lines, largest and most valuable),
+then leaf components, then the shells.
 Convert a file only when it has tests, for the same reason the exam-shell merge
 waited for them.

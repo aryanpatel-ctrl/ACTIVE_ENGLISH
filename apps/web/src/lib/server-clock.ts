@@ -7,25 +7,32 @@
  * answer both come from here, so setting the device clock back buys no extra time.
  * Before the first server contact it falls back to the device clock.
  */
-export function createServerClock() {
-  let anchor = null; // { serverMs, perfMs }
+export interface ServerClock {
+  note(serverMs: number): void;
+  now(): number;
+  hasAnchor(): boolean;
+  reset(): void;
+}
 
-  const monotonic = () =>
+export function createServerClock(): ServerClock {
+  let anchor: { serverMs: number; perfMs: number } | null = null;
+
+  const monotonic = (): number =>
     typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
 
-  const clock = {
-    note(serverMs) {
+  const clock: ServerClock = {
+    note(serverMs: number) {
       if (!Number.isFinite(serverMs)) return;
       anchor = { serverMs, perfMs: monotonic() };
     },
-    now() {
+    now(): number {
       return anchor ? anchor.serverMs + (monotonic() - anchor.perfMs) : Date.now();
     },
-    hasAnchor() {
+    hasAnchor(): boolean {
       return anchor !== null;
     },
     /** Forget the last server time (a new page load starts from the device clock again). */
-    reset() {
+    reset(): void {
       anchor = null;
     },
   };
