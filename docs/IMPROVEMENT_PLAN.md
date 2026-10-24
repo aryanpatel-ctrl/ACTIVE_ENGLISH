@@ -17,7 +17,7 @@ run on any of it yet.
 | 2 Exam reliability | 17 | 17 | Done. 2.3 (dropped connection) built 2026-10-24 on `feat/offline-exam`. |
 | 3 Scoring correctness | 7 | 7 | Done. Listening keys 84/84, Reading repairs, the exam-vs-stored grading fix, IELTS answer-matching rules (3.1), Writing band (Task 1 out of 3, Task 2 out of 6) (3.6), mock overall labelled as an estimate (3.7). Open: 6 arguable answers need the printed publisher key. Branches `fix/phase-3-scoring`, `feat/grading-qa-check`, `fix/answer-matching`, `fix/writing-band-weighting`, `fix/mock-overall-label`. |
 | 4 Admin / CMS / API hardening | 19 | 15 | 15 done (4.18 contact form now done), 4 mostly done (4.8, 4.10, 4.15, 4.16: a durable queue, the IP-throttle choice and Cloudinary clean-up are left). Branches `feat/phase-4-hardening`, `feat/contact-form`. |
-| 5 Performance | 23 | 17 | 17 done, 5 partly (5.8, 5.12, 5.13, 5.18, 5.19, 5.22 less 5.6/5.15 now done), 5.12 only partly. Exam journey for 1,500 students 77.7 s -> 35.8 s; submit p50 -65%; auto-submit tail 10.8 s -> 2.7 s. Branches `perf/phase-5`, `perf/phase-5-leftovers`. See the Phase 5 status table. |
+| 5 Performance | 23 | 17 | 17 done; 6 partly done (5.8, 5.12, 5.13, 5.18, 5.19, 5.22). Exam journey for 1,500 students 77.7 s -> 35.8 s; submit p50 -65%; auto-submit tail 10.8 s -> 2.7 s. Branches `perf/phase-5`, `perf/phase-5-leftovers`. See the Phase 5 status table. |
 | 6 Structure and cleanup | 11 | 7 | 6.1, 6.2, 6.6, 6.7, 6.9, 6.10, 6.11 done; 6.3, 6.4, 6.5, 6.8 partly. See the Phase 6 status table. Branch `perf/phase-5-leftovers`. |
 
 Legend: done, deferred, not started.
