@@ -138,8 +138,8 @@ export class StudentService {
 
     // Mock results stay hidden until released: leave their bands, and the sittings behind them, out
     // of every figure below.
-    const unreleasedMocks = new Set(
-      allAssignments.filter((row) => row.resultsReleasedAt == null).map((row) => row.mockTestId),
+    const releasedMocks = new Set(
+      allAssignments.filter((row) => row.resultsReleasedAt != null).map((row) => row.mockTestId),
     );
     const assignments = allAssignments.map((row) =>
       row.resultsReleasedAt == null
@@ -153,9 +153,10 @@ export class StudentService {
           }
         : row,
     );
-    const attempts = allAttempts.filter(
-      (row) => !(row.mockTestId && unreleasedMocks.has(row.mockTestId)),
-    );
+    // Only practice sittings, and sittings of a mock whose result is released and visible, count.
+    // A mock that is unreleased, a draft or cancelled contributes nothing (its assignment may not
+    // even be in the list above, so the rule is "released or not a mock", not "not unreleased").
+    const attempts = allAttempts.filter((row) => !row.mockTestId || releasedMocks.has(row.mockTestId));
 
     const completed = assignments.filter((row) => row.status === 'completed');
     const inProgress = assignments.filter((row) => row.status === 'in_progress');

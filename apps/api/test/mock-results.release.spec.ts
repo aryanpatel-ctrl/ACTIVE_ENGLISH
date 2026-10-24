@@ -296,6 +296,31 @@ describe('what a student can find out about a mock', () => {
   });
 });
 
+describe('sittings of a mock the student may not see', () => {
+  it('a cancelled mock that was never released adds nothing to practice counts, averages or history', async () => {
+    const c = await setup();
+    await sit(c, c.r.id); await markRL(c);
+    await prisma.mockTest.update({ where: { id: c.mock.id }, data: { status: 'cancelled' } });
+    const progress = (await students.getProgress(c.student.id)) as any;
+    expect(progress.history).toHaveLength(0);
+    expect(progress.practice.counts).toEqual({ reading: 0, listening: 0, writing: 0 });
+    expect(progress.averages.reading).toBeNull();
+  });
+
+  it('a released mock still shows its sittings, and practice sittings are untouched', async () => {
+    const c = await setup();
+    const sat = await sit(c, c.r.id);
+    await prisma.testAttempt.update({ where: { id: sat.id }, data: { bandScore: 7 } });
+    await markRL(c);
+    await prisma.mockTestAssignment.update({ where: { id: c.assignment.id }, data: { resultsReleasedAt: new Date() } });
+    const practice = await prisma.testAttempt.create({
+      data: { studentId: c.student.id, paperId: c.l.id, durationSeconds: 3600, serverDeadline: new Date(), status: 'submitted', submittedAt: new Date(), bandScore: 6 },
+    });
+    const progress = (await students.getProgress(c.student.id)) as any;
+    expect(progress.history.map((h: any) => h.id).sort()).toEqual([sat.id, practice.id].sort());
+  });
+});
+
 describe('clock-driven life of a mock', () => {
   const lifecycle = () => new MockLifecycleService(prisma as never, mail, release);
 

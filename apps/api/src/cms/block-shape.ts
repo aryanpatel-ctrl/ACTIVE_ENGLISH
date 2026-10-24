@@ -16,7 +16,9 @@ export function blockSkeleton(blocks: unknown): string {
       out.push(`${path}[${value.length}]`);
       for (const item of value) walk(item, path);
     } else if (value && typeof value === 'object') {
-      for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+      // Sorted: Postgres jsonb hands keys back in its own order (shorter names first), not the order
+      // the builder wrote them in, and the order of keys says nothing about the questions.
+      for (const [key, nested] of Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
         if (SKELETON_KEYS.has(key) && (typeof nested === 'string' || typeof nested === 'number')) {
           out.push(`${path}.${key}=${nested}`);
         } else if (nested && typeof nested === 'object') {

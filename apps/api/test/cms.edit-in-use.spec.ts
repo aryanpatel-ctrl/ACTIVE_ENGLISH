@@ -44,6 +44,33 @@ describe('skeleton of blocks', () => {
   });
 });
 
+describe('skeleton ignores key order', () => {
+  it('is the same for blocks written in a different key order', () => {
+    const a = [{ id: 'b', type: 'MatchingTable', config: { statements: [{ id: 's1', number: 1 }], options: [{ id: 'A' }, { id: 'B' }] } }];
+    const b = [{ type: 'MatchingTable', id: 'b', config: { options: [{ id: 'A' }, { id: 'B' }], statements: [{ number: 1, id: 's1' }] } }];
+    expect(blockSkeleton(a)).toBe(blockSkeleton(b));
+  });
+
+  it('survives a trip through the database (jsonb reorders keys), so a wording fix is not mistaken for a change', async () => {
+    const written = [{
+      id: 'b1', type: 'MatchingTable',
+      config: { instruction: 'Match.', statements: [{ id: 's1', number: 1, text: 'one' }, { id: 's2', number: 2, text: 'two' }], options: [{ id: 'A', text: 'a' }, { id: 'B', text: 'b' }] },
+    }];
+    const passage = await prisma.cmsPassage.create({ data: { title: 'T', htmlContent: '<p>x</p>', blocks: written as never, createdBy: null } });
+    await publishedPaperOn({ cmsPassageId: passage.id });
+    // The stored copy may come back with its keys in another order than they were written in.
+    const stored = await prisma.cmsPassage.findUniqueOrThrow({ where: { id: passage.id } });
+    expect(blockSkeleton(stored.blocks)).toBe(blockSkeleton(written));
+
+    const reworded = JSON.parse(JSON.stringify(written));
+    reworded[0].config.statements[0].text = 'one, reworded';
+    reworded[0].config.instruction = 'Match each statement.';
+    await expect(
+      service.updatePassage(passage.id, { title: 'T', htmlContent: '<p>x</p>', blocks: reworded } as never),
+    ).resolves.toBeTruthy();
+  });
+});
+
 describe('editing a passage that a published paper uses', () => {
   const dto = (blocks: unknown[], html = '<p>Text</p>') => ({ title: 'T', htmlContent: html, blocks }) as never;
 
