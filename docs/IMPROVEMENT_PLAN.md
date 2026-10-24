@@ -17,7 +17,7 @@ run on any of it yet.
 | 2 Exam reliability | 17 | 16 | Done except 2.3 (on hold for an owner decision). Branch `fix/phase-2-exam-reliability`. |
 | 3 Scoring correctness | 7 | 2 | 3.3 and 3.5 done. 3.4 blocked on the missing Listening keys; 3.1, 3.2, 3.6 await approval. Branch `fix/phase-3-scoring`. |
 | 4 Admin / CMS / API hardening | 19 | 14 | 14 done, 4 mostly done (4.8, 4.10, 4.15, 4.16: a durable queue, IP throttle choice and Cloudinary clean-up left), 4.18 needs your decision. Branch `feat/phase-4-hardening`. See the Phase 4 status table. |
-| 5 Performance | 23 | 0 | Not started. 5.5 should win back the ~125ms submit slowdown. |
+| 5 Performance | 23 | 16 | 16 done, 6 partly (5.6, 5.8, 5.13, 5.18, 5.19, 5.22), 5.12 and 5.15 not done. Exam journey for 1,500 students 77.7 s -> 35.8 s; submit p50 -65%; auto-submit tail 10.8 s -> 2.7 s. Branch `perf/phase-5`. See the Phase 5 status table. |
 | 6 Structure and cleanup | 11 | 0 | Not started. Do last. |
 
 Legend: done, deferred, not started.
@@ -592,6 +592,54 @@ New settings: `HEALTH_TOKEN` (api), `VISITOR_ALERTS` (web), optional `AI_TIMEOUT
 | 5.23 | Fix `deploy-aca-env.yml`: fail on migration timeout, check the specific execution, propagate background-job failures, add a version/sha to `/health` and compare it, avoid `cancel-in-progress` on production deploys |
 
 Exit criteria: re-run the Phase-0 load test; record before/after; no regression in the smoke checklist.
+
+### Phase 5 status — most done (2026-10-24, branch `perf/phase-5`)
+
+Measured the way the plan asks: 1,500 students, concurrency 200, the same laptop (API, Postgres and the load
+generator on one machine), compiled API, Redis off, minted sessions. The Phase-0 baseline used a one-question
+paper; this run uses a realistic **40-question paper** and adds the attempt page, four autosaves of 10 answers and
+three heartbeats per student, so the numbers below are a fresh before/after on that workload, not the old table.
+
+| step (p50 / p95) | before | after | change |
+|---|---|---|---|
+| `POST /attempts/start` | 874 / 1245 ms | 759 / 1027 ms | -13% |
+| `GET /attempts/:id` (attempt page) | 576 / 756 ms | 440 / 794 ms | -24% p50 |
+| `PUT answers` (10 each) | 754 / 1332 ms | 436 / 583 ms | -42% |
+| `POST heartbeat` | 466 / 818 ms | 167 / 287 ms | -64% |
+| `POST /attempts/:id/submit` | 3292 / 6950 ms | 1143 / 1335 ms | **-65%** |
+| whole journey, 1,500 students | 77.7 s | **35.8 s** | -54% |
+
+Auto-submit at one shared deadline (Redis + BullMQ, 500 attempts, measured from the moment the jobs fire):
+last one finalised **10.8 s -> 2.7 s** (worker concurrency 1 -> 8).
+
+| # | Result |
+|---|---|
+| 5.1 | Done. Indexes for the writing queue and reports, a student's finished attempts, and the CMS foreign keys that had none; the duplicate `ai_evaluations` index is gone (migration `20261022140000_perf_indexes`, idempotent). The raw-SQL partial unique index (one live attempt per paper) is untouched; Prisma still cannot declare it, so never run `migrate dev` against a shared database. |
+| 5.2 | Done. Autosave: which questions belong to a paper is cached 30 s (one load shared by everyone), the attempt is read once, and the batch is one `INSERT .. ON CONFLICT` instead of one upsert per answer. |
+| 5.3 | Done. Heartbeat is one `UPDATE .. RETURNING`; an overdue, foreign or closed attempt falls through to the old full path, so the messages and the closing behaviour are unchanged. |
+| 5.4 | Done. The paper graph shown on the attempt page (and its with-keys / scrubbed views) is cached per paper for 30 s, `PAPER_CACHE_SECONDS` (0 = off). An edited paper reaches students within that time. |
+| 5.5 | Done. Submit grades all answers with one `UPDATE .. FROM unnest(..)` and no longer loads the writing prompts and CMS text of an objective paper. |
+| 5.6 | Done. Auto-submit worker runs `AUTO_SUBMIT_CONCURRENCY` (default 8) jobs at once. Running it as a separate process is **not done**. |
+| 5.7 | Done. Integrity events: the same event inside a second counts once, at most 1,000 per attempt, details over 500 characters are replaced by a marker, and the extra audit-log row and second count are gone. |
+| 5.8 | Partly. The CMS lists send summaries (title, dates, question and block counts) instead of every passage's text and blocks (about 8.6 MB for the 957 passages); the full item is fetched when opened. **Not done:** student progress/practice lists, admin student detail, mock results aggregated in SQL, faculty cursor paging, and the 50-student / 100-paper caps in MockBuilder. |
+| 5.9 | Done. Audit-log filter is a prefix match that can use the index (`%` and `_` are plain characters); optional retention `AUDIT_LOG_RETENTION_DAYS` (off by default, minimum 30). |
+| 5.10 | Done. `DB_POOL_SIZE` / `DB_POOL_TIMEOUT_SECONDS`; `docs/DEPLOY.md` has the `max_connections` headroom sum. |
+| 5.11 | Done. The user behind a token is cached 15 s (`AUTH_USER_CACHE_SECONDS`); a deactivation still takes effect at once through the force-logout path, on every instance. |
+| 5.12 | **Not done.** Splitting the exam shell's timer, audio clock and drag state into leaf components is a large refactor of the screen students sit; it needs a browser check that I cannot run here. |
+| 5.13 | Partly. A given text is sanitised once and remembered (it was re-cleaned on every keystroke). Not done: `React.memo` on question blocks, stable callbacks, the `DragAndDropSummary` effects. |
+| 5.14 | Done (the same memo). |
+| 5.15 | **Not done.** Lazy-loading the charts means moving chart markup into separate files; deferred with 5.12. |
+| 5.16 | Done. Fonts come from `next/font`; the blocking Google Fonts `@import` is gone. |
+| 5.17 | Done. Notification polling and the clock refreshes stop in a hidden tab and catch up when it returns (the exam heartbeat is untouched); the shell and page share one `/me` request (cleared on sign-out). |
+| 5.18 | Partly. Logo 533 KB -> 26 KB, home backdrop 281 KB -> 138 KB, unused `copperlane` files removed; a test keeps public images under 150 KB. Not done: `next/image` for exam figures. |
+| 5.19 | Partly. Three pure-markup home sections are now server components; the others hold state or handlers. |
+| 5.20 | Done. Admin papers, mock and user lists (and the mock builder's student search) ignore an answer that arrives for old search text. |
+| 5.21 | Done. The shared package is compiled once in CI; typecheck and the API/web builds reuse it. `setup-node` already shares the npm cache between jobs. |
+| 5.22 | Partly. The API image installs only the API and shared dependencies (the web's stay out) and `.dockerignore` skips docs, db dumps, scripts and tests. Manifests-first layering was already in place. **Not verified:** the image build was started here but the machine ran out of disk and Docker stopped before I could run the image; build it once in CI before relying on it. |
+| 5.23 | Done in the workflow files, not run: a migration that does not finish in 5 minutes now fails the deploy; it follows the execution it started; a failed API or web update fails the step; production deploys queue instead of cancelling each other; the old smoke test (which looked for the exam counts that `/health` no longer returns without a token) is replaced by `/api/health/ready`, which checks the database, the schema, and that the running build's `version` equals the image tag (`APP_VERSION` is baked into the API image). |
+
+New settings: `PAPER_CACHE_SECONDS`, `AUTH_USER_CACHE_SECONDS`, `AUTO_SUBMIT_CONCURRENCY`, `DB_POOL_SIZE`, `DB_POOL_TIMEOUT_SECONDS`, `AUDIT_LOG_RETENTION_DAYS`, build arg `APP_VERSION`.
+Caveats: all numbers are one laptop, so use them as relative; a short paper cache means a paper edited during an exam shows up within 30 s.
 
 ---
 
