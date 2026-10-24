@@ -26,6 +26,7 @@ import {
   createMockTest,
   getMockReadiness,
   getMockTest,
+  getPaper,
   launchMockTest,
   listPapers,
   listUsers,
@@ -83,6 +84,60 @@ function toPayload(values, studentIds) {
   };
 }
 
+const PAPER_PAGE_SIZE = 100;
+
+// Published papers of one skill. The list is searched on the server and capped
+// at PAPER_PAGE_SIZE, so the caller shows how many matched; a paper that is
+// already attached is fetched by id so it stays selectable even when it is
+// outside the shown page.
+function usePaperOptions(skill, search, selectedId) {
+  const [result, setResult] = useState({ items: [], total: 0 });
+  const [attached, setAttached] = useState(null);
+  const begin = useLatestRequest();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const request = begin();
+      listPapers({
+        status: 'published',
+        skill,
+        search: search || undefined,
+        pageSize: PAPER_PAGE_SIZE,
+      })
+        .then((value) => {
+          if (!request.isCurrent()) return;
+          const items = Array.isArray(value) ? value : value.items ?? [];
+          setResult({ items, total: Array.isArray(value) ? items.length : value.total ?? items.length });
+        })
+        .catch((err) =>
+          toast.error(err instanceof Error ? err.message : 'Could not load papers'),
+        );
+    }, search ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [begin, search, skill]);
+
+  useEffect(() => {
+    if (!selectedId || result.items.some((paper) => paper.id === selectedId)) return;
+    let cancelled = false;
+    getPaper(selectedId)
+      .then((paper) => {
+        if (!cancelled) setAttached(paper);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [result.items, selectedId]);
+
+  return useMemo(() => {
+    const items = [...result.items];
+    if (selectedId && attached?.id === selectedId && !items.some((paper) => paper.id === selectedId)) {
+      items.unshift(attached);
+    }
+    return { items, total: result.total };
+  }, [attached, result, selectedId]);
+}
+
 function initials(name) {
   return String(name || '')
     .split(/\s+/)
@@ -94,8 +149,11 @@ function initials(name) {
 
 export default function MockBuilder({ mockId }) {
   const router = useRouter();
-  const [papers, setPapers] = useState([]);
+  const [paperSearch, setPaperSearch] = useState({ reading: '', listening: '', writing: '' });
   const [students, setStudents] = useState([]);
+  const [studentTotal, setStudentTotal] = useState(0);
+  const [studentPage, setStudentPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [studentSearch, setStudentSearch] = useState('');
   const [selectedStudents, setSelectedStudents] = useState([]);
   const [readiness, setReadiness] = useState(null);
@@ -120,19 +178,10 @@ export default function MockBuilder({ mockId }) {
   const formValues = useWatch({ control: form.control });
   const audienceMode = formValues?.audienceMode ?? 'all';
 
-  useEffect(() => {
-    Promise.all([
-      listPapers({ status: 'published', pageSize: 100 }),
-      listUsers({ role: 'student', status: 'active', pageSize: 50 }),
-    ])
-      .then(([paperResult, userResult]) => {
-        setPapers(Array.isArray(paperResult) ? paperResult : paperResult.items ?? []);
-        setStudents(Array.isArray(userResult) ? userResult : userResult.items ?? []);
-      })
-      .catch((err) =>
-        toast.error(err instanceof Error ? err.message : 'Could not load builder options'),
-      );
-  }, []);
+  const readingOptions = usePaperOptions('reading', paperSearch.reading, formValues?.readingPaperId);
+  const listeningOptions = usePaperOptions('listening', paperSearch.listening, formValues?.listeningPaperId);
+  const writingOptions = usePaperOptions('writing', paperSearch.writing, formValues?.writingPaperId);
+  const bySkill = { reading: readingOptions, listening: listeningOptions, writing: writingOptions };
 
   useEffect(() => {
     if (!mockId) return;
@@ -172,23 +221,39 @@ export default function MockBuilder({ mockId }) {
         pageSize: 50,
       })
         .then((result) => {
-          if (request.isCurrent()) setStudents(Array.isArray(result) ? result : result.items ?? []);
+          if (!request.isCurrent()) return;
+          const items = Array.isArray(result) ? result : result.items ?? [];
+          setStudents(items);
+          setStudentTotal(Array.isArray(result) ? items.length : result.total ?? items.length);
+          setStudentPage(1);
         })
         .catch(() => {});
     }, studentSearch ? 250 : 0);
     return () => clearTimeout(timer);
   }, [audienceMode, beginStudentRequest, studentSearch]);
 
-  const bySkill = useMemo(
-    () =>
-      Object.fromEntries(
-        slots.map((slot) => [
-          slot.skill,
-          papers.filter((paper) => paper.skill === slot.skill && paper.status === 'published'),
-        ]),
-      ),
-    [papers],
-  );
+  async function loadMoreStudents() {
+    setLoadingMore(true);
+    try {
+      const result = await listUsers({
+        role: 'student',
+        status: 'active',
+        search: studentSearch,
+        pageSize: 50,
+        page: studentPage + 1,
+      });
+      const items = Array.isArray(result) ? result : result.items ?? [];
+      setStudents((curr) => {
+        const known = new Set(curr.map((student) => student.id));
+        return [...curr, ...items.filter((student) => !known.has(student.id))];
+      });
+      setStudentPage((page) => page + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not load more students');
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const submit = form.handleSubmit(async (values) => {
     if (values.audienceMode === 'selected' && !selectedStudents.length) {
@@ -345,7 +410,8 @@ export default function MockBuilder({ mockId }) {
             <div className="divide-y divide-[#f0f1f2]">
               {slots.map((slot, index) => {
                 const Icon = slot.icon;
-                const options = bySkill[slot.skill] ?? [];
+                const { items: options, total: optionTotal } = bySkill[slot.skill];
+                const searching = paperSearch[slot.skill];
                 const current = formValues?.[slot.field];
 
                 return (
@@ -361,20 +427,39 @@ export default function MockBuilder({ mockId }) {
                       <span className="text-xs font-bold text-[#1f2328]">{slot.label}</span>
                     </div>
 
-                    <select
-                      className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none disabled:opacity-50"
-                      disabled={!options.length}
-                      {...form.register(slot.field)}
-                    >
-                      <option value="">
-                        {options.length ? `Select published ${slot.label}…` : 'No published papers found'}
-                      </option>
-                      {options.map((paper) => (
-                        <option key={paper.id} value={paper.id}>
-                          {paper.title} ({paper.questionCount || 40} Qs)
+                    <div className="space-y-1.5">
+                      <input
+                        className="h-8 w-full rounded-lg border border-[#e5e7eb] bg-white px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                        placeholder={`Search ${slot.skill} papers by title…`}
+                        aria-label={`Search ${slot.label}`}
+                        value={paperSearch[slot.skill]}
+                        onChange={(e) =>
+                          setPaperSearch((curr) => ({ ...curr, [slot.skill]: e.target.value }))
+                        }
+                      />
+                      <select
+                        className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none disabled:opacity-50"
+                        disabled={!options.length}
+                        aria-label={slot.label}
+                        {...form.register(slot.field)}
+                      >
+                        <option value="">
+                          {options.length ? `Select published ${slot.label}…` : 'No published papers found'}
                         </option>
-                      ))}
-                    </select>
+                        {options.map((paper) => (
+                          <option key={paper.id} value={paper.id}>
+                            {paper.title} ({paper.questionCount || 40} Qs)
+                          </option>
+                        ))}
+                      </select>
+                      {optionTotal > options.length ? (
+                        <p className="text-[11px] text-[#71767d]">
+                          Showing {options.length} of {optionTotal} papers. Type in the box to narrow the list.
+                        </p>
+                      ) : searching && !options.length ? (
+                        <p className="text-[11px] text-[#71767d]">No paper matches that search.</p>
+                      ) : null}
+                    </div>
 
                     <div>
                       {current ? (
@@ -478,6 +563,18 @@ export default function MockBuilder({ mockId }) {
                 <div className="border-t border-[#f0f1f2] px-4 py-2.5 text-xs text-[#71767d] bg-[#fafafa] font-semibold">
                   {selectedStudents.length} candidate(s) selected
                 </div>
+                {students.length < studentTotal ? (
+                  <div className="border-t border-[#f0f1f2] px-4 py-2.5 text-center">
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-[#C86D3B] hover:underline disabled:opacity-50"
+                      disabled={loadingMore}
+                      onClick={loadMoreStudents}
+                    >
+                      {loadingMore ? 'Loading…' : `Show more (${students.length} of ${studentTotal} shown)`}
+                    </button>
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
