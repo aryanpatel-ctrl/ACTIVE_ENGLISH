@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { writingBandFromTasks } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 function toNumber(value: Prisma.Decimal | number | null | undefined) {
@@ -105,8 +106,8 @@ export class StudentService {
           },
           writingSubmissions: {
             select: {
+              taskType: true,
               score: { select: { bandScore: true } },
-              aiEvaluation: { select: { overallBand: true, status: true } },
             },
           },
         },
@@ -205,30 +206,15 @@ export class StudentService {
     };
 
     const history = attempts.map((attempt) => {
+      // The stored band is the official one. If it is not written yet, show a Writing band only
+      // when every task has been reviewed; an AI estimate is never shown as the band.
       let bandScore = toNumber(attempt.bandScore);
       if (bandScore == null && attempt.writingSubmissions?.length) {
-        const facultyScores = attempt.writingSubmissions
-          .filter((s) => s.score?.bandScore != null)
-          .map((s) => Number(s.score!.bandScore));
-
-        if (facultyScores.length > 0) {
-          const sum = facultyScores.reduce((acc, curr) => acc + curr, 0);
-          bandScore = Math.round((sum / facultyScores.length) * 2) / 2;
-        } else {
-          const aiScores = attempt.writingSubmissions
-            .filter(
-              (s) =>
-                s.aiEvaluation?.status === 'completed' &&
-                s.aiEvaluation?.overallBand != null,
-            )
-            .map((s) => Number(s.aiEvaluation!.overallBand));
-
-          if (aiScores.length > 0) {
-            const nonZeroAi = aiScores.filter((score) => score > 0);
-            const validAiScores = nonZeroAi.length > 0 ? nonZeroAi : aiScores;
-            const sum = validAiScores.reduce((acc, curr) => acc + curr, 0);
-            bandScore = Math.round((sum / validAiScores.length) * 2) / 2;
-          }
+        const reviewed = attempt.writingSubmissions.filter((s) => s.score?.bandScore != null);
+        if (reviewed.length === attempt.writingSubmissions.length) {
+          bandScore = writingBandFromTasks(
+            reviewed.map((s) => ({ taskType: s.taskType, band: Number(s.score!.bandScore) })),
+          );
         }
       }
 

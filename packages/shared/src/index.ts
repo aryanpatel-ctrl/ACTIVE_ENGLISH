@@ -43,6 +43,8 @@ export {
   listeningBandFromRaw,
   bandFromSkill,
   averageIeltsBands,
+  roundIeltsBand,
+  writingBandFromTasks,
 } from './band-scores';
 export type {
   AiAnnotationType,
