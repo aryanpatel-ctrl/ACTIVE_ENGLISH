@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { runsBackgroundWork } from '../common/process-role';
 import { ConfigService } from '@nestjs/config';
 import { Queue, Worker, type Job } from 'bullmq';
 import { RedisService } from '../redis/redis.service';
@@ -46,6 +47,10 @@ export class AttemptJobsService implements OnModuleInit, OnModuleDestroy {
     };
 
     this.queue = new Queue(ATTEMPT_AUTO_SUBMIT_QUEUE, { connection });
+    if (!runsBackgroundWork()) {
+      this.logger.log('PROCESS_ROLE=web: scheduling auto-submit jobs, leaving them to a worker.');
+      return;
+    }
     this.worker = new Worker(
       ATTEMPT_AUTO_SUBMIT_QUEUE,
       async (job: Job<AutoSubmitJobData>) => {

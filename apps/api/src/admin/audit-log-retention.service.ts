@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { runsBackgroundWork } from '../common/process-role';
 import { PrismaService } from '../prisma/prisma.service';
 
 const DAY_MS = 86_400_000;
@@ -16,6 +17,7 @@ export class AuditLogRetentionService implements OnApplicationBootstrap, OnModul
   constructor(private readonly prisma: PrismaService) {}
 
   onApplicationBootstrap() {
+    if (!runsBackgroundWork()) return;
     this.timer = setInterval(() => void this.purge().catch(() => undefined), DAY_MS);
     this.timer.unref();
   }

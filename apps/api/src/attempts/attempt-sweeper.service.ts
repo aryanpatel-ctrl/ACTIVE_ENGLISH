@@ -4,6 +4,7 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
 } from '@nestjs/common';
+import { runsBackgroundWork } from '../common/process-role';
 import { AttemptsService } from './attempts.service';
 
 const DEFAULT_INTERVAL_MS = 30_000;
@@ -27,6 +28,7 @@ export class AttemptSweeperService implements OnApplicationBootstrap, OnModuleDe
       this.logger.warn('Attempt sweeper disabled (ATTEMPT_SWEEPER=off).');
       return;
     }
+    if (!runsBackgroundWork()) return;
     const interval = Number(process.env.ATTEMPT_SWEEP_INTERVAL_MS) || DEFAULT_INTERVAL_MS;
     this.timer = setInterval(() => void this.tick(), interval);
     this.timer.unref(); // never keep the process alive on its own

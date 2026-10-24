@@ -141,6 +141,15 @@ The `lint` job is blocking: the web app is at zero lint problems, and each remai
 React 19 compiler-rule exception carries an `eslint-disable-next-line` naming the rule
 and the reason, so a new violation fails the pull request.
 
+## Splitting background work from requests (optional)
+
+By default one process answers requests and also runs the auto-submit worker, the overdue-attempt
+sweep and the daily clean-ups. If heavy traffic ever makes exams slow, run the same API image twice:
+one app with `PROCESS_ROLE=web` (requests only, scaled as needed) and one with `PROCESS_ROLE=worker`
+(background work, keep it at one or two replicas, and give it the same health probes). Every instance
+still schedules auto-submit jobs; only the `worker` takes them off the queue. Nothing needs changing
+while a single process is enough.
+
 ## Capacity
 
 `docs/LOAD_TESTING.md` covers the mock-launch herd: what was measured, the
