@@ -13,7 +13,9 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/shared/package.json packages/shared/package.json
 
-RUN npm ci
+# Only what the API needs: its own dependencies and the shared package's. The web app's (Next, React,
+# charts) stay out of this image.
+RUN npm ci --workspace=@ielts/api --workspace=@ielts/shared --include-workspace-root
 
 FROM dependencies AS builder
 
@@ -29,6 +31,9 @@ FROM base AS runner
 
 ENV NODE_ENV=production
 ENV PORT=4000
+# The build serving requests, reported by /api/health so a deploy can confirm the new one is live.
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
 
 WORKDIR /app/apps/api
 
