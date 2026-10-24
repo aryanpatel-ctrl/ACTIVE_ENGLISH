@@ -1,5 +1,3 @@
-'use client';
-
 import { Star } from 'lucide-react';
 import { testimonials } from '@/data/testimonials';
 
