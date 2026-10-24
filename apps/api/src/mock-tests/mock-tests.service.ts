@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   MockAssignmentStatus,
@@ -10,6 +11,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { MockReleaseService } from './mock-release.service';
 import { MailService } from '../mail/mail.service';
 import {
   AudienceMode,
@@ -60,6 +62,8 @@ export class MockTestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    // Optional so tests that build this service by hand keep working.
+    @Optional() private readonly release?: MockReleaseService,
   ) {}
 
   async list(query: ListMockTestsQueryDto) {
@@ -158,6 +162,7 @@ export class MockTestsService {
         scheduledLaunchAt: true,
         availableUntil: true,
         audienceMode: true,
+        writingMarking: true,
         readingPaper: { select: paperSummarySelect },
         listeningPaper: { select: paperSummarySelect },
         writingPaper: { select: paperSummarySelect },
@@ -236,6 +241,8 @@ export class MockTestsService {
         writingBandScore: toNumber(assignment.writingBandScore),
         overallBandScore: toNumber(assignment.overallBandScore),
         writingReviewStatus: assignment.writingReviewStatus,
+        writingBandSource: assignment.writingBandSource,
+        resultsReleasedAt: assignment.resultsReleasedAt,
         submittedAt: assignment.submittedAt,
         attempts: {
           reading: summarize(bySkill('reading')),
@@ -308,6 +315,10 @@ export class MockTestsService {
         averageWriting,
         pendingWritingReviews,
         writingReviewsCompleted,
+        resultsReleased: students.filter((student) => student.resultsReleasedAt != null).length,
+        awaitingRelease: students.filter(
+          (student) => student.resultsReleasedAt == null && student.status !== 'not_started',
+        ).length,
         completionRate:
           assigned === 0 ? 0 : Math.round((completed / assigned) * 100),
         attemptRate:
@@ -331,7 +342,34 @@ export class MockTestsService {
     };
   }
 
+  /**
+   * A start time that has already gone by is not a schedule: the mock would open the moment it is
+   * launched, which is a different thing and should be chosen by launching it. Unchanged values are
+   * left alone so an old mock can still have its other details edited.
+   */
+  private assertFutureSchedule(
+    dto: { scheduledLaunchAt?: string | null; availableUntil?: string | null },
+    existing?: { scheduledLaunchAt: Date | null; availableUntil: Date | null },
+  ) {
+    const graceMs = 60_000;
+    const changed = (next: string | null | undefined, current: Date | null | undefined) =>
+      next != null && (current == null || new Date(next).getTime() !== current.getTime());
+    if (
+      changed(dto.scheduledLaunchAt, existing?.scheduledLaunchAt) &&
+      new Date(dto.scheduledLaunchAt as string).getTime() < Date.now() - graceMs
+    ) {
+      throw new BadRequestException('The start time must be in the future.');
+    }
+    if (
+      changed(dto.availableUntil, existing?.availableUntil) &&
+      new Date(dto.availableUntil as string).getTime() <= Date.now()
+    ) {
+      throw new BadRequestException('The closing time must be in the future.');
+    }
+  }
+
   async create(dto: CreateMockTestDto, actorId: string) {
+    this.assertFutureSchedule(dto);
     return this.prisma.$transaction(async (tx) => {
       await this.validatePapers(tx, dto);
       const studentIds = await this.resolveAudience(
@@ -356,6 +394,7 @@ export class MockTestsService {
           createdById: actorId,
           status: 'draft',
           audienceMode: dto.audienceMode,
+          writingMarking: dto.writingMarking,
           assignments: studentIds.length
             ? {
                 createMany: {
@@ -391,11 +430,39 @@ export class MockTestsService {
       if (!existing) {
         throw new NotFoundException('Mock test not found');
       }
-      if (existing.status !== 'draft' && existing.status !== 'scheduled') {
-        throw new BadRequestException(
-          'Only draft or scheduled mock tests can be updated',
-        );
+      if (existing.status === 'completed' || existing.status === 'cancelled') {
+        throw new BadRequestException('A finished or cancelled mock test cannot be changed');
       }
+      // Once the start time has passed, or anyone has sat a paper, the papers, the students and the
+      // times are fixed: changing them under people who are sitting it would be unfair. Only the
+      // instructions and a later closing time may change. ("Scheduled" never turns into "live" by
+      // itself, so the start time is what counts, not the status.)
+      const startedAlready =
+        existing.status === 'live' ||
+        (existing.scheduledLaunchAt != null && existing.scheduledLaunchAt.getTime() <= Date.now());
+      const frozen =
+        existing.status !== 'draft' &&
+        (startedAlready || (await tx.testAttempt.count({ where: { mockTestId: id } })) > 0);
+      if (frozen) {
+        const allowed = new Set(['instructions', 'availableUntil']);
+        const refused = Object.entries(dto)
+          .filter(([key, value]) => value !== undefined && !allowed.has(key))
+          .map(([key]) => key);
+        if (refused.length) {
+          throw new BadRequestException(
+            `This mock has started, so ${refused.join(', ')} can no longer be changed. Only the instructions and a later closing time can. Cancel it to start again.`,
+          );
+        }
+        if (
+          dto.availableUntil &&
+          (new Date(dto.availableUntil).getTime() <= Date.now() ||
+            (existing.availableUntil != null &&
+              new Date(dto.availableUntil).getTime() < existing.availableUntil.getTime()))
+        ) {
+          throw new BadRequestException('The closing time can only be moved later, and must be in the future.');
+        }
+      }
+      this.assertFutureSchedule(dto, existing);
 
       await this.validatePapers(tx, dto);
       const audienceMode =
@@ -453,6 +520,7 @@ export class MockTestsService {
                 ? null
                 : new Date(dto.availableUntil),
           status: dto.status as MockTestStatus | undefined,
+          writingMarking: dto.writingMarking,
           audienceMode,
         },
         include: { _count: { select: { assignments: true } } },
@@ -490,6 +558,40 @@ export class MockTestsService {
       await this.notifyAssignedStudents(mockTest.id, mockTest.title);
     }
     return mockTest;
+  }
+
+  /**
+   * "Release now": gives every student who has at least one band their result without waiting for
+   * the rest of the marking (for example a Writing task still with faculty). Whatever is missing is
+   * shown as not given and there is no overall band. Audited per student.
+   */
+  async releaseNow(id: string) {
+    const mock = await this.prisma.mockTest.findUnique({ where: { id }, select: { id: true, status: true } });
+    if (!mock) throw new NotFoundException('Mock test not found');
+    if (mock.status === 'draft' || mock.status === 'cancelled') {
+      throw new BadRequestException('This mock has no results to release.');
+    }
+    const rows = await this.prisma.mockTestAssignment.findMany({
+      where: { mockTestId: id, resultsReleasedAt: null, status: { not: 'not_started' } },
+      select: { id: true },
+    });
+    let released = 0;
+    for (const row of rows) {
+      if ((await this.release?.evaluate(row.id, { force: true })) === 'released') released += 1;
+    }
+    return { released, waiting: rows.length - released };
+  }
+
+  /** Mails a student their released result again. */
+  async resendResult(id: string, assignmentId: string) {
+    const row = await this.prisma.mockTestAssignment.findFirst({
+      where: { id: assignmentId, mockTestId: id },
+      select: { id: true },
+    });
+    if (!row) throw new NotFoundException('Assignment not found');
+    const sent = (await this.release?.resend(assignmentId)) ?? false;
+    if (!sent) throw new BadRequestException('This result has not been released yet.');
+    return { sent: true };
   }
 
   async readiness(id: string, db: Prisma.TransactionClient | PrismaService = this.prisma) {

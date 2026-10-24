@@ -2,7 +2,9 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   NotificationType,
@@ -19,6 +21,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { ListWritingSubmissionsQueryDto, ScoreWritingDto } from './dto/score-writing.dto';
 import { AiEvalService } from '../ai-eval/ai-eval.service';
+import { MockReleaseService } from '../mock-tests/mock-release.service';
 
 function toNumber(value: Prisma.Decimal | number | null | undefined) {
   if (value == null) return null;
@@ -53,10 +56,14 @@ function parseEssays(essayText: string | null, skill: PaperSkill): EssayMap {
 
 @Injectable()
 export class FacultyService {
+  private readonly logger = new Logger(FacultyService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly aiEval: AiEvalService,
+    // Optional so tests that build this service by hand keep working.
+    @Optional() private readonly release?: MockReleaseService,
   ) {}
 
   async overview(facultyId: string) {
@@ -339,6 +346,7 @@ export class FacultyService {
       4;
     const bandScore = roundIeltsBand(average);
 
+    let mockOwner: { mockTestId: string; studentId: string } | null = null;
     const result = await this.prisma.$transaction(async (tx) => {
       // Re-check inside the transaction, atomically: a double-clicked Score (or
       // two reviewers) can both pass the checks above, but only one update can
@@ -397,7 +405,14 @@ export class FacultyService {
       });
 
       await this.applyAttemptBand(tx, submission.attemptId);
-      await this.notifyStudent(tx, submission, bandScore);
+      // A mock's Writing result is announced once, with the rest of the mock, when it is released
+      // (MockReleaseService), not part by part as faculty score.
+      const owner = await tx.testAttempt.findUniqueOrThrow({
+        where: { id: submission.attemptId },
+        select: { mockTestId: true, studentId: true },
+      });
+      mockOwner = owner.mockTestId ? { mockTestId: owner.mockTestId, studentId: owner.studentId } : null;
+      if (!mockOwner) await this.notifyStudent(tx, submission, bandScore);
 
       await tx.auditLog.create({
         data: {
@@ -418,11 +433,20 @@ export class FacultyService {
     const fresh = await this.loadSubmission(submissionId);
     const studentEmail = fresh.student.email;
     const part = fresh.taskType === WritingTaskType.task2 ? 'Part 2' : 'Part 1';
-    void this.mail.send({
-      to: studentEmail,
-      subject: `Writing ${part} reviewed — Band ${bandScore.toFixed(1)}`,
-      text: `Your Writing ${part} has been reviewed. Band ${bandScore.toFixed(1)}. Open results: ${(process.env.WEB_APP_URL ?? 'http://localhost:3000')}/student/results`,
-    });
+    const owner = mockOwner as { mockTestId: string; studentId: string } | null;
+    if (owner) {
+      if (this.release) {
+        await this.release.evaluateForStudent(owner.mockTestId, owner.studentId).catch((err) =>
+          this.logger.error('Release check failed', err instanceof Error ? err.stack : undefined),
+        );
+      }
+    } else {
+      void this.mail.send({
+        to: studentEmail,
+        subject: `Writing ${part} reviewed — Band ${bandScore.toFixed(1)}`,
+        text: `Your Writing ${part} has been reviewed. Band ${bandScore.toFixed(1)}. Open results: ${(process.env.WEB_APP_URL ?? 'http://localhost:3000')}/student/results`,
+      });
+    }
     return {
       ...this.serializeSubmission(fresh, true),
       savedBandScore: toNumber(result.bandScore),
@@ -669,6 +693,7 @@ export class FacultyService {
 
       if (writingBand != null) {
         data.writingBandScore = writingBand;
+        data.writingBandSource = 'faculty';
         if (writingConfigured && readingDone && listeningDone) {
           const allBands = [nextReading, nextListening, writingBand].filter(
             (score): score is number => score != null,

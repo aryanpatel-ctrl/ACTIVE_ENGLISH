@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
   forwardRef,
 } from '@nestjs/common';
 import {
@@ -25,6 +26,7 @@ import {
 import { TtlCache } from '../common/ttl-cache';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { MockReleaseService } from '../mock-tests/mock-release.service';
 import { FacultyService } from '../faculty/faculty.service';
 import { AttemptJobsService } from './attempt-jobs.service';
 import { AutosaveAnswersDto } from './dto/autosave-answers.dto';
@@ -225,6 +227,8 @@ export class AttemptsService implements OnModuleInit {
     private readonly jobs: AttemptJobsService,
     @Inject(forwardRef(() => FacultyService))
     private readonly faculty: FacultyService,
+    // Optional so the many unit tests that build this service by hand keep working.
+    @Optional() private readonly release?: MockReleaseService,
   ) {}
 
   onModuleInit() {
@@ -444,9 +448,13 @@ export class AttemptsService implements OnModuleInit {
     // Review data (answer keys, transcript, integrity log) is for a sitting the
     // student actually finished. An abandoned (expired) attempt must not unlock
     // it, or leaving the exam would be a way to read the answers.
+    // A mock sitting never shows the student its answer keys, scores or bands here: their results
+    // arrive together, once marking is complete (MockReleaseService), on the mock's own page.
+    const inMock = attempt.mockTestId != null;
     const includeKeys =
-      attempt.status === AttemptStatus.submitted ||
-      attempt.status === AttemptStatus.auto_submitted;
+      !inMock &&
+      (attempt.status === AttemptStatus.submitted ||
+        attempt.status === AttemptStatus.auto_submitted);
 
     const leaveCount = await this.prisma.attemptIntegrityEvent.count({
       where: {
@@ -480,9 +488,10 @@ export class AttemptsService implements OnModuleInit {
       serverDeadline: attempt.serverDeadline,
       remainingSeconds: this.remainingSeconds(attempt.serverDeadline, attempt.status),
       submittedAt: attempt.submittedAt,
-      rawScore: toNumber(attempt.rawScore),
-      maxScore: toNumber(attempt.maxScore),
-      bandScore: toNumber(attempt.bandScore),
+      resultsHidden: inMock,
+      rawScore: inMock ? null : toNumber(attempt.rawScore),
+      maxScore: inMock ? null : toNumber(attempt.maxScore),
+      bandScore: inMock ? null : toNumber(attempt.bandScore),
       essayText: attempt.essayText ?? '',
       wordCount: attempt.wordCount ?? 0,
       essays: parseWritingEssays(attempt.essayText, page.paper.skill),
@@ -1010,6 +1019,17 @@ export class AttemptsService implements OnModuleInit {
           err instanceof Error ? err.stack : undefined,
         );
       }
+    }
+
+    // A mock result may now be complete (Reading/Listening are marked at once, and an AI-marked
+    // Writing may already have its band). Never allowed to undo or delay the submission.
+    if (attempt.mockTestId && this.release) {
+      await this.release.evaluateForStudent(attempt.mockTestId, attempt.studentId).catch((err) =>
+        this.logger.error(
+          `Release check failed for attempt ${attemptId}`,
+          err instanceof Error ? err.stack : undefined,
+        ),
+      );
     }
 
     return this.getForStudent(attempt.studentId, attemptId);

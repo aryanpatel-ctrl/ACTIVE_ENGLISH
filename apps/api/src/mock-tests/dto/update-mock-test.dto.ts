@@ -49,6 +49,10 @@ export class UpdateMockTestDto {
   @IsIn(['all', 'selected'])
   audienceMode?: AudienceMode;
 
+  @IsOptional()
+  @IsIn(['faculty', 'ai'])
+  writingMarking?: 'faculty' | 'ai';
+
   @ValidateIf((value: UpdateMockTestDto) =>
     value.audienceMode === 'selected' || value.studentIds !== undefined,
   )

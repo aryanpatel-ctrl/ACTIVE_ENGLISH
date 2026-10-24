@@ -79,7 +79,7 @@ export class StudentService {
   }
 
   async getProgress(studentId: string) {
-    const [assignments, attempts, paperTotals, completedPapers] = await Promise.all([
+    const [allAssignments, allAttempts, paperTotals, completedPapers] = await Promise.all([
       this.prisma.mockTestAssignment.findMany({
         where: { studentId },
         include: {
@@ -131,6 +131,27 @@ export class StudentService {
         },
       }),
     ]);
+
+    // Mock results stay hidden until released: leave their bands, and the sittings behind them, out
+    // of every figure below.
+    const unreleasedMocks = new Set(
+      allAssignments.filter((row) => row.resultsReleasedAt == null).map((row) => row.mockTestId),
+    );
+    const assignments = allAssignments.map((row) =>
+      row.resultsReleasedAt == null
+        ? {
+            ...row,
+            readingBandScore: null,
+            listeningBandScore: null,
+            writingBandScore: null,
+            overallBandScore: null,
+            writingReviewStatus: 'none' as const,
+          }
+        : row,
+    );
+    const attempts = allAttempts.filter(
+      (row) => !(row.mockTestId && unreleasedMocks.has(row.mockTestId)),
+    );
 
     const completed = assignments.filter((row) => row.status === 'completed');
     const inProgress = assignments.filter((row) => row.status === 'in_progress');
@@ -565,6 +586,8 @@ export class StudentService {
     writingBandScore: Prisma.Decimal | null;
     overallBandScore: Prisma.Decimal | null;
     writingReviewStatus: string;
+    writingBandSource?: string | null;
+    resultsReleasedAt?: Date | null;
     submittedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -580,14 +603,20 @@ export class StudentService {
       writingPaperId?: string | null;
     };
   }) {
+    // A student sees no band for a mock until its results are released (MockReleaseService), not even
+    // from the page's own JSON: the numbers are removed here, not just hidden by the screen.
+    const released = row.resultsReleasedAt != null;
     return {
       id: row.id,
       status: row.status,
-      readingBandScore: toNumber(row.readingBandScore),
-      listeningBandScore: toNumber(row.listeningBandScore),
-      writingBandScore: toNumber(row.writingBandScore),
-      overallBandScore: toNumber(row.overallBandScore),
-      writingReviewStatus: row.writingReviewStatus,
+      resultsReleased: released,
+      resultsReleasedAt: row.resultsReleasedAt ?? null,
+      writingBandSource: released ? row.writingBandSource ?? null : null,
+      readingBandScore: released ? toNumber(row.readingBandScore) : null,
+      listeningBandScore: released ? toNumber(row.listeningBandScore) : null,
+      writingBandScore: released ? toNumber(row.writingBandScore) : null,
+      overallBandScore: released ? toNumber(row.overallBandScore) : null,
+      writingReviewStatus: released ? row.writingReviewStatus : 'none',
       submittedAt: row.submittedAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
