@@ -3,8 +3,8 @@ import { serverClock } from './server-clock';
 
 const CSRF_KEY = 'ielts_csrf';
 // /me is asked for by the shell and the page together (see fetchMe).
-let meInFlight = null;
-let meCached = null;
+let meInFlight: Promise<any> | null = null;
+let meCached: { data: any; expires: number } | null = null;
 const LEGACY_ACCESS_KEY = 'ielts_access_token';
 const LEGACY_REFRESH_KEY = 'ielts_refresh_token';
 
@@ -17,7 +17,7 @@ function readCsrf() {
   return sessionStorage.getItem(CSRF_KEY) || '';
 }
 
-function storeCsrf(token) {
+function storeCsrf(token: string) {
   if (typeof window === 'undefined' || !token) return;
   sessionStorage.setItem(CSRF_KEY, token);
 }
@@ -43,7 +43,7 @@ export function getStoredAuth() {
   };
 }
 
-export function storeAuth({ user, csrfToken }) {
+export function storeAuth({ user, csrfToken }: { user?: unknown; csrfToken?: string }) {
   if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
   if (csrfToken) storeCsrf(csrfToken);
   localStorage.removeItem(LEGACY_ACCESS_KEY);
@@ -60,7 +60,7 @@ export function clearAuth() {
   sessionStorage.removeItem(CSRF_KEY);
 }
 
-function jsonError(data, fallback) {
+function jsonError(data: { message?: string | string[] } | null | undefined, fallback: string) {
   return Array.isArray(data?.message)
     ? data.message.join(', ')
     : data?.message || fallback;
@@ -76,13 +76,13 @@ async function ensureCsrfToken() {
   return data.csrfToken || '';
 }
 
-function withCsrfHeaders(headers = {}, csrfToken) {
-  const next = { ...headers };
+function withCsrfHeaders(headers: Record<string, string> = {}, csrfToken: string) {
+  const next: Record<string, string> = { ...headers };
   if (csrfToken) next['x-csrf-token'] = csrfToken;
   return next;
 }
 
-export async function loginRequest(email, password) {
+export async function loginRequest(email: string, password: string) {
   const normalizedEmail = (email || '').trim().toLowerCase();
   const response = await fetch(`${getApiBaseUrl()}/api/auth/login`, {
     method: 'POST',
@@ -156,7 +156,7 @@ async function fetchMeFresh() {
 // expired login together (the heartbeat, the poll, an autosave...), every one of
 // them used to send its own refresh: the first succeeded and the rest failed,
 // which logged the student out in the middle of the exam. They now share one.
-let refreshInFlight = null;
+let refreshInFlight: Promise<true | null> | null = null;
 // Counts successful refreshes, so a request can tell whether one finished while it
 // was in flight (a timestamp cannot: two events can share a millisecond).
 let refreshGeneration = 0;
@@ -209,7 +209,9 @@ const EXAM_POLL_TIMEOUT_MS = 10_000;
  * request cannot leave the exam on "Saving…" forever; the caller's retry logic
  * then takes over.
  */
-async function apiFetch(path, options = {}, allowRefresh = true, retriedCsrf = false) {
+type ApiOptions = Omit<RequestInit, 'headers'> & { timeoutMs?: number; headers?: Record<string, string> };
+
+async function apiFetch(path: string, options: ApiOptions = {}, allowRefresh = true, retriedCsrf = false) {
   const { timeoutMs, ...fetchOptions } = options;
   const csrfToken = await ensureCsrfToken();
   const headers = {
@@ -292,25 +294,25 @@ export function listUsers(filters = {}) {
   return apiFetch(`/api/users${queryString(normalized)}`);
 }
 
-export function getUser(userId) {
+export function getUser(userId: string) {
   return apiFetch(`/api/users/${userId}`);
 }
 
-export function createUser(payload) {
+export function createUser(payload: Record<string, unknown>) {
   return apiFetch('/api/users', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function updateUserStatus(userId, status) {
+export function updateUserStatus(userId: string, status: string) {
   return apiFetch(`/api/users/${userId}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });
 }
 
-export function bulkImportStudents(students) {
+export function bulkImportStudents(students: string[]) {
   return apiFetch('/api/users/import/students', {
     method: 'POST',
     body: JSON.stringify({ students }),
@@ -321,7 +323,7 @@ export function listPapers(filters = {}) {
   return apiFetch(`/api/papers${queryString(filters)}`);
 }
 
-export function getPaper(paperId) {
+export function getPaper(paperId: string) {
   return apiFetch(`/api/papers/${paperId}`);
 }
 
@@ -329,65 +331,65 @@ export function listCmsPassages() {
   return apiFetch('/api/cms/passages');
 }
 
-export function getCmsPassage(passageId) {
+export function getCmsPassage(passageId: string) {
   return apiFetch(`/api/cms/passages/${passageId}`);
 }
 
-export function createCmsPassage(payload) {
+export function createCmsPassage(payload: Record<string, unknown>) {
   return apiFetch('/api/cms/passages', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function updateCmsPassage(passageId, payload) {
+export function updateCmsPassage(passageId: string, payload: Record<string, unknown>) {
   return apiFetch(`/api/cms/passages/${passageId}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   });
 }
 
-export function deleteCmsPassage(passageId) {
+export function deleteCmsPassage(passageId: string) {
   return apiFetch(`/api/cms/passages/${passageId}`, { method: 'DELETE' });
 }
 
-export function publishCmsPaper(payload) {
+export function publishCmsPaper(payload: Record<string, unknown>) {
   return apiFetch('/api/cms/papers', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function listCmsWritingTasks(taskType) {
+export function listCmsWritingTasks(taskType: string) {
   return apiFetch(`/api/cms/writing-tasks${queryString({ taskType })}`);
 }
 
-export function createCmsWritingTask(payload) {
+export function createCmsWritingTask(payload: Record<string, unknown>) {
   return apiFetch('/api/cms/writing-tasks', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function updateCmsWritingTask(taskId, payload) {
+export function updateCmsWritingTask(taskId: string, payload: Record<string, unknown>) {
   return apiFetch(`/api/cms/writing-tasks/${taskId}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   });
 }
 
-export function deleteCmsWritingTask(taskId) {
+export function deleteCmsWritingTask(taskId: string) {
   return apiFetch(`/api/cms/writing-tasks/${taskId}`, { method: 'DELETE' });
 }
 
-export function publishCmsWritingPaper(payload) {
+export function publishCmsWritingPaper(payload: Record<string, unknown>) {
   return apiFetch('/api/cms/writing-papers', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export async function uploadCmsImage(file) {
+export async function uploadCmsImage(file: File | Blob) {
   const csrfToken = await ensureCsrfToken();
   const post = () => {
     const body = new FormData();
@@ -420,37 +422,37 @@ export function listMockTests(filters = {}) {
   return apiFetch(`/api/mock-tests${queryString(filters)}`);
 }
 
-export function getMockTest(mockId) {
+export function getMockTest(mockId: string) {
   return apiFetch(`/api/mock-tests/${mockId}`);
 }
 
-export function getMockReadiness(mockId) {
+export function getMockReadiness(mockId: string) {
   return apiFetch(`/api/mock-tests/${mockId}/readiness`);
 }
 
-export function getMockResults(mockId) {
+export function getMockResults(mockId: string) {
   return apiFetch(`/api/mock-tests/${mockId}/results`);
 }
 
-export function createMockTest(payload) {
+export function createMockTest(payload: Record<string, unknown>) {
   return apiFetch('/api/mock-tests', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function updateMockTest(mockId, payload) {
+export function updateMockTest(mockId: string, payload: Record<string, unknown>) {
   return apiFetch(`/api/mock-tests/${mockId}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
 }
 
-export function cancelMockTest(mockId) {
+export function cancelMockTest(mockId: string) {
   return apiFetch(`/api/mock-tests/${mockId}/cancel`, { method: 'POST' });
 }
 
-export function launchMockTest(mockId) {
+export function launchMockTest(mockId: string) {
   return apiFetch(`/api/mock-tests/${mockId}/launch`, { method: 'POST' });
 }
 
@@ -466,30 +468,30 @@ export function listStudentAssignments() {
   return apiFetch('/api/student/assignments');
 }
 
-export function getStudentAssignment(assignmentId) {
+export function getStudentAssignment(assignmentId: string) {
   return apiFetch(`/api/student/assignments/${assignmentId}`);
 }
 
-export function listStudentPracticePapers(skill) {
+export function listStudentPracticePapers(skill: string) {
   return apiFetch(`/api/student/practice/papers${queryString({ skill })}`);
 }
 
-export function startAttempt(payload) {
+export function startAttempt(payload: Record<string, unknown>) {
   return apiFetch('/api/attempts/start', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function getAttempt(attemptId) {
+export function getAttempt(attemptId: string) {
   return apiFetch(`/api/attempts/${attemptId}`);
 }
 
-export function getAttemptRemaining(attemptId) {
+export function getAttemptRemaining(attemptId: string) {
   return apiFetch(`/api/attempts/${attemptId}/remaining`, { timeoutMs: EXAM_POLL_TIMEOUT_MS });
 }
 
-export function autosaveAttemptAnswers(attemptId, answers) {
+export function autosaveAttemptAnswers(attemptId: string, answers: unknown[]) {
   return apiFetch(`/api/attempts/${attemptId}/answers`, {
     method: 'PUT',
     body: JSON.stringify({ answers }),
@@ -497,7 +499,7 @@ export function autosaveAttemptAnswers(attemptId, answers) {
   });
 }
 
-export function autosaveAttemptEssay(attemptId, taskType, essayText, wordCount) {
+export function autosaveAttemptEssay(attemptId: string, taskType: string, essayText: string, wordCount: number) {
   return apiFetch(`/api/attempts/${attemptId}/essay`, {
     method: 'PUT',
     body: JSON.stringify({ taskType, essayText, wordCount }),
@@ -506,7 +508,7 @@ export function autosaveAttemptEssay(attemptId, taskType, essayText, wordCount) 
 }
 
 /** Answers and essays captured offline, sent after the deadline (the server decides whether to keep them). */
-export function lateSyncAttempt(attemptId, payload) {
+export function lateSyncAttempt(attemptId: string, payload: Record<string, unknown>) {
   return apiFetch(`/api/attempts/${attemptId}/late-sync`, {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -514,7 +516,7 @@ export function lateSyncAttempt(attemptId, payload) {
   });
 }
 
-export function submitAttempt(attemptId) {
+export function submitAttempt(attemptId: string) {
   return apiFetch(`/api/attempts/${attemptId}/submit`, {
     method: 'POST',
   });
@@ -526,7 +528,7 @@ export function submitAttempt(attemptId) {
 const INTEGRITY_PREFIX = 'ielts_exam_integrity:';
 const INTEGRITY_QUEUE_MAX = 200;
 
-function readIntegrityQueue(attemptId) {
+function readIntegrityQueue(attemptId: string) {
   try {
     const parsed = JSON.parse(localStorage.getItem(`${INTEGRITY_PREFIX}${attemptId}`) || 'null');
     return Array.isArray(parsed?.events) ? parsed.events : [];
@@ -535,7 +537,7 @@ function readIntegrityQueue(attemptId) {
   }
 }
 
-function writeIntegrityQueue(attemptId, events) {
+function writeIntegrityQueue(attemptId: string, events: unknown[]) {
   try {
     if (!events.length) localStorage.removeItem(`${INTEGRITY_PREFIX}${attemptId}`);
     else localStorage.setItem(`${INTEGRITY_PREFIX}${attemptId}`, JSON.stringify({ events, touchedAt: Date.now() }));
@@ -544,14 +546,14 @@ function writeIntegrityQueue(attemptId, events) {
   }
 }
 
-export function clearQueuedIntegrity(attemptId) {
+export function clearQueuedIntegrity(attemptId: string) {
   writeIntegrityQueue(attemptId, []);
 }
 
 const integrityReplaying = new Set();
 
 /** Send the events that were waiting, oldest first. Stops at the first connection failure. */
-export async function replayQueuedIntegrity(attemptId) {
+export async function replayQueuedIntegrity(attemptId: string) {
   if (integrityReplaying.has(attemptId)) return;
   integrityReplaying.add(attemptId);
   try {
@@ -564,7 +566,7 @@ export async function replayQueuedIntegrity(attemptId) {
           body: JSON.stringify({ eventType: next.eventType, metadata: next.metadata }),
         });
       } catch (err) {
-        if (err?.network) return; // still offline: keep what is left
+        if ((err as { network?: boolean })?.network) return; // still offline: keep what is left
         // The server refused (the attempt is closed): the rest cannot be accepted either.
         writeIntegrityQueue(attemptId, []);
         return;
@@ -577,7 +579,7 @@ export async function replayQueuedIntegrity(attemptId) {
   }
 }
 
-export async function logAttemptIntegrityEvent(attemptId, eventType, metadata) {
+export async function logAttemptIntegrityEvent(attemptId: string, eventType: string, metadata?: Record<string, unknown>) {
   try {
     const reply = await apiFetch(`/api/attempts/${attemptId}/integrity`, {
       method: 'POST',
@@ -586,7 +588,7 @@ export async function logAttemptIntegrityEvent(attemptId, eventType, metadata) {
     if (readIntegrityQueue(attemptId).length) void replayQueuedIntegrity(attemptId);
     return reply;
   } catch (err) {
-    if (err?.network) {
+    if ((err as { network?: boolean })?.network) {
       const events = [
         ...readIntegrityQueue(attemptId),
         {
@@ -608,17 +610,17 @@ export function listFacultySubmissions(status = 'pending') {
   return apiFetch(`/api/faculty/submissions${queryString({ status })}`);
 }
 
-export function getFacultySubmission(submissionId) {
+export function getFacultySubmission(submissionId: string) {
   return apiFetch(`/api/faculty/submissions/${submissionId}`);
 }
 
-export function claimFacultySubmission(submissionId) {
+export function claimFacultySubmission(submissionId: string) {
   return apiFetch(`/api/faculty/submissions/${submissionId}/claim`, {
     method: 'POST',
   });
 }
 
-export function scoreFacultySubmission(submissionId, payload) {
+export function scoreFacultySubmission(submissionId: string, payload: Record<string, unknown>) {
   return apiFetch(`/api/faculty/submissions/${submissionId}/score`, {
     method: 'PUT',
     body: JSON.stringify(payload),
@@ -629,7 +631,7 @@ export function listStudentNotifications() {
   return apiFetch('/api/student/notifications');
 }
 
-export function markStudentNotificationRead(notificationId) {
+export function markStudentNotificationRead(notificationId: string) {
   return apiFetch(`/api/student/notifications/${notificationId}/read`, {
     method: 'POST',
   });
@@ -645,36 +647,36 @@ export function listCmsListeningParts() {
   return apiFetch('/api/cms/listening-parts');
 }
 
-export function getCmsListeningPart(partId) {
+export function getCmsListeningPart(partId: string) {
   return apiFetch(`/api/cms/listening-parts/${partId}`);
 }
 
-export function createCmsListeningPart(payload) {
+export function createCmsListeningPart(payload: Record<string, unknown>) {
   return apiFetch('/api/cms/listening-parts', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function updateCmsListeningPart(partId, payload) {
+export function updateCmsListeningPart(partId: string, payload: Record<string, unknown>) {
   return apiFetch(`/api/cms/listening-parts/${partId}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   });
 }
 
-export function deleteCmsListeningPart(partId) {
+export function deleteCmsListeningPart(partId: string) {
   return apiFetch(`/api/cms/listening-parts/${partId}`, { method: 'DELETE' });
 }
 
-export function publishCmsListeningPaper(payload) {
+export function publishCmsListeningPaper(payload: Record<string, unknown>) {
   return apiFetch('/api/cms/listening-papers', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export async function uploadCmsAudio(file) {
+export async function uploadCmsAudio(file: File | Blob) {
   const csrfToken = await ensureCsrfToken();
   const post = () => {
     const body = new FormData();
@@ -703,7 +705,7 @@ export async function uploadCmsAudio(file) {
   return data;
 }
 
-export function forgotPasswordRequest(email) {
+export function forgotPasswordRequest(email: string) {
   return fetch(`${getApiBaseUrl()}/api/auth/forgot-password`, {
     method: 'POST',
     credentials: 'include',
@@ -716,7 +718,7 @@ export function forgotPasswordRequest(email) {
   });
 }
 
-export function resetPasswordRequest(token, password) {
+export function resetPasswordRequest(token: string, password: string) {
   return fetch(`${getApiBaseUrl()}/api/auth/reset-password`, {
     method: 'POST',
     credentials: 'include',
@@ -729,39 +731,39 @@ export function resetPasswordRequest(token, password) {
   });
 }
 
-export function updateProfile(payload) {
+export function updateProfile(payload: Record<string, unknown>) {
   return apiFetch('/api/auth/profile', {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
 }
 
-export function changePassword(payload) {
+export function changePassword(payload: Record<string, unknown>) {
   return apiFetch('/api/auth/change-password', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function updatePaper(paperId, payload) {
+export function updatePaper(paperId: string, payload: Record<string, unknown>) {
   return apiFetch(`/api/papers/${paperId}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
 }
 
-export function heartbeatAttempt(attemptId) {
+export function heartbeatAttempt(attemptId: string) {
   return apiFetch(`/api/attempts/${attemptId}/heartbeat`, {
     method: 'POST',
     timeoutMs: EXAM_POLL_TIMEOUT_MS,
   });
 }
 
-export function leaveAttempt(attemptId) {
+export function leaveAttempt(attemptId: string) {
   return apiFetch(`/api/attempts/${attemptId}/leave`, { method: 'POST' });
 }
 
-export function beaconLeaveAttempt(attemptId) {
+export function beaconLeaveAttempt(attemptId: string) {
   if (typeof navigator === 'undefined' || !attemptId) return;
   // A beacon cannot set headers, so the token travels in the body (never in the URL, where it would
   // end up in access logs). The server accepts a body token on this one route.
@@ -773,11 +775,11 @@ export function beaconLeaveAttempt(attemptId) {
   }
 }
 
-export function getAdminStudent(studentId) {
+export function getAdminStudent(studentId: string) {
   return apiFetch(`/api/admin/students/${studentId}`);
 }
 
-export function getAdminAttempt(attemptId) {
+export function getAdminAttempt(attemptId: string) {
   return apiFetch(`/api/admin/attempts/${attemptId}`);
 }
 

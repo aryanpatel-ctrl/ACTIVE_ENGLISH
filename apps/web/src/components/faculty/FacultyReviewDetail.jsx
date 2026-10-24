@@ -7,15 +7,10 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   CheckCircle2,
-  Clock,
   Copy,
   FileText,
-  Info,
-  Layers,
-  PenLine,
   Sparkles,
   Trophy,
-  User,
 } from 'lucide-react';
 import {
   claimFacultySubmission,

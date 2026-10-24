@@ -9,21 +9,14 @@ import {
   BookOpenCheck,
   CheckCircle2,
   Clock,
-  ExternalLink,
-  Eye,
-  FileCheck2,
   FileText,
   Headphones,
   Layers,
-  PenLine,
   Play,
-  RotateCcw,
-  Search,
   Sparkles,
   Target,
   TrendingUp,
   Trophy,
-  Zap,
 } from 'lucide-react';
 import { BandTrendChart, SkillAveragesChart } from '@/components/charts/lazy';
 import { getStudentProgress } from '@/lib/auth-client';

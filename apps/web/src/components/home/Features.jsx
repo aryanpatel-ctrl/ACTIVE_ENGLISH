@@ -4,7 +4,6 @@ import { useState } from 'react';
 import {
   FileText,
   Headphones,
-  Mic,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 

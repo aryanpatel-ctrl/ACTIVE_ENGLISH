@@ -10,18 +10,13 @@ import {
   ClipboardList,
   Key,
   LayoutDashboard,
-  LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   PenLine,
   Search,
   Settings,
   UserRound,
-  X,
 } from 'lucide-react';
 import { UserRole } from '@ielts/shared';
-import { facultyNavigation } from '@/config/faculty-navigation';
 import { logoutRequest } from '@/lib/auth-client';
 import { cn } from '@/lib/cn';
 import SiteLogo from '@/components/ui/SiteLogo';

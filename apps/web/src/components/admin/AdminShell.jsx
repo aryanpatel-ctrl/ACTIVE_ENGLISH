@@ -14,7 +14,6 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
-  X,
 } from 'lucide-react';
 import { UserRole } from '@ielts/shared';
 import { adminNavGroups, adminNavigation } from '@/config/admin-navigation';

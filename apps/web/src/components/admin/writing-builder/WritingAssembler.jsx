@@ -7,12 +7,10 @@ import {
   CircleAlert,
   FileText,
   PenLine,
-  Plus,
   Search,
   ImageIcon,
   X,
   Layers,
-  BarChart2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import WritingTaskPreview from './WritingTaskPreview';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Sparkles, CheckCircle2, AlertTriangle, BookOpen, Layers, Check } from 'lucide-react';
+import { Sparkles, CheckCircle2, AlertTriangle, BookOpen, Layers } from 'lucide-react';
 
 const ANNOTATION_STYLES = {
   grammar: {

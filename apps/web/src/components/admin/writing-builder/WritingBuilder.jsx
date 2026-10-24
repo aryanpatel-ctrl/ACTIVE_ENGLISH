@@ -12,7 +12,6 @@ import {
   FileEdit,
   ImageIcon,
   PenLine,
-  Plus,
   Save,
   Search,
   Trash2,

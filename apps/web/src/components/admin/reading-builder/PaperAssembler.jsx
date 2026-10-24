@@ -11,7 +11,6 @@ import {
   Search,
   X,
   Layers,
-  ArrowRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 

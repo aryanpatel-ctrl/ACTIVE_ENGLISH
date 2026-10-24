@@ -32,8 +32,6 @@ import {
   listUsers,
   updateMockTest,
 } from '@/lib/auth-client';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
 const schema = z

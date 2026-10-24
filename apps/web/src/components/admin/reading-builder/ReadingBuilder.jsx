@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
+import { questionTypesFor } from '@/components/admin/question-forms/question-types';
 import { useCmsList } from '@/hooks/useCmsList';
 import { useDraftGuard } from '@/hooks/useDraftGuard';
 import DraftBanner from '@/components/admin/DraftBanner';
@@ -21,18 +22,10 @@ import {
   Search,
   Trash2,
   X,
-  ListFilter,
-  CheckCircle2,
-  CheckSquare,
-  LayoutGrid,
-  FileQuestion,
-  AlignLeft,
-  Table as TableIcon,
 } from 'lucide-react';
 import {
   countCmsQuestions,
   defaultCmsBlockConfig,
-  renumberCmsBlocks,
   renumberCmsBlocksWithPassage,
 } from '@ielts/shared';
 import {
@@ -41,8 +34,6 @@ import {
   getCmsPassage,
   listCmsPassages,
   updateCmsPassage,
-  uploadCmsImage,
-
 } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
@@ -56,62 +47,7 @@ import { QUILL_MODULES } from '@/lib/quill-modules';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
 
-const QUESTION_TYPES = [
-  {
-    type: 'TrueFalseNotGiven',
-    label: 'True / False / Not Given',
-    desc: 'Factual statement verification based strictly on passage text',
-    icon: CheckCircle2,
-  },
-  {
-    type: 'YesNoNotGiven',
-    label: 'Yes / No / Not Given',
-    desc: 'Author opinion and claim identification',
-    icon: CheckCircle2,
-  },
-  {
-    type: 'MultipleChoice',
-    label: 'Multiple Choice (Single)',
-    desc: 'Select 1 correct option from A, B, C, or D',
-    icon: FileQuestion,
-  },
-  {
-    type: 'CheckboxMultipleChoice',
-    label: 'Checkbox Multiple Choice',
-    desc: 'Select TWO or THREE correct letters (e.g. Choose TWO from A–E)',
-    icon: CheckSquare,
-  },
-  {
-    type: 'MatchingTable',
-    label: 'Matching Features / People',
-    desc: 'Match statements to people, theories, or paragraph letters',
-    icon: LayoutGrid,
-  },
-  {
-    type: 'HeadingsList',
-    label: 'Matching Headings',
-    desc: 'Match Roman numeral headings (i–x) to paragraphs',
-    icon: ListFilter,
-  },
-  {
-    type: 'TableCompletion',
-    label: 'Table Completion',
-    desc: 'Structured spreadsheet table with embedded {{q1}} blanks',
-    icon: TableIcon,
-  },
-  {
-    type: 'FillInTheBlanks',
-    label: 'Fill In The Blanks (Notes)',
-    desc: 'Text or note completion using {{q1}}, {{q2}} placeholder blanks',
-    icon: AlignLeft,
-  },
-  {
-    type: 'DragAndDropSummary',
-    label: 'Drag & Drop Summary',
-    desc: 'Summary completion from a word bank of lettered tokens',
-    icon: LayoutGrid,
-  },
-];
+const QUESTION_TYPES = questionTypesFor('reading');
 
 const matchesTitle = (item, query) => item.title?.toLowerCase().includes(query);
 const PASSAGE_LABELS = {

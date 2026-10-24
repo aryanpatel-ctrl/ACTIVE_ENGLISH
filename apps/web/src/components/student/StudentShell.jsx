@@ -12,16 +12,12 @@ import {
   Headphones,
   Key,
   LayoutDashboard,
-  LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   PenLine,
   Search,
   Settings,
   Trophy,
   UserRound,
-  X,
 } from 'lucide-react';
 import { UserRole } from '@ielts/shared';
 import { logoutRequest } from '@/lib/auth-client';

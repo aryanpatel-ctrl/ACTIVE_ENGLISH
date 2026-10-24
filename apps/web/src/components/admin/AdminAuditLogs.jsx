@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, ScrollText, Search, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ScrollText, Search } from 'lucide-react';
 import { listAdminAuditLogs } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';

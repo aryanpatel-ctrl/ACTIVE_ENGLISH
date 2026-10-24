@@ -3,8 +3,7 @@
 import { useEffect, useState } from 'react';
 import { changePassword, fetchMe, storeAuth, updateProfile } from '@/lib/auth-client';
 import { toast } from 'sonner';
-import { cn } from '@/lib/cn';
-import { KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
+import { KeyRound, User } from 'lucide-react';
 
 function initials(name) {
   return (

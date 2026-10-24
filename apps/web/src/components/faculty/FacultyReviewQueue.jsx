@@ -5,8 +5,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
-  CheckCircle2,
-  Clock,
   Filter,
   Inbox,
   PenLine,

@@ -4,7 +4,7 @@ import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, BookOpenCheck, Clock, Headphones, PenLine, Play } from 'lucide-react';
+import { ArrowLeft, BookOpenCheck, Headphones, PenLine, Play } from 'lucide-react';
 import { getStudentAssignment, startAttempt } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';

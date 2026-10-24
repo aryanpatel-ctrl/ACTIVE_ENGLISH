@@ -3,7 +3,7 @@
 import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Clock, FileText, LayoutGrid, List, Play } from 'lucide-react';
+import { ArrowRight, LayoutGrid, List, Play } from 'lucide-react';
 import { listStudentAssignments } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';

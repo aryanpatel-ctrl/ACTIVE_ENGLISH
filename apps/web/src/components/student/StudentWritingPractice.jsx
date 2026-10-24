@@ -4,19 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowRight,
-  CheckCircle2,
   Clock,
   Eye,
-  FileCheck,
   LayoutGrid,
   List,
-  PenLine,
   Play,
   RotateCcw,
   Search,
-  Sparkles,
-  Trophy,
   X,
 } from 'lucide-react';
 import { listStudentPracticePapers, startAttempt } from '@/lib/auth-client';

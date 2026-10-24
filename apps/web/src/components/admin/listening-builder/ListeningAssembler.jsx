@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   CircleAlert,
   Headphones,
-  Plus,
   Search,
   Volume2,
   X,

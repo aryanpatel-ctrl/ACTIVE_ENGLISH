@@ -4,12 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  AudioLines,
   BookOpen,
   BookOpenCheck,
-  ClipboardCheck,
   FileCheck2,
-  FileText,
   GraduationCap,
   Headphones,
   Library,
@@ -21,8 +18,6 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { getAdminOverview } from '@/lib/auth-client';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 

@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
+import { questionTypesFor } from '@/components/admin/question-forms/question-types';
 import { useCmsList } from '@/hooks/useCmsList';
 import { useDraftGuard } from '@/hooks/useDraftGuard';
 import DraftBanner from '@/components/admin/DraftBanner';
 import {
   ArrowDown,
   ArrowUp,
-  AudioLines,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -23,13 +23,6 @@ import {
   UploadCloud,
   Volume2,
   X,
-  ListFilter,
-  CheckCircle2,
-  CheckSquare,
-  LayoutGrid,
-  FileQuestion,
-  AlignLeft,
-  Table as TableIcon,
 } from 'lucide-react';
 import {
   countCmsQuestions,
@@ -51,62 +44,7 @@ import ListeningBuilderForms from './ListeningBuilderForms';
 import CmsBlockPreview from '../reading-builder/CmsBlockPreview';
 import { nextBlockId } from '@/lib/block-id';
 
-const QUESTION_TYPES = [
-  {
-    type: 'TrueFalseNotGiven',
-    label: 'True / False / Not Given',
-    desc: 'Audio statement verification based on speaker dialogue',
-    icon: CheckCircle2,
-  },
-  {
-    type: 'YesNoNotGiven',
-    label: 'Yes / No / Not Given',
-    desc: 'Identify claims and opinions of the speakers',
-    icon: CheckCircle2,
-  },
-  {
-    type: 'MultipleChoice',
-    label: 'Multiple Choice (Single)',
-    desc: 'Select 1 correct option from A, B, C, or D',
-    icon: FileQuestion,
-  },
-  {
-    type: 'CheckboxMultipleChoice',
-    label: 'Checkbox Multiple Choice',
-    desc: 'Select TWO or THREE correct letters (e.g. Choose TWO from A–E)',
-    icon: CheckSquare,
-  },
-  {
-    type: 'MatchingTable',
-    label: 'Matching Features / Locations',
-    desc: 'Match statements to locations, speakers, or facilities',
-    icon: LayoutGrid,
-  },
-  {
-    type: 'HeadingsList',
-    label: 'Matching Headings / Topics',
-    desc: 'Match topic headings to conversation sections',
-    icon: ListFilter,
-  },
-  {
-    type: 'TableCompletion',
-    label: 'Table Completion',
-    desc: 'Structured audio table notes with embedded {{q1}} blanks',
-    icon: TableIcon,
-  },
-  {
-    type: 'FillInTheBlanks',
-    label: 'Fill In The Blanks (Form / Notes)',
-    desc: 'Form completion or lecture notes with {{q1}}, {{q2}} blanks',
-    icon: AlignLeft,
-  },
-  {
-    type: 'DragAndDropSummary',
-    label: 'Drag & Drop Summary',
-    desc: 'Summary completion from a word bank of lettered options',
-    icon: LayoutGrid,
-  },
-];
+const QUESTION_TYPES = questionTypesFor('listening');
 
 const matchesTitle = (item, query) => item.title?.toLowerCase().includes(query);
 const PART_LABELS = {

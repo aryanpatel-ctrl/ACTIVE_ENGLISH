@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, FileText, Trophy } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { BandTrendChart, SkillAveragesChart } from '@/components/charts/lazy';
 import { getStudentProgress, listStudentAssignments } from '@/lib/auth-client';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import DataTable from '@/components/ui/DataTable';

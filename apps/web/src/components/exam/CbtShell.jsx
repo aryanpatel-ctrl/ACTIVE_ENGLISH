@@ -20,10 +20,8 @@ import '@/components/exam/shell/styles/accessibility.css';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import {
   passageToHtml,
-  lightMarkdownToHtml,
   formatTimer,
   slotAnswered,
-  headingForPayload,
   buildQuestionBlocks,
   blockHeading,
 } from './shell-helpers';

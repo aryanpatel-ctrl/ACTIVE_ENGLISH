@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowRight,
   BookOpenCheck,
-  CheckCircle2,
   FileText,
   Headphones,
   Inbox,
@@ -16,7 +15,6 @@ import {
 import { getFacultySkillResults } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { cn } from '@/lib/cn';
 
 function formatBand(value) {
   if (value == null || Number.isNaN(Number(value))) return '—';

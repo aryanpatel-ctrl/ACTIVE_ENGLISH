@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock3,
-  FileText,
   Inbox,
   PenLine,
   Sparkles,

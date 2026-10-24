@@ -12,12 +12,10 @@ import {
   ChevronLeft,
   ChevronRight,
   FileUp,
-  GraduationCap,
   MoreHorizontal,
   Plus,
   Search,
   UserCheck,
-  UserRound,
   UserRoundX,
   UsersRound,
 } from 'lucide-react';
@@ -28,7 +26,6 @@ import {
   listUsers,
   updateUserStatus,
 } from '@/lib/auth-client';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -40,7 +37,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 
 const PAGE_SIZE = 20;

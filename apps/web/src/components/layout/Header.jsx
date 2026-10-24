@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Menu, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import SiteLogo from '@/components/ui/SiteLogo';
 
 export default function Header() {

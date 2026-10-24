@@ -1,9 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { Plus, Trash2, X, HelpCircle, Check } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import 'react-quill-new/dist/quill.snow.css';
-import { toast } from 'sonner';
 import { QUILL_MODULES } from '@/lib/quill-modules';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });

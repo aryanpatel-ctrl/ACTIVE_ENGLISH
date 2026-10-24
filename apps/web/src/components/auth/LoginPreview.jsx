@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Sparkles, Trophy, Volume2, BookOpenCheck } from 'lucide-react';
+import { Sparkles, Volume2, BookOpenCheck } from 'lucide-react';
 
 export default function LoginPreview() {
   return (
