@@ -1,5 +1,6 @@
 'use client';
 
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -159,20 +160,24 @@ export default function MockBuilder({ mockId }) {
       .finally(() => setLoading(false));
   }, [form, mockId]);
 
+  const beginStudentRequest = useLatestRequest();
   useEffect(() => {
     if (audienceMode !== 'selected') return;
     const timer = setTimeout(() => {
+      const request = beginStudentRequest();
       listUsers({
         role: 'student',
         status: 'active',
         search: studentSearch,
         pageSize: 50,
       })
-        .then((result) => setStudents(Array.isArray(result) ? result : result.items ?? []))
+        .then((result) => {
+          if (request.isCurrent()) setStudents(Array.isArray(result) ? result : result.items ?? []);
+        })
         .catch(() => {});
     }, studentSearch ? 250 : 0);
     return () => clearTimeout(timer);
-  }, [audienceMode, studentSearch]);
+  }, [audienceMode, beginStudentRequest, studentSearch]);
 
   const bySkill = useMemo(
     () =>

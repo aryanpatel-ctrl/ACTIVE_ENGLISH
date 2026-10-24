@@ -1,5 +1,6 @@
 'use client';
 
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -307,7 +308,9 @@ export default function UsersAdmin() {
   const [importOpen, setImportOpen] = useState(searchParams.get('action') === 'import');
   const [detailId, setDetailId] = useState(null);
 
+  const beginRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const request = beginRequest();
     setLoading(true);
     try {
       const result = await listUsers({
@@ -319,17 +322,18 @@ export default function UsersAdmin() {
         sortBy: 'createdAt',
         sortOrder: 'desc',
       });
+      if (!request.isCurrent()) return; // a newer search has started; this answer is for old input
       const normalized = Array.isArray(result)
         ? { items: result, total: result.length, page: 1, pageCount: 1, counts: {} }
         : result;
       setItems(normalized.items ?? []);
       setMeta(normalized);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load users');
+      if (request.isCurrent()) toast.error(err instanceof Error ? err.message : 'Could not load users');
     } finally {
-      setLoading(false);
+      if (request.isCurrent()) setLoading(false);
     }
-  }, [page, search, status, tab]);
+  }, [beginRequest, page, search, status, tab]);
 
   useEffect(() => {
     const timer = setTimeout(load, search ? 250 : 0);

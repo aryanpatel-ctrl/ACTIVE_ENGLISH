@@ -1,5 +1,6 @@
 'use client';
 
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -40,21 +41,24 @@ export default function PapersAdmin() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
 
+  const beginRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const request = beginRequest();
     setLoading(true);
     try {
       const result = await listPapers({ search, skill, status, page, pageSize: PAGE_SIZE });
+      if (!request.isCurrent()) return; // a newer search has started; this answer is for old input
       const normalized = Array.isArray(result)
         ? { items: result, total: result.length, page: 1, pageCount: 1, counts: {} }
         : result;
       setItems(normalized.items ?? []);
       setMeta(normalized);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load papers');
+      if (request.isCurrent()) toast.error(err instanceof Error ? err.message : 'Could not load papers');
     } finally {
-      setLoading(false);
+      if (request.isCurrent()) setLoading(false);
     }
-  }, [page, search, skill, status]);
+  }, [beginRequest, page, search, skill, status]);
 
   const changePaperStatus = async (paper, nextStatus) => {
     setBusyId(paper.id);
