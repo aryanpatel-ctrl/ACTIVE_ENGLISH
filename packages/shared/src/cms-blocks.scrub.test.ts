@@ -387,3 +387,25 @@ describe('scrubCmsBlocksForStudent', () => {
     }
   });
 });
+
+describe('matching headings: the heading chosen for a paragraph row', () => {
+  // The builder saves it as `correctAnswer` (not `answer`); both names must be hidden.
+  it.each(['correctAnswer', 'answer'])('is removed from the student view when saved as %s', (key) => {
+    const blocks: CmsBlock[] = [{
+      id: 'b1', type: 'HeadingsList',
+      config: {
+        headings: opts('i', 'ii', 'iii'),
+        paragraphs: [
+          { label: 'Paragraph A', number: 1, [key]: 'iii' },
+          { label: 'Paragraph B', number: 2, [key]: 'ii' },
+        ],
+      },
+    }];
+    const shown = scrubCmsBlocksForStudent(blocks);
+    const paragraphs = (shown[0] as any).config.paragraphs as Array<Record<string, unknown>>;
+    expect(paragraphs.map((p) => p[key])).not.toContain('iii');
+    expect(paragraphs.map((p) => p[key])).not.toContain('ii');
+    // The rest of the paragraph row is untouched.
+    expect(paragraphs.map((p) => p.label)).toEqual(['Paragraph A', 'Paragraph B']);
+  });
+});

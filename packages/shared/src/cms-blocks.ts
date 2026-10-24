@@ -1190,6 +1190,8 @@ function scrubBlockConfig(type: string, config: Record<string, unknown>): Record
         next.paragraphs = (config.paragraphs as Array<Record<string, unknown>>).map((p) => {
           const out = { ...asRecord(p) };
           if ('answer' in out) out.answer = dummyAnswer(out.answer, ids, dummy);
+          // The builder saves a paragraph's heading as `correctAnswer`, so that is a key too.
+          if ('correctAnswer' in out) out.correctAnswer = dummyAnswer(out.correctAnswer, ids, dummy);
           return out;
         });
       }
