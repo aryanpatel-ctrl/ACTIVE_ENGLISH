@@ -63,7 +63,7 @@ Browser calls this origin with `credentials: include`. CORS on the API must list
 2. Copy secrets into the API env (never commit `.env`)
 3. `npm ci && npm run build -w @ielts/shared && npm run db:deploy && npm run db:seed` (seed only on empty DBs)
 4. `npm test` (grading / CMS convert / mock overall)
-5. Start API, then web. Confirm `GET /api/health`
+5. Start API, then web. Confirm `GET /api/health/ready` (database, schema and build version)
 6. Smoke (all three roles):
    - Login as admin, faculty, student
    - Publish or archive a paper
@@ -137,8 +137,9 @@ push-to-main trigger: every main push that can reach production already runs it
 through the deploy workflow, and keeping both would collide on the shared
 concurrency group and cancel the deploy's own run.
 
-The `lint` job is `continue-on-error` until the 33 pre-existing react-hooks
-errors are cleared, so it reports without blocking a release.
+The `lint` job is blocking: the web app is at zero lint problems, and each remaining
+React 19 compiler-rule exception carries an `eslint-disable-next-line` naming the rule
+and the reason, so a new violation fails the pull request.
 
 ## Capacity
 

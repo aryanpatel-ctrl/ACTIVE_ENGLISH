@@ -39,7 +39,7 @@ npm run dev:web
 ```
 
 - Web: http://localhost:3000  
-- API health: http://localhost:4000/api/health  
+- API health: http://localhost:4000/api/health (liveness: `/api/health/live`, readiness: `/api/health/ready`)  
 - Postgres: `localhost:5435` (user/pass/db: `ielts` / `ielts` / `ielts_cbt`)
 
 ### Demo logins (seeded)
