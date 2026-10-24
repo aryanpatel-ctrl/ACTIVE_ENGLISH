@@ -32,13 +32,27 @@ describe('health', () => {
   it('ready is ok when the database is up and carries no exam counts', async () => {
     const { ctl, count } = make();
     const out = await ctl.ready();
-    expect(out).toMatchObject({ ok: true, checks: { database: 'up' } });
+    expect(out).toMatchObject({ ok: true, checks: { database: 'up', schema: 'up' } });
     expect(out).not.toHaveProperty('metrics');
     expect(count).not.toHaveBeenCalled();
   });
 
   it('ready answers 503, not 500, when the database is down', async () => {
     const { ctl } = make({ dbUp: false });
+    await expect(ctl.ready()).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('says which build is running, so a deploy can check the new one is serving', async () => {
+    vi.stubEnv('APP_VERSION', 'abc123');
+    expect(await make().ctl.ready()).toMatchObject({ version: 'abc123' });
+    vi.stubEnv('APP_VERSION', '');
+    expect(await make().ctl.ready()).toMatchObject({ version: 'dev' });
+  });
+
+  it('ready answers 503 when the database is reachable but the schema is not there', async () => {
+    const { ctl, prisma } = make();
+    prisma.$queryRaw.mockImplementation((strings: TemplateStringsArray) =>
+      String(strings[0]).includes('test_attempts') ? Promise.reject(new Error('relation does not exist')) : Promise.resolve([1]));
     await expect(ctl.ready()).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 

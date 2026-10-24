@@ -59,11 +59,15 @@ export class HealthController {
     let database: 'up' | 'down' = 'down';
     let redis: 'up' | 'down' | 'disabled' = this.redis.enabled ? 'down' : 'disabled';
 
+    let schema: 'up' | 'down' = 'down';
     try {
       await this.prisma.$queryRaw`SELECT 1`;
       database = 'up';
+      // A reachable database whose migrations did not run is not ready to serve students.
+      await this.prisma.$queryRaw`SELECT 1 FROM test_attempts LIMIT 1`;
+      schema = 'up';
     } catch {
-      database = 'down';
+      /* database or schema stays 'down' */
     }
 
     if (this.redis.enabled) {
@@ -76,11 +80,13 @@ export class HealthController {
     }
 
     return {
-      ok: database === 'up',
+      ok: database === 'up' && schema === 'up',
       service: 'ielts-api',
+      // The build serving this request (the image tag), so a deploy can confirm the new one is live.
+      version: process.env.APP_VERSION || 'dev',
       timestamp: new Date().toISOString(),
       latencyMs: Date.now() - started,
-      checks: { database, redis },
+      checks: { database, schema, redis },
     };
   }
 }
