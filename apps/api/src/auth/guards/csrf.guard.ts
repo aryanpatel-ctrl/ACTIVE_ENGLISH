@@ -10,11 +10,12 @@ import { CSRF_COOKIE } from '../auth-cookies';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 // Exact paths (after the /api prefix), compared with the query string and a trailing slash removed.
+// Logout is deliberately NOT here: the cookies are SameSite=None in production, so any site could
+// otherwise post to it and end a student's session in the middle of an exam.
 const CSRF_EXEMPT_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
-  '/api/auth/logout',
   '/api/auth/csrf',
   '/api/health',
   '/api/contact', // public form, no session and so no CSRF cookie

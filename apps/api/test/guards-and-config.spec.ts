@@ -89,11 +89,19 @@ describe('CsrfGuard', () => {
     '/api/auth/login',
     '/api/auth/forgot-password',
     '/api/auth/reset-password',
-    '/api/auth/logout',
     '/api/auth/csrf',
     '/api/health',
   ])('exempts %s', (originalUrl) => {
     expect(guard.canActivate(ctx({ originalUrl }))).toBe(true);
+  });
+
+  it('does not exempt logout: a page on another site must not be able to end a session', () => {
+    expect(() => guard.canActivate(ctx({ originalUrl: '/api/auth/logout' }))).toThrow(ForbiddenException);
+    expect(
+      guard.canActivate(
+        ctx({ originalUrl: '/api/auth/logout', cookies: { [CSRF_COOKIE]: 'abc' }, headers: { 'x-csrf-token': 'abc' } }),
+      ),
+    ).toBe(true);
   });
 
   it('does not exempt other auth routes such as change-password', () => {

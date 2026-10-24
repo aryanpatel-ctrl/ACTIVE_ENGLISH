@@ -187,13 +187,21 @@ export function refreshAccessToken() {
 }
 
 export async function logoutRequest() {
-  try {
-    await fetch(`${getApiBaseUrl()}/api/auth/logout`, {
+  // Logout needs the CSRF token like every other write, so another site cannot end a session.
+  const send = async (csrfToken: string) =>
+    fetch(`${getApiBaseUrl()}/api/auth/logout`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: withCsrfHeaders({ 'Content-Type': 'application/json' }, csrfToken),
       body: JSON.stringify({}),
     });
+  try {
+    let response = await send(await ensureCsrfToken());
+    if (response.status === 403) {
+      // A stale token (the cookie was renewed elsewhere): fetch a fresh one and try once more.
+      sessionStorage.removeItem(CSRF_KEY);
+      response = await send(await ensureCsrfToken());
+    }
   } catch {
     // ignore network errors on logout
   }
