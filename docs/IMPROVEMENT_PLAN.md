@@ -696,6 +696,21 @@ Six independent reviews read the code (auth, exam engine, mock release, content,
 
 **Left open from the review (medium and low):** see the review summary given to the owner; the main ones are the mock-release sweep limit of 200, a mock with no closing time never ending, `availableUntil: null` accepted on a started mock, draft mocks reachable, reminder wording after a reschedule, HTML in outgoing mail not escaped, and the matching-headings paragraph-row mode that cannot publish.
 
+### Second pass on the 12 fixes (same branch)
+
+Each fix was re-read by independent reviewers who looked for other paths with the same flaw. What they found and what was done:
+
+- **Release:** a regrade after release (late sync of Reading/Listening) is now stored and announced once, a faculty score whose release check failed is picked up by the sweep, two checks at once send one mail, a late-synced essay is re-evaluated by the AI.
+- **Progress:** a cancelled or draft mock's sittings no longer count as practice; "papers completed" ignores hidden mocks.
+- **Published content:** the edit guard also covers blanks inside text, passage placeholders and answer corrections (refused with its own explanation: the paper is marked from the answers stored at publish), ignores key order and block ids, and an archived paper cannot be put back on sale after its questions, keys or options changed. Duplicate-publish returns only a still-published paper.
+- **Publishing:** the heading chosen on a matching-headings paragraph row (`correctAnswer`) is now read when publishing, a few more answer-looking fields are dropped from the student view.
+- **Faculty:** returning essays waits until the deactivated account's session is dropped, and the other faculty are notified.
+- **Login CSRF:** login, forgot-password and reset-password refuse a browser request whose Origin is not one of `CORS_ORIGIN`.
+- **Exam page:** a manual submit in flight when the clock runs out is not followed by a second one; a queued submit keeps retrying through a 5xx; the options dialog keeps Tab inside it and moves focus between its lists.
+- **Config:** `GEMINI_API_KEY`, `AI_PROVIDER`, `OPENAI_API_KEY` are in `deploy/api.env.example`.
+
+Deliberately not changed, and why: a cancelled mock that already released a result still disappears from the student's page (rare; needs a decision on what a cancelled mock should show); a Listening matching-headings block built from paragraph rows still cannot render (Listening has no passage); an admin view of the shared essay queue; a tolerance for an edit made within network latency of an autosave (window of milliseconds); whether the database session time zone is UTC (late sync compares timestamps; it is the same assumption autosave has always made).
+
 ---
 
 ## Phase 6 — Structure & maintainability (behaviour-preserving)
