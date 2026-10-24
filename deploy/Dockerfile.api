@@ -13,9 +13,9 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/shared/package.json packages/shared/package.json
 
-# Only what the API needs: its own dependencies and the shared package's. The web app's (Next, React,
-# charts) stay out of this image.
-RUN npm ci --workspace=@ielts/api --workspace=@ielts/shared --include-workspace-root
+# Note: `npm ci --workspace=...` was tried to keep the web app's packages out of this image. It did not
+# (a built image still held next, react and recharts, 1.63 GB either way), so the plain install stays.
+RUN npm ci
 
 FROM dependencies AS builder
 
