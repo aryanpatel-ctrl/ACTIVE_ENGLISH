@@ -15,19 +15,27 @@ export default function OptionsOverlay({
   const [view, setView] = useState('main');
   const closeRef = useRef(null);
 
-  // A dialog: Esc closes it, focus starts inside it and returns to the button that opened it.
+  // The parents pass a fresh onClose on every render (the exam clock re-renders them each second),
+  // so it is read through a ref: depending on it re-ran this effect every second and pulled focus
+  // back to the Close button while a keyboard user was choosing a contrast or text size.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  // A dialog: Esc closes it, focus starts inside it once and returns to the button that opened it.
   useEffect(() => {
     const opener = document.activeElement;
     closeRef.current?.focus();
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       if (opener instanceof HTMLElement) opener.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="options-overlay" role="dialog" aria-modal="true" aria-labelledby="options-overlay-title">

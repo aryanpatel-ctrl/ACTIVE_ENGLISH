@@ -38,6 +38,34 @@ describe('options dialog', () => {
   });
 });
 
+describe('options dialog while the exam clock re-renders its parent', () => {
+  it('keeps focus where the user put it, calls the latest onClose, and returns focus to the opener once', () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+    const first = vi.fn();
+    const second = vi.fn();
+    const props = { theme: 'default', setTheme: () => {}, textSize: 'regular', setTextSize: () => {} };
+    const { rerender, unmount } = render(<OptionsOverlay onClose={first} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /contrast/i }));
+
+    // The user tabs to a choice; the parent re-renders with a new onClose, as it does every second.
+    const choice = screen.getByRole('button', { name: /white on black/i });
+    choice.focus();
+    rerender(<OptionsOverlay onClose={second} {...props} />);
+    rerender(<OptionsOverlay onClose={() => second()} {...props} />);
+    expect(document.activeElement).toBe(choice);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+});
+
 describe('question palette', () => {
   const parts = [
     { partNumber: 1, section: { id: 'p1' } },
