@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findMissingAnswerKeys, type CmsBlock } from './cms-blocks';
+import { findMissingAnswerKeys, findOverfullMultiSelect, type CmsBlock } from './cms-blocks';
 
 /**
  * docs/IMPROVEMENT_PLAN.md item 3.4. A question with no authored answer cannot be
@@ -156,5 +156,28 @@ describe('findMissingAnswerKeys', () => {
     expect(findMissingAnswerKeys([])).toEqual([]);
     expect(findMissingAnswerKeys([{ id: 'x', type: 'SomethingNew', config: {} }])).toEqual([]);
     expect(findMissingAnswerKeys('nope')).toEqual([]);
+  });
+});
+
+describe('findOverfullMultiSelect', () => {
+  const block = (limit: number, correct: string[]) => ({
+    id: 'b1',
+    type: 'CheckboxMultipleChoice',
+    config: {
+      questions: [{
+        id: 'q1', number: 1, numbers: Array.from({ length: limit }, (_, i) => i + 1), limit,
+        statement: 'Which?', options: ['A', 'B', 'C', 'D', 'E'].map((id) => ({ id, text: id })), correctAnswers: correct,
+      }],
+    },
+  });
+
+  it('flags a choose-TWO question with three correct letters, and names the first number', () => {
+    expect(findOverfullMultiSelect([block(2, ['A', 'C', 'D'])])).toEqual([{ number: 1, correct: 3, limit: 2 }]);
+  });
+
+  it('accepts exactly N, fewer (a separate missing-key check handles that) and repeated letters', () => {
+    expect(findOverfullMultiSelect([block(2, ['A', 'C'])])).toEqual([]);
+    expect(findOverfullMultiSelect([block(3, ['A', 'C'])])).toEqual([]);
+    expect(findOverfullMultiSelect([block(2, ['A', 'A', 'C'])])).toEqual([]);
   });
 });

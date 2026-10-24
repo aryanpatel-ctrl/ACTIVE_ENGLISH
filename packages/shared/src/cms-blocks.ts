@@ -1424,3 +1424,28 @@ export function findUnmatchedAnswerKeys(
   }
   return found.sort((a, b) => a.number - b.number);
 }
+
+/**
+ * A "choose TWO" question can only be answered with two letters, so a key with three correct
+ * letters can never be reached: the student is stopped at two picks and the mark needs three. The
+ * builder lets an author tick any number of letters, so publishing checks it.
+ * Returns the first number of each such question.
+ */
+export function findOverfullMultiSelect(
+  blocks: unknown,
+  startNumber = 1,
+  passageHtml = '',
+): Array<{ number: number; correct: number; limit: number }> {
+  const numbered = renumberCmsBlocksWithPassage(normalizeCmsBlocks(blocks), passageHtml, startNumber).blocks;
+  const found: Array<{ number: number; correct: number; limit: number }> = [];
+  for (const block of numbered) {
+    if (String(block.type) !== 'CheckboxMultipleChoice') continue;
+    for (const q of asArray<Record<string, unknown>>(asRecord(block.config).questions)) {
+      const keys = new Set(asArray(q.correctAnswers ?? q.answers).map((k) => str(k).trim()).filter(Boolean));
+      const numbers = asArray<number>(q.numbers).map(Number).filter((n) => n > 0);
+      const limit = Number(q.limit) || numbers.length || 1;
+      if (keys.size > limit) found.push({ number: numbers[0] ?? Number(q.number), correct: keys.size, limit });
+    }
+  }
+  return found.sort((a, b) => a.number - b.number);
+}

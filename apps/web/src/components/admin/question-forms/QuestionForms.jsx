@@ -400,6 +400,16 @@ export default function QuestionForms(props) {
                   <span className="text-[11px] font-semibold text-[#71767d]">
                     Options & Correct Letters (Click letter pill to toggle correct answer):
                   </span>
+                  {correctAnswers.length > (q.limit ?? 2) ? (
+                    <p
+                      role="alert"
+                      data-testid="multi-select-overfull"
+                      className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800"
+                    >
+                      {correctAnswers.length} letters are marked correct, but students choose {q.limit ?? 2}.
+                      Nobody could score this question, and it cannot be published. Untick a letter, or raise the limit.
+                    </p>
+                  ) : null}
                   {(q.options || []).map((opt, optIndex) => {
                     const isCorrect = correctAnswers.includes(opt.id);
                     return (

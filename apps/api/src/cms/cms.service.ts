@@ -9,6 +9,7 @@ import {
   cmsBlocksToQuestions,
   countCmsQuestions,
   findMissingAnswerKeys,
+  findOverfullMultiSelect,
   findUnmatchedAnswerKeys,
   type CmsBlock,
   type CmsMappedQuestion,
@@ -49,6 +50,18 @@ function assertEveryAnswerMatchesAnOption(
     .map((part) => `${part.label}: ${part.found.slice(0, 12).map((f) => `Q${f.number} (answer "${f.answer}")`).join(', ')}`)
     .join('; ');
   throw new BadRequestException(`Some answers are not one of the question's options and would be scored against the wrong key. Fix: ${detail}`);
+}
+
+/** A multi-select question with more correct letters than the student may pick can never be scored. */
+function assertMultiSelectKeysFit(parts: Array<{ label: string; blocks: CmsBlock[]; startNumber: number; html: string }>) {
+  const problems = parts
+    .map((part) => ({ label: part.label, found: findOverfullMultiSelect(part.blocks, part.startNumber, part.html) }))
+    .filter((part) => part.found.length > 0);
+  if (!problems.length) return;
+  const detail = problems
+    .map((part) => `${part.label}: ${part.found.map((f) => `Q${f.number} has ${f.correct} correct letters but students choose ${f.limit}`).join(', ')}`)
+    .join('; ');
+  throw new BadRequestException(`A choose-N question cannot have more correct letters than N, or no student could score it. Fix: ${detail}`);
 }
 
 /** A duplicate publish (a double click) inside this window returns the paper just made. */
@@ -260,6 +273,7 @@ export class CmsService {
     });
     assertEveryQuestionHasAnswer(missingKeys);
     assertEveryAnswerMatchesAnOption(startNumbers.map((startNumber, i) => ({ label: `Passage ${i + 1} (${ordered[i].title})`, blocks: mappedParts[i].blocks, startNumber, html: ordered[i].htmlContent ?? '' })));
+    assertMultiSelectKeysFit(startNumbers.map((startNumber, i) => ({ label: `Passage ${i + 1} (${ordered[i].title})`, blocks: mappedParts[i].blocks, startNumber, html: ordered[i].htmlContent ?? '' })));
 
     const totalQuestions = mappedParts.reduce(
       (sum, part) => sum + part.questions.reduce((inner, q) => inner + q.numbers.length, 0),
@@ -589,6 +603,7 @@ async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
     });
     assertEveryQuestionHasAnswer(missingKeys);
     assertEveryAnswerMatchesAnOption(startNumbers.map((startNumber, i) => ({ label: `Part ${i + 1} (${ordered[i].title})`, blocks: mappedParts[i].blocks, startNumber, html: '' })));
+    assertMultiSelectKeysFit(startNumbers.map((startNumber, i) => ({ label: `Part ${i + 1} (${ordered[i].title})`, blocks: mappedParts[i].blocks, startNumber, html: '' })));
 
     const totalQuestions = mappedParts.reduce(
       (sum, p) => sum + p.questions.reduce((inner, q) => inner + q.numbers.length, 0),

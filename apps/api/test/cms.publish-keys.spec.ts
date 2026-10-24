@@ -108,6 +108,34 @@ describe('publishing a Reading paper', () => {
   }, 30_000);
 });
 
+describe('a choose-N question with too many correct letters', () => {
+  const multiBlock = (correct: string[]) => ({
+    id: randomUUID(),
+    type: 'CheckboxMultipleChoice',
+    config: {
+      instruction: 'Choose TWO letters.',
+      questions: [{ id: 'm1', number: 1, numbers: [1, 2], limit: 2, statement: 'Which TWO?', options: ['A', 'B', 'C', 'D', 'E'].map((id) => ({ id, text: id })), correctAnswers: correct }],
+    },
+  });
+
+  it('is refused at publish, naming the question: no student could ever score it', async () => {
+    const a = await passage('P1', [multiBlock(['A', 'C', 'D']), mcBlock(11, true)]);
+    const b = await passage('P2', [mcBlock(13, true)]);
+    const c = await passage('P3', [blanksBlock(14)]);
+    await expect(
+      service.publishPaper({ title: 'Overfull', passageIds: [a.id, b.id, c.id] } as never, actorId),
+    ).rejects.toThrow(/more correct letters than N.*Passage 1 \(P1\): Q1 has 3 correct letters but students choose 2/);
+    expect(await prisma.paper.count()).toBe(0);
+  }, 30_000);
+
+  it('publishes when the number of correct letters matches', async () => {
+    const a = await passage('P1', [multiBlock(['A', 'C']), mcBlock(11, true)]);
+    const b = await passage('P2', [mcBlock(13, true)]);
+    const c = await passage('P3', [blanksBlock(14)]);
+    await expect(service.publishPaper({ title: 'Fits', passageIds: [a.id, b.id, c.id] } as never, actorId)).resolves.toBeTruthy();
+  }, 30_000);
+});
+
 describe('publishing a Listening paper', () => {
   it('publishes when every question has an answer', async () => {
     const parts = [];

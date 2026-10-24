@@ -30,6 +30,7 @@ export {
   stripLeadingQuestionNumbers,
   scrubCmsBlocksForStudent,
   findMissingAnswerKeys,
+  findOverfullMultiSelect,
   findUnmatchedAnswerKeys,
 } from './cms-blocks';
 export type { CmsBlock, CmsBlockType, CmsMappedQuestion } from './cms-blocks';
