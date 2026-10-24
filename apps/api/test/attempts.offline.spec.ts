@@ -97,6 +97,33 @@ describe('late sync after the deadline', () => {
     expect(await prisma.auditLog.count({ where: { action: 'attempt.late_sync', target: attemptId } })).toBe(1);
   });
 
+  it('replaces an answer that was already saved online when the offline change is newer, and keeps the server copy when it is newer', async () => {
+    // Q0 and Q1 were saved online as wrong answers ("A") early on; then the connection dropped.
+    const attempt = await service.start(studentId, { paperId });
+    await service.autosave(studentId, attempt.id, { answers: [
+      { questionId: questionIds[0], studentAnswer: { primitive: 'radio_select', selected_option_id: 'A' } },
+      { questionId: questionIds[1], studentAnswer: { primitive: 'radio_select', selected_option_id: 'A' } },
+    ] } as never);
+    const deadline = new Date(Date.now() - 60_000);
+    await prisma.testAttempt.update({
+      where: { id: attempt.id },
+      data: { serverDeadline: deadline, lastHeartbeatAt: new Date(deadline.getTime() - 600_000) },
+    });
+    // The server's copy of Q0 is old (20 minutes before the deadline); Q1's is recent (10 s before).
+    await prisma.$executeRaw`UPDATE answers SET updated_at = ${new Date(deadline.getTime() - 1_200_000)} WHERE question_id = ${questionIds[0]}::uuid`;
+    await prisma.$executeRaw`UPDATE answers SET updated_at = ${new Date(deadline.getTime() - 10_000)} WHERE question_id = ${questionIds[1]}::uuid`;
+    await service.autoSubmitExpired(attempt.id); // grading must not make these look newer than they are
+
+    const captured = new Date(deadline.getTime() - 30_000);
+    const out: any = await service.lateSync(studentId, attempt.id, { answers: [right(0, captured), right(1, captured)] } as never);
+    expect(out.ok).toBe(true);
+    const stored = await prisma.answer.findMany({ where: { attemptId: attempt.id } });
+    const byQuestion = Object.fromEntries(stored.map((row) => [row.questionId, (row.studentAnswer as any).selected_option_id]));
+    expect(byQuestion[questionIds[0]]).toBe('B'); // the offline change won
+    expect(byQuestion[questionIds[1]]).toBe('A'); // a save newer than the capture is not overwritten
+    expect(Number((await prisma.testAttempt.findUniqueOrThrow({ where: { id: attempt.id } })).rawScore)).toBe(1);
+  });
+
   it('ignores answers captured after the deadline', async () => {
     const { attemptId, deadline } = await closedAfterDrop();
     const out: any = await service.lateSync(studentId, attemptId, {

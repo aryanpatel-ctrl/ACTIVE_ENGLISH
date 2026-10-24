@@ -1299,11 +1299,12 @@ export class AttemptsService implements OnModuleInit {
       if (saved) graded.push({ id: saved.id, correct: grade.isCorrect, marks: grade.marksAwarded });
     }
 
-    // All the answers in one statement instead of one update each.
+    // All the answers in one statement instead of one update each. `updated_at` is deliberately left
+    // alone: it is when the student last saved the answer, which late sync compares against.
     if (graded.length) {
       await tx.$executeRaw`
         UPDATE answers a
-        SET is_correct = v.correct, marks_awarded = v.marks, updated_at = now()
+        SET is_correct = v.correct, marks_awarded = v.marks
         FROM unnest(${graded.map((g) => g.id)}::uuid[], ${graded.map((g) => g.correct)}::boolean[], ${graded.map((g) => g.marks)}::numeric[]) AS v(id, correct, marks)
         WHERE a.id = v.id`;
     }
