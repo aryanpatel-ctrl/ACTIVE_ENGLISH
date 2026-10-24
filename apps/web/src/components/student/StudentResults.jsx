@@ -228,7 +228,7 @@ export default function StudentResults() {
                     ['Reading', row.readingBandScore],
                     ['Listening', row.listeningBandScore],
                     ['Writing', row.writingBandScore],
-                    ['Overall', row.overallBandScore],
+                    ['Est. overall', row.overallBandScore],
                   ].map(([label, value]) => (
                     <div key={label} className="rounded-lg border border-[#f0f1f2] bg-[#f8f9fa] px-3 py-2">
                       <p className="text-[10px] font-medium uppercase tracking-wider text-[#71767d]">

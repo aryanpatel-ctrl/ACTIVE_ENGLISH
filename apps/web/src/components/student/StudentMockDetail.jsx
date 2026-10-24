@@ -208,7 +208,7 @@ export default function StudentMockDetail() {
           ['Reading', data.readingBandScore],
           ['Listening', data.listeningBandScore],
           ['Writing', data.writingBandScore],
-          ['Overall', data.overallBandScore],
+          ['Est. overall', data.overallBandScore],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-[#e5e7eb] bg-white p-3.5 shadow-2xs">
             <p className="text-[10px] font-medium uppercase tracking-wider text-[#71767d]">
@@ -218,6 +218,10 @@ export default function StudentMockDetail() {
           </div>
         ))}
       </div>
+      <p className="-mt-2 text-[11px] text-[#71767d]">
+        The estimated overall band averages Reading, Listening and Writing. An official IELTS band also
+        includes Speaking, which this mock does not test.
+      </p>
 
       {/* ── Papers Breakdown in this Mock ── */}
       <div className="space-y-3">

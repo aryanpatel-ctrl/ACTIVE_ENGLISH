@@ -367,7 +367,7 @@ export default function FacultyReviewDetail({ submissionId }) {
               <div className="my-4 flex items-center justify-between rounded-xl border border-[#d2e3fc] bg-[#f8fbff] p-3.5">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#1967d2]">
-                    Calculated Overall Band
+                    Calculated Task Band
                   </p>
                   <p className="text-[11px] text-[#565b61]">
                     Average: {rawAverage.toFixed(2)} → IELTS Rounded:
