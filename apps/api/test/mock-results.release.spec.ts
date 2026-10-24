@@ -278,6 +278,24 @@ describe('what a student sees', () => {
   });
 });
 
+describe('what a student can find out about a mock', () => {
+  it('a draft or cancelled mock does not appear on the dashboard or by direct link', async () => {
+    const c = await setup();
+    await prisma.mockTest.update({ where: { id: c.mock.id }, data: { status: 'draft' } });
+    expect(((await students.getProgress(c.student.id)) as any).mocks.counts.assigned).toBe(0);
+    expect(((await students.getProgress(c.student.id)) as any).mocks.counts.assigned).toBe(0);
+    await expect(students.getAssignment(c.student.id, c.assignment.id)).rejects.toThrow(/not found/i);
+    expect(((await students.listAssignments(c.student.id)) as any).total).toBe(0);
+
+    await prisma.mockTest.update({ where: { id: c.mock.id }, data: { status: 'live' } });
+    expect(((await students.getProgress(c.student.id)) as any).mocks.counts.assigned).toBe(1);
+    await expect(students.getAssignment(c.student.id, c.assignment.id)).resolves.toMatchObject({ id: c.assignment.id });
+
+    await prisma.mockTest.update({ where: { id: c.mock.id }, data: { status: 'cancelled' } });
+    await expect(students.getAssignment(c.student.id, c.assignment.id)).rejects.toThrow(/not found/i);
+  });
+});
+
 describe('clock-driven life of a mock', () => {
   const lifecycle = () => new MockLifecycleService(prisma as never, mail, release);
 

@@ -57,6 +57,9 @@ function comparePracticePapers(a: { title?: string | null }, b: { title?: string
   return (a?.title || '').localeCompare(b?.title || '');
 }
 
+/** The mock statuses a student may see. Drafts and cancelled mocks are hidden from them. */
+const STUDENT_VISIBLE_MOCK_STATUSES: Array<'scheduled' | 'live' | 'completed'> = ['scheduled', 'live', 'completed'];
+
 @Injectable()
 export class StudentService {
   constructor(private readonly prisma: PrismaService) {}
@@ -81,7 +84,8 @@ export class StudentService {
   async getProgress(studentId: string) {
     const [allAssignments, allAttempts, paperTotals, completedPapers] = await Promise.all([
       this.prisma.mockTestAssignment.findMany({
-        where: { studentId },
+        // A draft (or cancelled) mock is not the student's business yet: no title, no link.
+        where: { studentId, mockTest: { status: { in: STUDENT_VISIBLE_MOCK_STATUSES } } },
         include: {
           mockTest: {
             select: {
@@ -338,7 +342,7 @@ export class StudentService {
       where: {
         studentId,
         mockTest: {
-          status: { in: ['scheduled', 'live', 'completed'] },
+          status: { in: STUDENT_VISIBLE_MOCK_STATUSES },
         },
       },
       include: {
@@ -384,6 +388,9 @@ export class StudentService {
     }
     if (row.studentId !== studentId) {
       throw new ForbiddenException('This assignment does not belong to you');
+    }
+    if (!STUDENT_VISIBLE_MOCK_STATUSES.includes(row.mockTest.status as 'scheduled')) {
+      throw new NotFoundException('Assignment not found');
     }
 
     // Which papers the student has already submitted, so the page can say so without any score.
