@@ -114,3 +114,29 @@ describe('submit and persistence', () => {
     expect(j.unsentAnswers()).toHaveLength(1);
   });
 });
+
+describe('housekeeping', () => {
+  it('removes copies nobody has touched for a day, and keeps recent ones', async () => {
+    const { pruneJournals } = await import('@/lib/exam-journal');
+    const old = openJournal('old-attempt');
+    old.recordAnswer('q1', A('B'), 1000);
+    const stored = JSON.parse(localStorage.getItem('ielts_exam_journal:old-attempt'));
+    stored.touchedAt = Date.now() - 25 * 3_600_000;
+    localStorage.setItem('ielts_exam_journal:old-attempt', JSON.stringify(stored));
+    openJournal('fresh-attempt').recordAnswer('q1', A('B'), 2000);
+    localStorage.setItem('unrelated', 'keep me');
+
+    pruneJournals();
+
+    expect(localStorage.getItem('ielts_exam_journal:old-attempt')).toBeNull();
+    expect(localStorage.getItem('ielts_exam_journal:fresh-attempt')).not.toBeNull();
+    expect(localStorage.getItem('unrelated')).toBe('keep me');
+  });
+
+  it('removes a damaged copy', async () => {
+    const { pruneJournals } = await import('@/lib/exam-journal');
+    localStorage.setItem('ielts_exam_journal:broken', '{nope');
+    pruneJournals();
+    expect(localStorage.getItem('ielts_exam_journal:broken')).toBeNull();
+  });
+});

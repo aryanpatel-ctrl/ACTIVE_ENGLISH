@@ -29,7 +29,8 @@ test('refreshing the exam ends the sitting and the student can start a new one',
   const firstId = page.url().match(/attempts\/([0-9a-f-]{36})/)[1];
   await expect(page.getByText('Which option is correct?')).toBeVisible();
 
-  // Refresh in the middle of the sitting.
+  // Refresh in the middle of the sitting (the browser asks "leave site?"; the student says yes).
+  page.once('dialog', (dialog) => void dialog.accept());
   await page.reload();
   await expect(page.getByText('This sitting has ended')).toBeVisible();
   // No answers are shown for the abandoned sitting.

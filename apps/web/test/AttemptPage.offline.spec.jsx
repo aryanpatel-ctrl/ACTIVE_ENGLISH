@@ -197,9 +197,9 @@ describe('sitting the exam without a connection', () => {
     expect(stored().essays.task1.sent).toBe(true);
   });
 
-  it('after a quick reload the unsent answers come back and are sent', async () => {
+  it('after a crash (no leave was reported) the unsent answers come back and are sent', async () => {
     localStorage.setItem(journalKey, JSON.stringify({
-      answers: { q7: { value: answer('C'), at: Date.now() - 5000, v: 1, sent: false } }, essays: {}, submitRequestedAt: null,
+      answers: { q7: { value: answer('C'), at: Date.now() - 5000, v: 1, sent: false } }, essays: {}, submitRequestedAt: null, touchedAt: Date.now(),
     }));
     await mount();
     expect(h.exam.current.initialAnswers.q7).toEqual(answer('C'));
@@ -314,5 +314,101 @@ describe('the clock keeps running offline', () => {
 
     const capturedAt = Date.parse(h.api.lateSyncAttempt.mock.calls[0][1].answers[0].capturedAt);
     expect(capturedAt - Date.now()).toBeGreaterThan(50_000); // moved ahead by roughly the offset
+  });
+});
+
+const leaveDialog = () => screen.queryByTestId('leave-confirm');
+const press = (key, extra = {}) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...extra })); });
+
+describe('leaving the exam by mistake', () => {
+  it('asks before the page is refreshed or closed', async () => {
+    await mount();
+    const event = new Event('beforeunload', { cancelable: true });
+    act(() => { window.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('does not ask once the attempt is submitted', async () => {
+    await mount();
+    await act(async () => { await h.exam.current.onSubmitAttempt(); });
+    const event = new Event('beforeunload', { cancelable: true });
+    act(() => { window.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('does not ask on a finished attempt that is only being looked at', async () => {
+    await mount({ ...readingAttempt, status: 'submitted', rawScore: 1, maxScore: 2, bandScore: 5 });
+    const event = new Event('beforeunload', { cancelable: true });
+    act(() => { window.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('the browser Back button opens a confirmation instead of leaving', async () => {
+    await mount();
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    expect(leaveDialog()).not.toBeNull();
+    expect(leaveDialog().textContent).toMatch(/leave this exam/i);
+    expect(leaveDialog().textContent).toMatch(/sitting ends/i);
+    expect(h.api.beaconLeaveAttempt).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['F5', { key: 'F5' }],
+    ['Ctrl+R', { key: 'r', ctrlKey: true }],
+    ['Cmd+R', { key: 'r', metaKey: true }],
+  ])('%s opens the confirmation instead of reloading', async (_name, keys) => {
+    await mount();
+    const event = new KeyboardEvent('keydown', { ...keys, bubbles: true, cancelable: true });
+    act(() => { window.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+    expect(leaveDialog()).not.toBeNull();
+  });
+
+  it('staying in the exam closes the confirmation and changes nothing', async () => {
+    await mount();
+    act(() => h.exam.current.onAnswerChange('q1', answer('A')));
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    act(() => screen.getByRole('button', { name: /stay in the exam/i }).click());
+    expect(leaveDialog()).toBeNull();
+    expect(h.api.beaconLeaveAttempt).not.toHaveBeenCalled();
+    expect(stored().answers.q1).toBeTruthy();
+    expect(h.exam.current.readOnly).toBe(false);
+  });
+
+  it('leaving ends the sitting and wipes the copy on this device', async () => {
+    await mount();
+    act(() => h.exam.current.onAnswerChange('q1', answer('A')));
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    act(() => screen.getByRole('button', { name: /leave and end my sitting/i }).click());
+
+    expect(h.api.beaconLeaveAttempt).toHaveBeenCalledWith('att-1');
+    expect(localStorage.getItem(journalKey)).toBeNull();
+    const router = (await import('next/navigation')).useRouter();
+    expect(router.replace).toHaveBeenCalledWith('/student');
+    // and the page unmounting afterwards does not tell the server twice
+    await tick(2000);
+    expect(h.api.beaconLeaveAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns more strongly when answers have not reached the server yet', async () => {
+    await mount();
+    act(() => setOnline(false));
+    act(() => h.exam.current.onAnswerChange('q1', answer('A')));
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    expect(leaveDialog().textContent).toMatch(/not (yet )?reached the server|not been sent/i);
+  });
+
+  it('closing the page for real wipes the copy on this device too', async () => {
+    await mount();
+    act(() => h.exam.current.onAnswerChange('q1', answer('A')));
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    expect(h.api.beaconLeaveAttempt).toHaveBeenCalledWith('att-1');
+    expect(localStorage.getItem(journalKey)).toBeNull();
+  });
+
+  it('a cancelled "leave site?" prompt does not end the sitting (only the page really going away does)', async () => {
+    await mount();
+    act(() => { window.dispatchEvent(new Event('beforeunload', { cancelable: true })); });
+    expect(h.api.beaconLeaveAttempt).not.toHaveBeenCalled();
   });
 });

@@ -30,7 +30,7 @@ export function openJournal(attemptId) {
 
   const persist = () => {
     try {
-      localStorage.setItem(key, JSON.stringify(state));
+      localStorage.setItem(key, JSON.stringify({ ...state, touchedAt: Date.now() }));
     } catch {
       /* full, blocked or private mode: the in-memory copy still works while the page is open */
     }
@@ -123,4 +123,25 @@ export function openJournal(attemptId) {
       }
     },
   };
+}
+
+/**
+ * Removes copies left behind by sittings that ended some other way (a tab killed offline, a crash):
+ * anything not touched for `maxAgeMs` (a day by default), and anything unreadable.
+ */
+export function pruneJournals(maxAgeMs = 24 * 3_600_000) {
+  try {
+    const stale = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(PREFIX)) continue;
+      const stored = readStored(key);
+      if (!stored || typeof stored.touchedAt !== 'number' || Date.now() - stored.touchedAt > maxAgeMs) {
+        stale.push(key);
+      }
+    }
+    for (const key of stale) localStorage.removeItem(key);
+  } catch {
+    /* storage unavailable: nothing to prune */
+  }
 }

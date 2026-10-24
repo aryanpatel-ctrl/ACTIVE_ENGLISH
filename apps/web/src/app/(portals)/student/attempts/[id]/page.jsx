@@ -18,7 +18,7 @@ import {
   startAttempt,
   submitAttempt,
 } from '@/lib/auth-client';
-import { openJournal } from '@/lib/exam-journal';
+import { openJournal, pruneJournals } from '@/lib/exam-journal';
 import { useAttemptIntegrity } from '@/hooks/useAttemptIntegrity';
 
 const RETRY_MIN_MS = 2_000;
@@ -83,6 +83,10 @@ export default function StudentAttemptPage() {
   const [unsentCount, setUnsentCount] = useState(0);
   // The student (or the timer) submitted while offline; waiting for the connection to deliver it.
   const [submitPending, setSubmitPending] = useState(false);
+  // The "are you sure you want to leave?" box (Back button, F5 / Ctrl+R).
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  // Set once the student has chosen to leave: nothing more is reported, nothing is asked again.
+  const leftRef = useRef(false);
   const skewRef = useRef(0);
   const journalRef = useRef(null);
   const noteServerTime = useCallback((serverNow) => {
@@ -361,6 +365,7 @@ export default function StudentAttemptPage() {
       try {
         const data = await getAttempt(attemptId);
         if (cancelled) return;
+        pruneJournals(); // copies of sittings that ended some other way
         const journal = openJournal(attemptId);
         journalRef.current = journal;
         let shown = data;
@@ -435,21 +440,27 @@ export default function StudentAttemptPage() {
     beat();
     const id = setInterval(beat, 20_000);
 
+    // pagehide fires only when the page is really going away (not when the student cancels the
+    // "leave site?" prompt, which beforeunload does), so it is the one that ends the sitting. A sitting
+    // that ends this way keeps nothing on the device.
     function onPageHide() {
-      if (submittedRef.current) return;
+      if (submittedRef.current || leftRef.current) return;
+      leftRef.current = true;
       beaconLeaveAttempt(attemptId);
+      journalRef.current?.clear();
     }
     window.addEventListener('pagehide', onPageHide);
-    window.addEventListener('beforeunload', onPageHide);
 
     return () => {
       clearInterval(id);
       window.removeEventListener('pagehide', onPageHide);
-      window.removeEventListener('beforeunload', onPageHide);
-      if (submittedRef.current) return;
+      if (submittedRef.current || leftRef.current) return;
       if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = setTimeout(() => {
+        if (leftRef.current) return;
+        leftRef.current = true;
         beaconLeaveAttempt(attemptId);
+        journalRef.current?.clear();
       }, 750);
     };
   }, [attemptId, attempt?.status, result, noteServerTime, noteReachable, noteFailure]);
@@ -460,6 +471,58 @@ export default function StudentAttemptPage() {
       leaveTimerRef.current = null;
     }
   }, [attemptId]);
+
+  // Leaving by mistake ends the sitting, so ask first. A refresh button or a closed tab can only get the
+  // browser's own plain prompt; the Back button and F5 / Ctrl+R get our box with the full explanation.
+  const sittingActive = Boolean(attemptId) && attempt?.status === 'in_progress' && !result;
+  useEffect(() => {
+    if (!sittingActive) return undefined;
+
+    function onBeforeUnload(event) {
+      if (submittedRef.current || leftRef.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    function onKeyDown(event) {
+      const reload = event.key === 'F5' || ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 'r');
+      if (!reload) return;
+      event.preventDefault();
+      setLeaveOpen(true);
+    }
+    // One extra history entry sits on top of the exam, so Back lands on the exam itself (and we can ask)
+    // instead of on the previous page.
+    function holdHistory() {
+      try {
+        window.history.pushState({ examGuard: true }, '', window.location.href);
+      } catch {
+        /* history unavailable */
+      }
+    }
+    function onPopState() {
+      if (submittedRef.current || leftRef.current) return;
+      holdHistory();
+      setLeaveOpen(true);
+    }
+
+    holdHistory();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, [sittingActive]);
+
+  const confirmLeave = () => {
+    leftRef.current = true;
+    setLeaveOpen(false);
+    beaconLeaveAttempt(attemptId);
+    journalRef.current?.clear();
+    setUnsentCount(0);
+    router.replace('/student');
+  };
 
   useEffect(
     () => () => {
@@ -572,8 +635,51 @@ export default function StudentAttemptPage() {
   const locked = attempt.status !== 'in_progress' || Boolean(result) || submitPending;
   const writing = isWritingSkill(paper.skill);
 
+  const unsafeToLeave = submitPending || unsentCount > 0;
   const overlays = (
     <>
+      {leaveOpen && !result ? (
+        <div
+          data-testid="leave-confirm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="leave-confirm-title"
+          style={{
+            position: 'fixed', inset: 0, zIndex: 100002, display: 'grid', placeItems: 'center',
+            background: 'rgba(0,0,0,0.45)', fontFamily: 'system-ui, sans-serif', padding: 24,
+          }}
+        >
+          <div style={{ background: '#fff', borderRadius: 12, maxWidth: 480, padding: 24, boxShadow: '0 12px 40px rgba(0,0,0,0.25)' }}>
+            <h2 id="leave-confirm-title" style={{ fontSize: 20, marginBottom: 10 }}>Leave this exam?</h2>
+            <p style={{ color: '#444', lineHeight: 1.5 }}>
+              If you leave now, your sitting ends and the answers saved on this device are deleted. To
+              finish properly, use Submit instead.
+            </p>
+            {unsafeToLeave ? (
+              <p style={{ color: '#9a3b00', lineHeight: 1.5, marginTop: 10, fontWeight: 600 }}>
+                Some of your answers have not reached the server yet. If you leave, they will be lost.
+              </p>
+            ) : null}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 20 }}>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setLeaveOpen(false)}
+                style={{ padding: '10px 16px', cursor: 'pointer', fontWeight: 600 }}
+              >
+                Stay in the exam
+              </button>
+              <button
+                type="button"
+                onClick={confirmLeave}
+                style={{ padding: '10px 16px', cursor: 'pointer', color: '#a30000' }}
+              >
+                Leave and end my sitting
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {connectionLost && !result ? (
         <div
           data-testid="connection-banner"
