@@ -254,3 +254,45 @@ describe('UsersService.list', () => {
     expect(ids1.some((id) => ids2.includes(id))).toBe(false);
   });
 });
+
+describe('deactivating a faculty member', () => {
+  it('puts their open essays back in the shared queue, and keeps the ones already scored', async () => {
+    const admin = await seedUser('admin');
+    const teacher = await seedUser('faculty');
+    const student = await seedUser('student');
+    const paper = await prisma.paper.create({ data: { skill: 'writing', title: 'W', status: 'published' } });
+    const attempt = await prisma.testAttempt.create({
+      data: { studentId: student.id, paperId: paper.id, durationSeconds: 3600, serverDeadline: new Date(), status: 'submitted' },
+    });
+    const make = (taskType: 'task1' | 'task2', status: 'pending' | 'in_review' | 'reviewed') =>
+      prisma.writingSubmission.create({
+        data: { attemptId: attempt.id, studentId: student.id, taskType, essayText: 'x', wordCount: 1, status, assignedFacultyId: teacher.id },
+      });
+    const pending = await make('task1', 'pending');
+    const reviewing = await make('task2', 'in_review');
+    const otherAttempt = await prisma.testAttempt.create({
+      data: { studentId: student.id, paperId: paper.id, durationSeconds: 3600, serverDeadline: new Date(), status: 'submitted' },
+    });
+    const done = await prisma.writingSubmission.create({
+      data: { attemptId: otherAttempt.id, studentId: student.id, taskType: 'task1', essayText: 'x', wordCount: 1, status: 'reviewed', assignedFacultyId: teacher.id },
+    });
+
+    await service.updateStatus(teacher.id, { status: 'inactive' } as never, admin.id);
+
+    const rows = await prisma.writingSubmission.findMany({ where: { id: { in: [pending.id, reviewing.id, done.id] } } });
+    const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+    expect(byId[pending.id]).toMatchObject({ assignedFacultyId: null, status: 'pending' });
+    expect(byId[reviewing.id]).toMatchObject({ assignedFacultyId: null, status: 'pending' });
+    expect(byId[done.id]).toMatchObject({ assignedFacultyId: teacher.id, status: 'reviewed' });
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'user.deactivate', target: teacher.id } });
+    expect((audit.metadata as any).essaysReturnedToQueue).toBe(2);
+  });
+
+  it('a student deactivation touches no essays', async () => {
+    const admin = await seedUser('admin');
+    const student = await seedUser('student');
+    await service.updateStatus(student.id, { status: 'inactive' } as never, admin.id);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'user.deactivate', target: student.id } });
+    expect((audit.metadata as any).essaysReturnedToQueue).toBe(0);
+  });
+});
