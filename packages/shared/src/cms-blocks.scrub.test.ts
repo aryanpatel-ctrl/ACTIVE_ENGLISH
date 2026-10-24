@@ -409,3 +409,15 @@ describe('matching headings: the heading chosen for a paragraph row', () => {
     expect(paragraphs.map((p) => p.label)).toEqual(['Paragraph A', 'Paragraph B']);
   });
 });
+
+describe('other answer-looking fields on known block types', () => {
+  it('answerKey, alternates and isCorrect do not reach students', () => {
+    const blocks: CmsBlock[] = [{
+      id: 'b1', type: 'MultipleChoice',
+      config: { questions: [{ id: 'q1', number: 1, prompt: 'P', options: opts('A', 'B', 'C'), correctAnswer: 'C', answerKey: 'SECRET_KEY', alternates: ['SECRET_ALT'], isCorrect: true }] },
+    }];
+    const text = JSON.stringify(scrubCmsBlocksForStudent(blocks));
+    expect(text).not.toContain('SECRET_');
+    expect(text).not.toContain('isCorrect');
+  });
+});

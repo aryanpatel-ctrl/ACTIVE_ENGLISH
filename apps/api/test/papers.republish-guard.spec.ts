@@ -80,6 +80,23 @@ describe('putting an archived paper back on sale', () => {
     await expect(papers.update(retyped.paperId, { status: 'published' } as never, actorId)).rejects.toThrow(/changed after this paper was published/);
   });
 
+  it('is refused after an answer key or an option id was changed, since display and marking would disagree', async () => {
+    const keyChanged = await publishedAndArchived();
+    const blocks = [mc(13)];
+    (blocks[0].config.questions[0] as any).correctAnswer = 'A';
+    await prisma.cmsPassage.update({ where: { id: keyChanged.a.id }, data: { blocks: blocks as never } });
+    await expect(papers.update(keyChanged.paperId, { status: 'published' } as never, actorId)).rejects.toThrow(/changed after this paper was published/);
+
+    await truncateAll(prisma as never);
+    await prisma.cmsPassage.deleteMany();
+    await prisma.user.create({ data: { id: actorId, email: `a3-${actorId}@test.local`, passwordHash: 'x', fullName: 'Admin', role: 'admin', status: 'active' } });
+    const optionChanged = await publishedAndArchived();
+    const renamed = [mc(13)];
+    (renamed[0].config.questions[0] as any).options = ['A', 'B', 'C', 'Z'].map((id) => ({ id, text: `Option ${id}` }));
+    await prisma.cmsPassage.update({ where: { id: optionChanged.a.id }, data: { blocks: renamed as never } });
+    await expect(papers.update(optionChanged.paperId, { status: 'published' } as never, actorId)).rejects.toThrow(/changed after this paper was published/);
+  });
+
   it('is refused when the passage is now broken (the converter cannot read it)', async () => {
     const { paperId, a } = await publishedAndArchived();
     await prisma.cmsPassage.update({

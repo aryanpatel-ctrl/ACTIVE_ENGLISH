@@ -371,7 +371,7 @@ export function renumberCmsBlocksWithPassage(
           const renumberedParagraphs = paragraphs.map((p) => {
             const num = currentNum++;
             const newId = `q${num}`;
-            const ans = str(p.answer || oldCorrect[String(p.number)] || oldCorrect[`q${p.number}`] || '');
+            const ans = str(p.answer || p.correctAnswer || oldCorrect[String(p.number)] || oldCorrect[`q${p.number}`] || '');
             newCorrect[newId] = ans;
             newBlanks.push(newId);
             return { ...p, number: num };
@@ -926,7 +926,7 @@ export function cmsBlocksToQuestions(
         const num = numMatch ? Number(numMatch[0]) : numbers.length + startNumber;
         numbers.push(num);
         const pObj = paragraphByNum.get(num);
-        const ans = str(correct[key] || correct[String(num)] || pObj?.answer || '_').trim();
+        const ans = str(correct[key] || correct[String(num)] || pObj?.answer || pObj?.correctAnswer || '_').trim();
         blanks.push({
           id: String(num),
           correct_answer: ans || '_',
@@ -1048,7 +1048,7 @@ export function findMissingAnswerKeys(
         const n = numberOf(key);
         const own = answers[key] ?? (n != null ? answers[String(n)] : undefined);
         const para = n != null ? paragraphs.get(n) : undefined;
-        if (!hasText(own) && !hasText(para?.answer)) missing.push(n ?? NaN);
+        if (!hasText(own) && !hasText(para?.answer) && !hasText(para?.correctAnswer)) missing.push(n ?? NaN);
       }
     }
   }
@@ -1216,6 +1216,9 @@ const DROP_ANSWER_KEYS = new Set([
   'explanation',
   'rationale',
   'solution',
+  'answerKey',
+  'alternates',
+  'isCorrect',
 ]);
 
 function dropAnswerOnlyFields(value: unknown): unknown {

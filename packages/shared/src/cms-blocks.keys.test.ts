@@ -181,3 +181,31 @@ describe('findOverfullMultiSelect', () => {
     expect(findOverfullMultiSelect([block(2, ['A', 'A', 'C'])])).toEqual([]);
   });
 });
+
+describe('matching headings by paragraph row (no {{qN}} in the passage)', () => {
+  // The builder saves the heading chosen for a paragraph as `correctAnswer`. Publishing used to read
+  // only `answer`, so the author's choice was ignored and the block could never be published.
+  const block = (key: string): CmsBlock[] => [{
+    id: 'h', type: 'HeadingsList',
+    config: {
+      headings: opts('i', 'ii', 'iii'),
+      paragraphs: [
+        { label: 'Paragraph A', number: 1, [key]: 'iii' },
+        { label: 'Paragraph B', number: 2, [key]: 'ii' },
+      ],
+    },
+  }];
+
+  it.each(['correctAnswer', 'answer'])('counts the heading saved as %s as an answer key', (key) => {
+    expect(findMissingAnswerKeys(block(key), 1, '<p>No placeholders here.</p>')).toEqual([]);
+  });
+
+  it('still reports a paragraph row with no heading chosen', () => {
+    const missing = findMissingAnswerKeys(
+      [{ id: 'h', type: 'HeadingsList', config: { headings: opts('i', 'ii'), paragraphs: [{ label: 'A', number: 1, correctAnswer: 'ii' }, { label: 'B', number: 2 }] } }],
+      1,
+      '<p>No placeholders here.</p>',
+    );
+    expect(missing).toEqual([2]);
+  });
+});

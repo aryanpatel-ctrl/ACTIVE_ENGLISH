@@ -4,11 +4,35 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PaperSkill, PaperStatus, Prisma } from '@prisma/client';
-import { cmsBlocksToQuestions, type CmsBlock } from '@ielts/shared';
+import { cmsBlocksToQuestions, findOverfullMultiSelect, type CmsBlock } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePaperDto } from './dto/create-paper.dto';
 import { UpdatePaperDto } from './dto/update-paper.dto';
 import { ListPapersQueryDto } from './dto/list-papers-query.dto';
+
+/**
+ * The parts of a question payload that decide what can be answered and how it is marked: the ids of
+ * its options, blanks, categories and bank items, the answer keys, and the answer slots. Wording is
+ * left out so that a corrected typo does not count as a change.
+ */
+function payloadFingerprint(payload: unknown): string {
+  const p = (payload && typeof payload === 'object' ? payload : {}) as Record<string, any>;
+  const ids = (list: unknown) => (Array.isArray(list) ? list.map((item) => String(item?.id ?? item)) : null);
+  return JSON.stringify([
+    p.primitive ?? null,
+    ids(p.options),
+    ids(p.categories),
+    ids(p.bank),
+    Array.isArray(p.blanks)
+      ? p.blanks.map((blank: any) => [String(blank?.id), blank?.correct_answers ?? blank?.correct_answer ?? null])
+      : null,
+    Array.isArray(p.items) ? p.items.map((item: any) => [String(item?.id), item?.correct_category_id ?? null]) : null,
+    p.correct_answer ?? null,
+    p.correct_answers ?? null,
+    p.answer_slots ?? null,
+    p.required_selections ?? null,
+  ]);
+}
 
 @Injectable()
 export class PapersService {
@@ -180,16 +204,24 @@ export class PapersService {
       } catch {
         throw changed(section);
       }
-      const fingerprint = (rows: Array<{ number: number; type: string; marks: number }>) =>
+      const fingerprint = (rows: Array<{ number: number; type: string; marks: number; payload: unknown }>) =>
         rows
-          .map((row) => `${row.number}:${row.type}:${row.marks}`)
+          .map((row) => `${row.number}:${row.type}:${row.marks}:${payloadFingerprint(row.payload)}`)
           .sort()
           .join('|');
-      const now = fingerprint(mapped.map((q) => ({ number: q.number, type: String(q.questionType), marks: Number(q.marks) })));
+      const now = fingerprint(
+        mapped.map((q) => ({ number: q.number, type: String(q.questionType), marks: Number(q.marks), payload: q.payload })),
+      );
       const then = fingerprint(
-        stored.map((row) => ({ number: row.orderIndex, type: String(row.question.questionType), marks: Number(row.question.marks) })),
+        stored.map((row) => ({
+          number: row.orderIndex,
+          type: String(row.question.questionType),
+          marks: Number(row.question.marks),
+          payload: row.question.payload,
+        })),
       );
       if (now !== then) throw changed(section);
+      if (findOverfullMultiSelect(source.blocks, start, section.cmsPassage?.htmlContent ?? '').length) throw changed(section);
     }
   }
 

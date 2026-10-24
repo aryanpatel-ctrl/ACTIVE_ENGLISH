@@ -14,7 +14,8 @@ import {
   type CmsBlock,
   type CmsMappedQuestion,
 } from '@ielts/shared';
-import { blockSkeleton } from './block-shape';
+import { blockAnswers, blockSkeleton, placeholderTokens } from './block-shape';
+import { renumberCmsBlocksWithPassage } from '@ielts/shared';
 import { sanitizeBlocks, sanitizeHtml } from '../common/sanitize-html';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -152,6 +153,30 @@ function assertEveryQuestionHasAnswer(
   );
 }
 
+/**
+ * An answer correction on a published paper would be accepted and then do nothing: the paper is
+ * graded from the questions stored when it was published. Better to say so than to look saved.
+ */
+const ANSWERS_IN_USE_MESSAGE = (what: string) =>
+  `This ${what} is used by a published paper, which is marked from the answers stored when it was published, so changing an answer here would not change how it is marked. Archive the paper and publish a new one from the corrected ${what}.`;
+
+/**
+ * Blocks as the builder would save them (the same normalising and numbering from 1), without the
+ * block ids. A block saved long ago, or by a script, may be shaped differently from what the builder
+ * writes back, and that alone must not look like a change of questions.
+ */
+function canonicalContent(blocks: unknown, html: string | null | undefined) {
+  try {
+    const out = renumberCmsBlocksWithPassage((Array.isArray(blocks) ? blocks : []) as CmsBlock[], html ?? '', 1);
+    return {
+      blocks: out.blocks.map((block) => ({ type: block.type, config: block.config })),
+      html: out.passageHtml,
+    };
+  } catch {
+    return { blocks: blocks ?? [], html: html ?? '' };
+  }
+}
+
 const IN_USE_MESSAGE = (what: string) =>
   `This ${what} is used by a published paper that students may be sitting. Wording can be corrected, but questions cannot be added, removed, reordered or retyped${what === 'listening part' ? ', and the audio cannot be replaced' : ''}. Archive the paper first, or make a new ${what}.`;
 
@@ -214,11 +239,14 @@ export class CmsService {
     const existing = await this.getPassage(id);
     // Students may be sitting a published paper built from this passage: its words can be corrected,
     // but not its questions (see block-shape.ts).
-    if (
-      blockSkeleton(existing.blocks) !== blockSkeleton(dto.blocks) &&
-      (await this.usedByPublishedPaper({ cmsPassageId: id }))
-    ) {
-      throw new BadRequestException(IN_USE_MESSAGE('passage'));
+    const before = canonicalContent(existing.blocks, existing.htmlContent);
+    const after = canonicalContent(dto.blocks, dto.htmlContent);
+    const structureChanged =
+      blockSkeleton(before.blocks) !== blockSkeleton(after.blocks) ||
+      placeholderTokens(before.html) !== placeholderTokens(after.html);
+    const answersChanged = blockAnswers(before.blocks) !== blockAnswers(after.blocks);
+    if ((structureChanged || answersChanged) && (await this.usedByPublishedPaper({ cmsPassageId: id }))) {
+      throw new BadRequestException(structureChanged ? IN_USE_MESSAGE('passage') : ANSWERS_IN_USE_MESSAGE('passage'));
     }
     return this.prisma.cmsPassage.update({
       where: { id },
@@ -300,6 +328,7 @@ export class CmsService {
           createdBy: actorId,
           skill: PaperSkill.reading,
           title,
+          status: PaperStatus.published,
           createdAt: { gt: new Date(Date.now() - DUPLICATE_PUBLISH_WINDOW_MS) },
         },
         include: { sections: { orderBy: { orderIndex: 'asc' } } },
@@ -545,11 +574,13 @@ export class CmsService {
   async updateListeningPart(id: string, dto: CmsListeningPartDto) {
     const existing = await this.getListeningPart(id);
     // As for passages; and the recording itself must not be swapped under a sitting.
-    if (
-      (blockSkeleton(existing.blocks) !== blockSkeleton(dto.blocks) || (dto.audioUrl ?? '') !== existing.audioUrl) &&
-      (await this.usedByPublishedPaper({ cmsListeningPartId: id }))
-    ) {
-      throw new BadRequestException(IN_USE_MESSAGE('listening part'));
+    const before = canonicalContent(existing.blocks, '');
+    const after = canonicalContent(dto.blocks, '');
+    const structureChanged =
+      blockSkeleton(before.blocks) !== blockSkeleton(after.blocks) || (dto.audioUrl ?? '') !== (existing.audioUrl ?? '');
+    const answersChanged = blockAnswers(before.blocks) !== blockAnswers(after.blocks);
+    if ((structureChanged || answersChanged) && (await this.usedByPublishedPaper({ cmsListeningPartId: id }))) {
+      throw new BadRequestException(structureChanged ? IN_USE_MESSAGE('listening part') : ANSWERS_IN_USE_MESSAGE('listening part'));
     }
     return this.prisma.cmsListeningPart.update({
       where: { id },
@@ -626,6 +657,7 @@ async publishListeningPaper(dto: CmsPublishListeningPaperDto, actorId: string) {
           createdBy: actorId,
           skill: PaperSkill.listening,
           title,
+          status: PaperStatus.published,
           createdAt: { gt: new Date(Date.now() - DUPLICATE_PUBLISH_WINDOW_MS) },
         },
         include: { sections: { orderBy: { orderIndex: 'asc' } } },

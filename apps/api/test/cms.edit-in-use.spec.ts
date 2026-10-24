@@ -98,6 +98,47 @@ describe('editing a passage that a published paper uses', () => {
   });
 });
 
+describe('what else counts as changing the questions of a published paper', () => {
+  const dto = (blocks: unknown[], html = '<p>Passage {{q1}} and {{q2}}</p>') => ({ title: 'T', htmlContent: html, blocks }) as never;
+  const fill = (templates: string[], answers: Record<string, string>) => ({
+    id: 'f1', type: 'FillInTheBlanks', config: { instruction: 'One word.', templates, correctAnswers: answers },
+  });
+  const setup = async (blocks: unknown[], html = '<p>Passage</p>') => {
+    const passage = await prisma.cmsPassage.create({ data: { title: 'T', htmlContent: html, blocks: blocks as never, createdBy: null } });
+    await publishedPaperOn({ cmsPassageId: passage.id });
+    return passage;
+  };
+
+  it('removing or moving a blank inside a template is refused, rewording around it is not', async () => {
+    const passage = await setup([fill(['Name: {{q1}}. Phone: {{q2}}'], { q1: 'a', q2: 'b' })]);
+    await service.updatePassage(passage.id, dto([fill(['Full name: {{q1}}; telephone: {{q2}}'], { q1: 'a', q2: 'b' })], '<p>Passage</p>'));
+    await expect(
+      service.updatePassage(passage.id, dto([fill(['Name: {{q1}}. Phone: 0123'], { q1: 'a', q2: 'b' })], '<p>Passage</p>')),
+    ).rejects.toThrow(/questions cannot be added, removed/);
+  });
+
+  it('a placeholder added to or removed from the passage text itself is refused', async () => {
+    const passage = await setup([{ id: 'h', type: 'HeadingsList', config: { headings: [{ id: 'i', text: 'One' }, { id: 'ii', text: 'Two' }], correctAnswers: { q1: 'i', q2: 'ii' } } }], '<p>{{q1}} First paragraph. {{q2}} Second.</p>');
+    await service.updatePassage(passage.id, dto([{ id: 'h', type: 'HeadingsList', config: { headings: [{ id: 'i', text: 'One!' }, { id: 'ii', text: 'Two' }], correctAnswers: { q1: 'i', q2: 'ii' } } }], '<p>{{q1}} First paragraph, reworded. {{q2}} Second.</p>'));
+    await expect(
+      service.updatePassage(passage.id, dto([{ id: 'h', type: 'HeadingsList', config: { headings: [{ id: 'i', text: 'One' }, { id: 'ii', text: 'Two' }], correctAnswers: { q1: 'i', q2: 'ii' } } }], '<p>{{q1}} First paragraph. Second.</p>')),
+    ).rejects.toThrow(/published paper/);
+  });
+
+  it('an answer correction is refused with its own explanation, because it would not change the marking', async () => {
+    const passage = await setup([fill(['Name: {{q1}}'], { q1: 'granite' })]);
+    await expect(
+      service.updatePassage(passage.id, dto([fill(['Name: {{q1}}'], { q1: 'basalt' })], '<p>Passage</p>')),
+    ).rejects.toThrow(/would not change how it is marked/);
+  });
+
+  it('a block with no id, or in the flattened shape, can still have its wording fixed', async () => {
+    const legacy = [{ type: 'MultipleChoice', questions: [{ id: 'q1', number: 1, prompt: 'Old', options: opts, correctAnswer: 'B' }] }];
+    const passage = await setup(legacy);
+    await service.updatePassage(passage.id, dto([{ type: 'MultipleChoice', questions: [{ id: 'q1', number: 1, prompt: 'Better', options: opts, correctAnswer: 'B' }] }], '<p>Passage</p>'));
+  });
+});
+
 describe('editing a listening part that a published paper uses', () => {
   const dto = (blocks: unknown[], audioUrl = 'https://x.test/a.mp3') => ({ title: 'T', audioUrl, blocks }) as never;
 
