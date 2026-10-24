@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useCmsList } from '@/hooks/useCmsList';
 import { useDraftGuard } from '@/hooks/useDraftGuard';
 import DraftBanner from '@/components/admin/DraftBanner';
 import {
@@ -107,13 +108,16 @@ const QUESTION_TYPES = [
   },
 ];
 
+const matchesTitle = (item, query) => item.title?.toLowerCase().includes(query);
+const PART_LABELS = {
+  load: 'Could not load parts',
+  delete: 'Could not delete listening part',
+  confirm: 'Delete this listening part?',
+  deleted: 'Listening part deleted',
+};
+
 export default function ListeningBuilder() {
   const [view, setView] = useState('list');
-  const [parts, setParts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [editingPartId, setEditingPartId] = useState(null);
   const [partTitle, setPartTitle] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
@@ -158,31 +162,26 @@ export default function ListeningBuilder() {
     }
   };
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const data = await listCmsListeningParts();
-      setParts(Array.isArray(data) ? data : []);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load parts');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
-    if (view === 'list') void load();
-  }, [view]);
-
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return parts;
-    return parts.filter((p) => p.title?.toLowerCase().includes(q));
-  }, [parts, searchQuery]);
-
-  const totalPages = Math.ceil(filtered.length / rowsPerPage) || 1;
-  const paginated = filtered.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+  const {
+    items: parts,
+    loading,
+    searchQuery,
+    setSearchQuery,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginated,
+    totalPages,
+    filtered,
+    remove: handleDelete,
+  } = useCmsList({
+    active: view === 'list',
+    fetchItems: listCmsListeningParts,
+    matches: matchesTitle,
+    deleteItem: deleteCmsListeningPart,
+    labels: PART_LABELS,
+  });
   const totalQuestions = countCmsQuestions(blocks);
 
   const startNew = () => {
@@ -273,17 +272,6 @@ export default function ListeningBuilder() {
       toast.error(err instanceof Error ? err.message : 'Could not save listening part');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this listening part?')) return;
-    try {
-      await deleteCmsListeningPart(id);
-      setParts((prev) => prev.filter((p) => p.id !== id));
-      toast.success('Listening part deleted');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not delete listening part');
     }
   };
 

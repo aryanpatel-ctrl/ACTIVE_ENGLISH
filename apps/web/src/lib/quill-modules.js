@@ -12,10 +12,29 @@ import { uploadCmsImage } from '@/lib/auth-client';
  * `this` is the Quill toolbar module, so the handler must stay a function
  * expression rather than an arrow.
  */
+function insertTable() {
+  const tableModule = this.quill?.getModule?.('table');
+  if (tableModule) tableModule.insertTable(3, 3);
+}
+
+/** Without the image button, for editors where a picture has no place (the writing prompt text). */
+export const QUILL_MODULES_NO_IMAGE = {
+  table: true,
+  toolbar: {
+    container: [['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['table'], ['clean']],
+    handlers: { table: insertTable },
+  },
+};
+
 export const QUILL_MODULES = {
   table: true,
   toolbar: {
-    container: [['bold', 'italic'], [{ list: 'ordered' }, { list: 'bullet' }], ['image', 'table']],
+    container: [
+      ['bold', 'italic', 'underline'],
+      [{ list: 'ordered' }, { list: 'bullet' }],
+      ['image', 'table'],
+      ['clean'],
+    ],
     handlers: {
       table: function handleTableInsert() {
         const tableModule = this.quill?.getModule?.('table');

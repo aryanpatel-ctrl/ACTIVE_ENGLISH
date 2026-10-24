@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useCmsList } from '@/hooks/useCmsList';
 import { useDraftGuard } from '@/hooks/useDraftGuard';
 import DraftBanner from '@/components/admin/DraftBanner';
 import dynamic from 'next/dynamic';
@@ -51,48 +52,9 @@ import 'react-quill-new/dist/quill.snow.css';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import { passageToHtml } from '@/components/exam/shell-helpers';
 import { nextBlockId } from '@/lib/block-id';
+import { QUILL_MODULES } from '@/lib/quill-modules';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
-const QUILL_MODULES = {
-  table: true,
-  toolbar: {
-    container: [
-      ['bold', 'italic', 'underline'],
-      [{ list: 'ordered' }, { list: 'bullet' }],
-      ['image', 'table'],
-      ['clean'],
-    ],
-    handlers: {
-      table: function () {
-        const tableModule = this.quill?.getModule?.('table');
-        if (tableModule) {
-          tableModule.insertTable(3, 3);
-        }
-      },
-      image: function () {
-        const input = document.createElement('input');
-        input.setAttribute('type', 'file');
-        input.setAttribute('accept', 'image/jpeg,image/png,image/webp,image/gif');
-        input.click();
-
-        input.onchange = async () => {
-          const file = input.files[0];
-          if (/^image\//.test(file.type)) {
-            toast.info('Uploading image...');
-            try {
-              const uploaded = await uploadCmsImage(file);
-              const range = this.quill.getSelection(true);
-              this.quill.insertEmbed(range.index, 'image', uploaded.url);
-              toast.success('Image uploaded');
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'Could not upload image');
-            }
-          }
-        };
-      },
-    },
-  },
-};
 
 const QUESTION_TYPES = [
   {
@@ -151,13 +113,16 @@ const QUESTION_TYPES = [
   },
 ];
 
+const matchesTitle = (item, query) => item.title?.toLowerCase().includes(query);
+const PASSAGE_LABELS = {
+  load: 'Could not load passages',
+  delete: 'Could not delete passage',
+  confirm: 'Delete this passage?',
+  deleted: 'Passage deleted',
+};
+
 export default function ReadingBuilder() {
   const [view, setView] = useState('list');
-  const [passages, setPassages] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [editingPassageId, setEditingPassageId] = useState(null);
   const [passageTitle, setPassageTitle] = useState('');
   const [passageHtml, setPassageHtml] = useState('');
@@ -182,31 +147,26 @@ export default function ReadingBuilder() {
     if (guard.confirmLeave()) setView('list');
   };
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const data = await listCmsPassages();
-      setPassages(Array.isArray(data) ? data : []);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load passages');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
-    if (view === 'list') void load();
-  }, [view]);
-
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return passages;
-    return passages.filter((p) => p.title?.toLowerCase().includes(q));
-  }, [passages, searchQuery]);
-
-  const totalPages = Math.ceil(filtered.length / rowsPerPage) || 1;
-  const paginated = filtered.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+  const {
+    items: passages,
+    loading,
+    searchQuery,
+    setSearchQuery,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginated,
+    totalPages,
+    filtered,
+    remove: handleDelete,
+  } = useCmsList({
+    active: view === 'list',
+    fetchItems: listCmsPassages,
+    matches: matchesTitle,
+    deleteItem: deleteCmsPassage,
+    labels: PASSAGE_LABELS,
+  });
   const totalQuestions = countCmsQuestions(blocks);
 
   const startNew = () => {
@@ -311,17 +271,6 @@ export default function ReadingBuilder() {
       toast.error(err instanceof Error ? err.message : 'Could not save passage');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this passage?')) return;
-    try {
-      await deleteCmsPassage(id);
-      setPassages((prev) => prev.filter((p) => p.id !== id));
-      toast.success('Passage deleted');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not delete passage');
     }
   };
 

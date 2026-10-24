@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useCmsList } from '@/hooks/useCmsList';
 import { useDraftGuard } from '@/hooks/useDraftGuard';
 import DraftBanner from '@/components/admin/DraftBanner';
 import dynamic from 'next/dynamic';
@@ -37,26 +38,15 @@ import {
   writingTypeLabel,
 } from './writingCms';
 import 'react-quill-new/dist/quill.snow.css';
+import { QUILL_MODULES_NO_IMAGE } from '@/lib/quill-modules';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
-const QUILL_MODULES = {
-  table: true,
-  toolbar: {
-    container: [
-      ['bold', 'italic', 'underline'],
-      [{ list: 'ordered' }, { list: 'bullet' }],
-      ['table'],
-      ['clean'],
-    ],
-    handlers: {
-      table: function () {
-        const tableModule = this.quill?.getModule?.('table');
-        if (tableModule) {
-          tableModule.insertTable(3, 3);
-        }
-      },
-    },
-  },
+const matchesTitle = (task, query) => String(task.title || '').toLowerCase().includes(query);
+const TASK_LABELS = {
+  load: 'Could not load writing tasks',
+  delete: 'Could not delete task',
+  confirm: 'Delete this writing task?',
+  deleted: 'Writing task deleted',
 };
 
 const EMPTY_HTML = '<p><br></p>';
@@ -75,12 +65,7 @@ function defaultTask(taskType = 'task1') {
 
 export default function WritingBuilder() {
   const [view, setView] = useState('list');
-  const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
-  const [page, setPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState(defaultTask());
   const [saving, setSaving] = useState(false);
@@ -100,34 +85,31 @@ export default function WritingBuilder() {
     if (guard.confirmLeave()) setView('list');
   };
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const data = await listCmsWritingTasks();
-      setTasks(Array.isArray(data) ? data : []);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load writing tasks');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
-    if (view === 'list') void load();
-  }, [view]);
-
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return tasks.filter((task) => {
-      if (typeFilter !== 'all' && task.taskType !== typeFilter) return false;
-      if (!q) return true;
-      return String(task.title || '').toLowerCase().includes(q);
-    });
-  }, [tasks, searchQuery, typeFilter]);
-
-  const totalPages = Math.ceil(filtered.length / rowsPerPage) || 1;
-  const paginated = filtered.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+  const matchesType = useCallback(
+    (task) => typeFilter === 'all' || task.taskType === typeFilter,
+    [typeFilter],
+  );
+  const {
+    items: tasks,
+    loading,
+    searchQuery,
+    setSearchQuery,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginated,
+    totalPages,
+    filtered,
+    remove: handleDelete,
+  } = useCmsList({
+    active: view === 'list',
+    fetchItems: listCmsWritingTasks,
+    matches: matchesTitle,
+    deleteItem: deleteCmsWritingTask,
+    labels: TASK_LABELS,
+    extraFilter: matchesType,
+  });
 
   const startNew = (taskType = 'task1') => {
     setEditingId(null);
@@ -208,17 +190,6 @@ export default function WritingBuilder() {
       toast.error(err instanceof Error ? err.message : 'Could not save task');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this writing task?')) return;
-    try {
-      await deleteCmsWritingTask(id);
-      setTasks((prev) => prev.filter((task) => task.id !== id));
-      toast.success('Writing task deleted');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not delete task');
     }
   };
 
@@ -592,7 +563,7 @@ export default function WritingBuilder() {
               theme="snow"
               value={draft.promptHtml}
               onChange={(value) => setDraft((prev) => ({ ...prev, promptHtml: value }))}
-              modules={QUILL_MODULES}
+              modules={QUILL_MODULES_NO_IMAGE}
               style={{ height: 220 }}
             />
           </div>
