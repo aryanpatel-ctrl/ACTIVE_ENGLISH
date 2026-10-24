@@ -312,12 +312,15 @@ export default function CbtShell({
             .finally(() => {
               if (mountedRef.current) setSubmitting(false);
             });
-        } else {
+        } else if (!readOnly) {
+          // No submit handler at all (a preview): just show it as over. A page that has locked the
+          // exam while it holds a submit for later passes no handler too, and must not be told the
+          // exam is submitted: if that submit is refused, the student has to be able to retry.
           setSubmitted(true);
         }
       }
     }
-  }, [isTesting, gracePeriodStart, graceRemaining, submitted, onSubmitAttempt, answers]);
+  }, [isTesting, gracePeriodStart, graceRemaining, submitted, onSubmitAttempt, answers, readOnly]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Deliberately an effect, not a lazy initialiser. getStoredAuth() reads
   // localStorage, which does not exist during SSR, so reading it while
@@ -452,6 +455,9 @@ export default function CbtShell({
     if (!serverDeadline || readOnly || submitted) return;
     if (secondsLeft > 0) return;
     if (typeof onSubmitAttempt !== 'function') return;
+    // A manual submit that is still in flight when the clock runs out must not be followed by a
+    // second one. If it fails, `submitting` goes false and this runs again.
+    if (submitting) return;
     if (autoSubmitStartedRef.current) return;
     autoSubmitStartedRef.current = true;
     setSubmitting(true);
@@ -467,7 +473,7 @@ export default function CbtShell({
         if (mountedRef.current) setSubmitting(false);
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate: rebinding here would reset exam state
-  }, [secondsLeft, serverDeadline, readOnly, submitted, onSubmitAttempt, answers]);
+  }, [secondsLeft, serverDeadline, readOnly, submitted, submitting, onSubmitAttempt, answers]);
 
   useEffect(() => {
     function onMove(e) {

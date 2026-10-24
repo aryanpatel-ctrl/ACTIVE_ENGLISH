@@ -260,6 +260,32 @@ describe('submitting without a connection', () => {
     expect(h.exam.current.result).toMatchObject({ bandScore: 5 });
   });
 
+  it('a queued submit that meets a 5xx from the server keeps waiting and tries again, instead of giving up', async () => {
+    h.api.submitAttempt.mockRejectedValueOnce(Object.assign(new Error('Bad gateway'), { status: 502 }));
+    await mount();
+    act(() => setOnline(false));
+    await act(async () => { await h.exam.current.onSubmitAttempt(); });
+    act(() => setOnline(true));
+    await tick(0);
+    await tick(20_000);
+    expect(h.api.submitAttempt.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(h.exam.current.result).toMatchObject({ bandScore: 5 });
+    expect(overlay()).toBeNull();
+  });
+
+  it('a queued submit that is refused for a real reason (not the connection, not a 5xx) stops waiting', async () => {
+    h.api.submitAttempt.mockRejectedValue(Object.assign(new Error('You cannot submit this'), { status: 403 }));
+    await mount();
+    act(() => setOnline(false));
+    await act(async () => { await h.exam.current.onSubmitAttempt(); });
+    act(() => setOnline(true));
+    await tick(0);
+    await tick(6_000);
+    expect(overlay()).toBeNull();
+    expect(h.exam.current.result).toBeNull();
+    expect(stored().submitRequestedAt).toBeNull();
+  });
+
   it('when the timer closed the attempt in the meantime, it sends what was captured for the server to accept', async () => {
     await mount();
     act(() => h.exam.current.onAnswerChange('q1', answer('A')));

@@ -114,6 +114,43 @@ describe('reading shell: automatic submit at the deadline', () => {
     expect(container.querySelector('#ielts-reading-test-submit-button')?.textContent).not.toMatch(/Retake/i);
   });
 
+  it('a manual submit still in flight when the clock runs out is not followed by a second submit', async () => {
+    let settle;
+    const submit = vi.fn(() => new Promise((resolve) => { settle = resolve; }));
+    const { container } = render(
+      <ReadingCbtLayout sections={sections} questions={questions} durationMinutes={60} serverDeadline={deadlineIn(5)} onSubmitAttempt={submit} />,
+    );
+    // The student presses Submit and confirms, with a few seconds left.
+    await act(async () => { container.querySelector('#ielts-reading-test-submit-button').click(); });
+    const confirm = [...document.querySelectorAll('button')].find((b) => /submit now/i.test(b.textContent));
+    await act(async () => { confirm.click(); });
+    expect(submit).toHaveBeenCalledTimes(1);
+
+    await tick(8000); // the deadline passes while the request is still out
+    expect(submit).toHaveBeenCalledTimes(1);
+
+    settle({});
+    await tick(0);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('if that manual submit fails and the time is already up, the automatic one then goes ahead', async () => {
+    let fail;
+    const submit = vi.fn()
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }))
+      .mockResolvedValue({});
+    const { container } = render(
+      <ReadingCbtLayout sections={sections} questions={questions} durationMinutes={60} serverDeadline={deadlineIn(5)} onSubmitAttempt={submit} />,
+    );
+    await act(async () => { container.querySelector('#ielts-reading-test-submit-button').click(); });
+    await act(async () => { [...document.querySelectorAll('button')].find((b) => /submit now/i.test(b.textContent)).click(); });
+    await tick(8000);
+    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    await act(async () => { fail(new Error('offline')); });
+    await tick(100);
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+
   it('does nothing before the deadline', async () => {
     const submit = vi.fn().mockResolvedValue({});
     render(

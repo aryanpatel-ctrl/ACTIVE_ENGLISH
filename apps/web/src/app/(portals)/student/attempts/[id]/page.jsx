@@ -48,6 +48,11 @@ function isClosedError(err) {
 /** What handleSubmit returns when the submit was kept on the device for later (no connection). */
 const SUBMIT_PENDING = 'pending';
 
+/** The server answered with an error of its own (5xx), which is worth trying again a moment later. */
+function isServerError(err) {
+  return typeof err?.status === 'number' && err.status >= 500;
+}
+
 function resultOf(data) {
   return {
     rawScore: data.rawScore,
@@ -286,14 +291,15 @@ export default function StudentAttemptPage() {
     } catch (err) {
       try {
         if (isClosedError(err)) await lateSyncAndFinish();
-        else if (!isNetworkError(err)) {
+        else if (!isNetworkError(err) && !isServerError(err)) {
           // A real refusal: stop waiting and let the student see why.
           submitPendingRef.current = false;
           setSubmitPending(false);
           journalRef.current?.cancelSubmit();
           setSaveStatus(err instanceof Error ? err.message : 'Submit failed');
         }
-        // network: stay pending; the next tick (or the connection coming back) tries again
+        // network, or the server briefly failing (5xx): stay pending; the next tick (or the
+        // connection coming back) tries again
       } catch {
         /* still offline */
       }

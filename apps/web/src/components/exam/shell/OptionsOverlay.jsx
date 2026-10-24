@@ -14,6 +14,8 @@ export default function OptionsOverlay({
 }) {
   const [view, setView] = useState('main');
   const closeRef = useRef(null);
+  const rootRef = useRef(null);
+  const firstView = useRef(true);
 
   // The parents pass a fresh onClose on every render (the exam clock re-renders them each second),
   // so it is read through a ref: depending on it re-ran this effect every second and pulled focus
@@ -37,8 +39,47 @@ export default function OptionsOverlay({
     };
   }, []);
 
+  // Moving into Contrast or Text size removes the button that was focused; put focus on the way back
+  // (or, on returning to the list, on its first choice) instead of letting it fall to the page.
+  useEffect(() => {
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
+    const root = rootRef.current;
+    const target = root?.querySelector('.options-overlay-back') ?? root?.querySelector('.options-overlay-item');
+    target?.focus();
+  }, [view]);
+
+  // aria-modal is a promise to assistive technology; keyboard focus must keep it: Tab and
+  // Shift+Tab wrap inside the dialog instead of walking out into the exam behind it.
+  const keepFocusInside = (event) => {
+    if (event.key !== 'Tab') return;
+    const items = [...(rootRef.current?.querySelectorAll('button:not([disabled])') ?? [])];
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    } else if (!rootRef.current?.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
-    <div className="options-overlay" role="dialog" aria-modal="true" aria-labelledby="options-overlay-title">
+    <div
+      className="options-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="options-overlay-title"
+      ref={rootRef}
+      onKeyDown={keepFocusInside}
+    >
       <div className="options-overlay-header">
         {view !== 'main' ? (
           <button

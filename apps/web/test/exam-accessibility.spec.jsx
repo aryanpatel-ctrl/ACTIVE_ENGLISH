@@ -66,6 +66,33 @@ describe('options dialog while the exam clock re-renders its parent', () => {
   });
 });
 
+describe('options dialog keyboard behaviour', () => {
+  const props = { onClose: () => {}, theme: 'default', setTheme: () => {}, textSize: 'regular', setTextSize: () => {} };
+
+  it('keeps Tab inside the dialog, wrapping at both ends', () => {
+    render(<OptionsOverlay {...props} />);
+    const buttons = screen.getAllByRole('button');
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    last.focus();
+    const forward = fireEvent.keyDown(last, { key: 'Tab' });
+    expect(forward).toBe(false); // prevented: focus is moved by the dialog
+    expect(document.activeElement).toBe(first);
+
+    first.focus();
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('puts focus on the way back when a sub-list opens, and on the first choice when returning', () => {
+    render(<OptionsOverlay {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /contrast/i }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^options$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^options$/i }));
+    expect(document.activeElement?.className).toContain('options-overlay-item');
+  });
+});
+
 describe('question palette', () => {
   const parts = [
     { partNumber: 1, section: { id: 'p1' } },
