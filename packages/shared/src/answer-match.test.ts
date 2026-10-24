@@ -51,22 +51,67 @@ describe('normalizeAnswerText', () => {
     expect(normalizeAnswerText('Not Given')).toBe('not given');
   });
 
-  // KNOWN ISSUE -> plan item 3.1
-  it('KNOWN ISSUE: strips the decimal point, so 3.5 and 35 collide', () => {
-    expect(normalizeAnswerText('3.5')).toBe('35');
-    expect(textsMatch('35', ['3.5'])).toBe(true);
+  // IELTS rules (plan item 3.1): spelling must be right, capitals do not matter, a hyphenated word is
+  // one word, a number may be written in figures or in words, and 3.5 is not 35.
+  it('keeps the decimal point, so 3.5 and 35 are different answers', () => {
+    expect(normalizeAnswerText('3.5')).toBe('3.5');
+    expect(textsMatch('35', ['3.5'])).toBe(false);
+    expect(textsMatch('3.5', ['3.5'])).toBe(true);
+    expect(textsMatch('3.5.', ['3.5'])).toBe(true); // a full stop after the answer is just punctuation
   });
 
-  // KNOWN ISSUE -> plan item 3.1
-  it('KNOWN ISSUE: removing a hyphen glues words together', () => {
-    expect(normalizeAnswerText('well-known')).toBe('wellknown');
-    expect(textsMatch('well known', ['well-known'])).toBe(false);
-    expect(textsMatch('wellknown', ['well-known'])).toBe(true);
+  it('writes a time the same way with a point or a colon', () => {
+    expect(textsMatch('9:30', ['9.30'])).toBe(true);
+    expect(textsMatch('9.30', ['9:30'])).toBe(true);
+    expect(textsMatch('930', ['9.30'])).toBe(false);
   });
 
-  // KNOWN ISSUE -> plan item 3.1
-  it('KNOWN ISSUE: \\w is ASCII-only so accented letters are dropped', () => {
-    expect(normalizeAnswerText('café')).toBe('caf');
+  it('treats a hyphen like a space, so "well-known" and "well known" are the same answer', () => {
+    expect(normalizeAnswerText('well-known')).toBe('well known');
+    expect(textsMatch('well known', ['well-known'])).toBe(true);
+    expect(textsMatch('well-known', ['well known'])).toBe(true);
+    // Compounds are written both ways (socio-economic / socioeconomic) and a key shows only one.
+    expect(textsMatch('socioeconomic', ['socio-economic'])).toBe(true);
+    expect(textsMatch('socio-economic', ['socioeconomic'])).toBe(true);
+    expect(textsMatch('language coactivation', ['language co-activation'])).toBe(true);
+    expect(textsMatch('well-knwon', ['well-known'])).toBe(false); // a misspelling is still wrong
+  });
+
+  it('keeps accented letters instead of dropping them, and accepts the plain spelling too', () => {
+    expect(normalizeAnswerText('café')).toBe('cafe');
+    expect(textsMatch('cafe', ['café'])).toBe(true);
+    expect(textsMatch('CAFÉ', ['cafe'])).toBe(true);
+  });
+
+  it('treats curly and straight apostrophes alike', () => {
+    expect(textsMatch('women’s', ["women's"])).toBe(true);
+    expect(textsMatch("women's", ['women’s'])).toBe(true);
+  });
+
+  it('accepts a number in figures or in words', () => {
+    expect(textsMatch('twenty', ['20'])).toBe(true);
+    expect(textsMatch('20', ['twenty'])).toBe(true);
+    expect(textsMatch('Twenty-One', ['21'])).toBe(true);
+    expect(textsMatch('one hundred and five', ['105'])).toBe(true);
+    expect(textsMatch('three thousand', ['3000'])).toBe(true);
+    expect(textsMatch('3,000', ['3000'])).toBe(true);
+    expect(textsMatch('forty', ['14'])).toBe(false);
+  });
+
+  it('does not change words that merely contain a number word', () => {
+    expect(normalizeAnswerText('someone')).toBe('someone');
+    expect(normalizeAnswerText('tenant')).toBe('tenant');
+    expect(normalizeAnswerText('bone')).toBe('bone');
+  });
+
+  it('is not confused by words that are also object properties', () => {
+    expect(normalizeAnswerText('constructor')).toBe('constructor');
+    expect(normalizeAnswerText('toString hasOwnProperty')).toBe('tostring hasownproperty');
+  });
+
+  it('keeps a number next to a word as two parts', () => {
+    expect(textsMatch('two students', ['2 students'])).toBe(true);
+    expect(textsMatch('2 student', ['2 students'])).toBe(false); // plural is spelling; only the key’s forms count
   });
 });
 
