@@ -95,6 +95,33 @@ describe('CsrfGuard', () => {
     expect(guard.canActivate(ctx({ originalUrl }))).toBe(true);
   });
 
+  describe('login and password-reset requests from another website', () => {
+    const before = process.env.CORS_ORIGIN;
+    beforeEach(() => { process.env.CORS_ORIGIN = 'https://app.example.com, https://www.example.com'; });
+    afterEach(() => { if (before === undefined) delete process.env.CORS_ORIGIN; else process.env.CORS_ORIGIN = before; });
+
+    it.each(['/api/auth/login', '/api/auth/forgot-password', '/api/auth/reset-password'])('refuses a browser request to %s from a foreign Origin', (originalUrl) => {
+      expect(() => guard.canActivate(ctx({ originalUrl, headers: { origin: 'https://evil.example.net' } }))).toThrow(ForbiddenException);
+      expect(() => guard.canActivate(ctx({ originalUrl, headers: { origin: 'null' } }))).toThrow(ForbiddenException);
+    });
+
+    it('accepts our own origins (any of the configured ones, with or without a trailing slash)', () => {
+      for (const origin of ['https://app.example.com', 'https://www.example.com/']) {
+        expect(guard.canActivate(ctx({ originalUrl: '/api/auth/login', headers: { origin } }))).toBe(true);
+      }
+    });
+
+    it('accepts a request with no Origin (a server or a script)', () => {
+      expect(guard.canActivate(ctx({ originalUrl: '/api/auth/login' }))).toBe(true);
+    });
+
+    it('does not apply to the other exempt routes (csrf token, health, contact)', () => {
+      for (const originalUrl of ['/api/auth/csrf', '/api/health', '/api/contact']) {
+        expect(guard.canActivate(ctx({ originalUrl, headers: { origin: 'https://evil.example.net' } }))).toBe(true);
+      }
+    });
+  });
+
   it('does not exempt logout: a page on another site must not be able to end a session', () => {
     expect(() => guard.canActivate(ctx({ originalUrl: '/api/auth/logout' }))).toThrow(ForbiddenException);
     expect(

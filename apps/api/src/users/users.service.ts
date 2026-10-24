@@ -110,6 +110,27 @@ export class UsersService {
     return user;
   }
 
+  /** Nobody is assigned a pooled essay, so the remaining faculty are told it is waiting for them. */
+  private async tellFacultyAboutQueue(deactivatedId: string, count: number) {
+    const faculty = await this.prisma.user.findMany({
+      where: { role: 'faculty', status: 'active', id: { not: deactivatedId } },
+      select: { id: true },
+      take: 200,
+    });
+    if (!faculty.length) return;
+    await this.prisma.notification
+      .createMany({
+        data: faculty.map((row) => ({
+          userId: row.id,
+          type: 'general' as const,
+          title: 'Essays waiting in the shared queue',
+          message: `${count} essay${count === 1 ? ' was' : 's were'} returned to the shared queue because a reviewer was deactivated. Any faculty member can pick them up.`,
+          linkUrl: '/faculty/reviews',
+        })),
+      })
+      .catch(() => undefined);
+  }
+
   async updateStatus(userId: string, dto: UpdateUserStatusDto, actorId: string) {
     if (userId === actorId) {
       throw new ForbiddenException('You cannot change your own status');
@@ -130,19 +151,6 @@ export class UsersService {
       select: userSelect,
     });
 
-    // A reviewer who can no longer sign in must not keep essays that only they could score: every
-    // task assigned to them that is still open goes back to the shared queue, where any active
-    // faculty member can pick it up. (Scored essays keep their reviewer.) Without this the
-    // student's Writing result, and the mock result with it, would wait for ever.
-    let returnedToQueue = 0;
-    if (dto.status === 'inactive' && user.role === 'faculty') {
-      const open = await this.prisma.writingSubmission.updateMany({
-        where: { assignedFacultyId: userId, status: { in: ['pending', 'in_review'] } },
-        data: { assignedFacultyId: null, status: 'pending' },
-      });
-      returnedToQueue = open.count;
-    }
-
     // Kick active sessions immediately: revoke refresh tokens + push logout
     // to any open browser tab via Redis → SSE (no polling).
     if (dto.status === 'inactive') {
@@ -151,6 +159,22 @@ export class UsersService {
         data: { revokedAt: new Date() },
       });
       await this.sessionEvents.forceLogout(userId);
+    }
+
+    // A reviewer who can no longer sign in must not keep essays that only they could score: every
+    // task assigned to them that is still open goes back to the shared queue, where any active
+    // faculty member can pick it up. (Scored essays keep their reviewer.) Without this the
+    // student's Writing result, and the mock result with it, would wait for ever.
+    // Done AFTER the sessions are dropped: their cached sign-in lasts a few seconds, and until it is
+    // forgotten they could still claim an essay that was just put back.
+    let returnedToQueue = 0;
+    if (dto.status === 'inactive' && user.role === 'faculty') {
+      const open = await this.prisma.writingSubmission.updateMany({
+        where: { assignedFacultyId: userId, status: { in: ['pending', 'in_review'] } },
+        data: { assignedFacultyId: null, status: 'pending' },
+      });
+      returnedToQueue = open.count;
+      if (returnedToQueue > 0) await this.tellFacultyAboutQueue(userId, returnedToQueue);
     }
 
     await this.prisma.auditLog.create({

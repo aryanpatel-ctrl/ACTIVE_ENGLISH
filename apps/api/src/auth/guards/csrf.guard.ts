@@ -21,6 +21,20 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/contact', // public form, no session and so no CSRF cookie
 ]);
 
+// Public routes that start or change a session. They cannot carry the token (there is no session
+// yet), so a browser request to them must at least come from our own site: otherwise another
+// website could log a student in as someone else, or hammer the reset mail, from the student's own
+// browser, because the cookies are SameSite=None. A request with no Origin header (a server or a
+// script, never a browser's cross-site POST) is unaffected.
+const ORIGIN_CHECKED_PATHS = new Set(['/api/auth/login', '/api/auth/forgot-password', '/api/auth/reset-password']);
+
+function allowedOrigins(): string[] {
+  return (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
+
 // navigator.sendBeacon cannot set headers, so this route may carry the token in the JSON body.
 const BODY_TOKEN_PATH = /^\/api\/attempts\/[^/]+\/leave$/;
 
@@ -34,7 +48,13 @@ export class CsrfGuard implements CanActivate {
     const path = (request.originalUrl || request.url || request.path || '')
       .split('?')[0]
       .replace(/\/+$/, '');
-    if (CSRF_EXEMPT_PATHS.has(path)) return true;
+    if (CSRF_EXEMPT_PATHS.has(path)) {
+      const origin = request.headers?.origin as string | undefined;
+      if (origin !== undefined && ORIGIN_CHECKED_PATHS.has(path) && !allowedOrigins().includes(origin.replace(/\/+$/, ''))) {
+        throw new ForbiddenException('This request did not come from this site');
+      }
+      return true;
+    }
 
     const cookie = request.cookies?.[CSRF_COOKIE];
     // Never from the URL: query strings end up in access logs.

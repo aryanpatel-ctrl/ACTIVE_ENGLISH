@@ -288,6 +288,34 @@ describe('deactivating a faculty member', () => {
     expect((audit.metadata as any).essaysReturnedToQueue).toBe(2);
   });
 
+  it('tells the other faculty the essays are waiting, and does not return them before the session is dropped', async () => {
+    const admin = await seedUser('admin');
+    const teacher = await seedUser('faculty');
+    const colleague = await seedUser('faculty');
+    const student = await seedUser('student');
+    const paper = await prisma.paper.create({ data: { skill: 'writing', title: 'W', status: 'published' } });
+    const attempt = await prisma.testAttempt.create({
+      data: { studentId: student.id, paperId: paper.id, durationSeconds: 3600, serverDeadline: new Date(), status: 'submitted' },
+    });
+    const sub = await prisma.writingSubmission.create({
+      data: { attemptId: attempt.id, studentId: student.id, taskType: 'task1', essayText: 'x', wordCount: 1, status: 'pending', assignedFacultyId: teacher.id },
+    });
+    // At the moment the session is dropped, the essay must still be assigned: it is returned after.
+    let assignedWhenSessionDropped: string | null | undefined;
+    const spy = new UsersService(prisma as never, {
+      forceLogout: async () => {
+        assignedWhenSessionDropped = (await prisma.writingSubmission.findUniqueOrThrow({ where: { id: sub.id } })).assignedFacultyId;
+      },
+    } as never);
+    await spy.updateStatus(teacher.id, { status: 'inactive' } as never, admin.id);
+    expect(assignedWhenSessionDropped).toBe(teacher.id);
+    expect((await prisma.writingSubmission.findUniqueOrThrow({ where: { id: sub.id } })).assignedFacultyId).toBeNull();
+
+    const notices = await prisma.notification.findMany({ where: { title: 'Essays waiting in the shared queue' } });
+    expect(notices.map((n) => n.userId)).toEqual([colleague.id]);
+    expect(notices[0].message).toContain('1 essay was returned');
+  });
+
   it('a student deactivation touches no essays', async () => {
     const admin = await seedUser('admin');
     const student = await seedUser('student');
