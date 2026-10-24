@@ -45,6 +45,9 @@ function isClosedError(err) {
   return err?.status === 400 && /no longer open|has ended|deadline has passed/i.test(String(err?.message));
 }
 
+/** What handleSubmit returns when the submit was kept on the device for later (no connection). */
+const SUBMIT_PENDING = 'pending';
+
 function resultOf(data) {
   return {
     rawScore: data.rawScore,
@@ -572,6 +575,7 @@ export default function StudentAttemptPage() {
         } catch (inner) {
           if (!isNetworkError(inner)) throw inner;
           beginPendingSubmit();
+          return SUBMIT_PENDING;
         }
         return;
       }
@@ -579,7 +583,7 @@ export default function StudentAttemptPage() {
         // No connection: the submit is kept on this device and delivered when it returns. The exam
         // locks (nothing more can be written) and the student is told to keep the page open.
         beginPendingSubmit();
-        return;
+        return SUBMIT_PENDING;
       }
       journalRef.current?.cancelSubmit();
       throw err;

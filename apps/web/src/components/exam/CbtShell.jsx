@@ -305,8 +305,8 @@ export default function CbtShell({
           // attempt that was still open on the server.
           Promise.resolve()
             .then(() => onSubmitAttempt({ answers }))
-            .then(() => {
-              if (mountedRef.current) setSubmitted(true);
+            .then((outcome) => {
+              if (mountedRef.current && outcome !== 'pending') setSubmitted(true);
             })
             .catch(() => undefined)
             .finally(() => {
@@ -412,9 +412,14 @@ export default function CbtShell({
     if (typeof onSubmitAttempt === 'function') {
       setSubmitting(true);
       try {
-        await onSubmitAttempt(answers);
-        setSubmitted(true);
-        setShowReview(true);
+        const outcome = await onSubmitAttempt(answers);
+        // 'pending': there was no connection, so the page keeps the submit on the device and sends
+        // it when the connection returns. The exam is not submitted yet. If that later fails the
+        // student must still be able to try again, so it must not be marked submitted here.
+        if (outcome !== 'pending') {
+          setSubmitted(true);
+          setShowReview(true);
+        }
       } catch (err) {
         window.alert(err instanceof Error ? err.message : 'Submit failed');
       } finally {
@@ -452,8 +457,8 @@ export default function CbtShell({
     setSubmitting(true);
     Promise.resolve()
       .then(() => onSubmitAttempt(answers))
-      .then(() => {
-        if (mountedRef.current) setSubmitted(true);
+      .then((outcome) => {
+        if (mountedRef.current && outcome !== 'pending') setSubmitted(true);
       })
       .catch(() => {
         // server auto-submit / poll will reconcile

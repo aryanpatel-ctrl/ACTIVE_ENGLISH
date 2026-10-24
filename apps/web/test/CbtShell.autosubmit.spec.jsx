@@ -99,6 +99,21 @@ describe('reading shell: automatic submit at the deadline', () => {
     expect(text(container)).not.toMatch(/Submitted/);
   });
 
+  it("a submit the page kept for later ('pending', no connection) does not lock the exam as submitted", async () => {
+    const submit = vi.fn().mockResolvedValue('pending');
+    const { container } = render(
+      <ReadingCbtLayout sections={sections} questions={questions} durationMinutes={60} serverDeadline={deadlineIn(3)} onSubmitAttempt={submit} />,
+    );
+
+    await tick(4000);
+
+    expect(submit).toHaveBeenCalledTimes(1);
+    // Still not "Submitted", and no Retake button: if the queued submit is refused later the student
+    // must be able to act on an attempt that is still open.
+    expect(text(container)).not.toMatch(/Submitted/);
+    expect(container.querySelector('#ielts-reading-test-submit-button')?.textContent).not.toMatch(/Retake/i);
+  });
+
   it('does nothing before the deadline', async () => {
     const submit = vi.fn().mockResolvedValue({});
     render(

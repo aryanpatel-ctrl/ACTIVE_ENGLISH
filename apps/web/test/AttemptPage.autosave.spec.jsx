@@ -235,7 +235,8 @@ describe('attempt page: offline and reconnect', () => {
     await mount();
     act(() => setOnline(false));
 
-    await expect(h.exam.current.onSubmitAttempt()).resolves.toBeUndefined();
+    // 'pending' tells the shell the submit was kept for later, so it must not mark itself submitted.
+    await expect(h.exam.current.onSubmitAttempt()).resolves.toBe('pending');
     expect(h.api.submitAttempt).not.toHaveBeenCalled();
   });
 });
