@@ -26,6 +26,8 @@ const h = vi.hoisted(() => ({
     beaconLeaveAttempt: vi.fn(),
     logoutRequest: vi.fn(),
     startAttempt: vi.fn(),
+    clearQueuedIntegrity: vi.fn(),
+    replayQueuedIntegrity: vi.fn(),
     lateSyncAttempt: vi.fn(),
   },
 }));
@@ -94,6 +96,7 @@ beforeEach(() => {
   h.current = null;
   h.exam.current = null;
   h.writing.current = null;
+  h.api.replayQueuedIntegrity.mockResolvedValue(undefined);
   h.api.fetchMe.mockResolvedValue({ role: 'student' });
   h.api.getAttemptRemaining.mockResolvedValue({ status: 'in_progress', serverDeadline: readingAttempt.serverDeadline });
   h.api.heartbeatAttempt.mockResolvedValue({ ok: true });

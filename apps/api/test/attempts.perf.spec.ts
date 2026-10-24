@@ -216,4 +216,16 @@ describe('integrity events (5.7)', () => {
     expect(out.ok).toBe(true);
     expect(await prisma.attemptIntegrityEvent.count({ where: { attemptId: attempt.id } })).toBe(1000);
   });
+
+  it('events replayed after an offline stretch are each kept, not collapsed as a flicker', async () => {
+    const attempt = await service.start(studentId, { paperId });
+    for (let i = 0; i < 3; i += 1) {
+      await service.logIntegrityEvent(studentId, attempt.id, ev('visibility_hidden', { offline: true, occurredAt: '2026-10-24T10:00:0' + i + '.000Z' }));
+    }
+    expect(await prisma.attemptIntegrityEvent.count({ where: { attemptId: attempt.id, eventType: 'visibility_hidden' } })).toBe(3);
+    await service.logIntegrityEvent(studentId, attempt.id, ev('visibility_hidden'));
+    const flicker: any = await service.logIntegrityEvent(studentId, attempt.id, ev('visibility_hidden'));
+    expect(flicker.leaveCount).toBe(4); // three replayed, one live; a live flicker straight after is still collapsed
+  });
 });
+

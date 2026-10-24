@@ -120,10 +120,20 @@ describe('late sync after the deadline', () => {
     await expect(service.lateSync(studentId, attemptId, { answers: [right(0, new Date(deadline.getTime() - 3_000))] } as never)).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('refuses after the window has passed', async () => {
-    vi.stubEnv('OFFLINE_SYNC_WINDOW_MINUTES', '15');
-    const { attemptId, deadline } = await closedAfterDrop({ agoMs: 16 * 60_000 });
+  it('refuses after the window has passed, and the window is 10 minutes unless set otherwise', async () => {
+    const { attemptId, deadline } = await closedAfterDrop({ agoMs: 11 * 60_000 });
     await expect(service.lateSync(studentId, attemptId, { answers: [right(0, new Date(deadline.getTime() - 3_000))] } as never)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('accepts a sync just inside the default window', async () => {
+    const { attemptId, deadline } = await closedAfterDrop({ agoMs: 9 * 60_000 });
+    await expect(service.lateSync(studentId, attemptId, { answers: [right(0, new Date(deadline.getTime() - 3_000))] } as never)).resolves.toMatchObject({ ok: true, accepted: 1 });
+  });
+
+  it('the window can be set longer', async () => {
+    vi.stubEnv('OFFLINE_SYNC_WINDOW_MINUTES', '15');
+    const { attemptId, deadline } = await closedAfterDrop({ agoMs: 12 * 60_000 });
+    await expect(service.lateSync(studentId, attemptId, { answers: [right(0, new Date(deadline.getTime() - 3_000))] } as never)).resolves.toMatchObject({ ok: true });
   });
 
   it('can be switched off', async () => {
@@ -175,3 +185,31 @@ describe('late sync of a writing attempt', () => {
     await expect(service.lateSync(studentId, other.id, { essays: { task1: { essayText: 'late', capturedAt: new Date(d2.getTime() - 5_000).toISOString() } } } as never)).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+describe('staff can see that answers arrived late', () => {
+  it('the admin attempt view carries the mark, and it is empty for a normal attempt', async () => {
+    const normal = await service.start(studentId, { paperId });
+    expect((await service.getForStaff(normal.id) as any).lateSyncedAt).toBeNull();
+
+    const { attemptId, deadline } = await closedAfterDrop();
+    await service.lateSync(studentId, attemptId, { answers: [right(0, new Date(deadline.getTime() - 5_000))] } as never);
+    const out: any = await service.getForStaff(attemptId);
+    expect(out.lateSyncedAt).not.toBeNull();
+  });
+
+  it('the faculty review of an essay carries the mark too', async () => {
+    const admin = randomUUID();
+    await prisma.user.create({ data: { id: admin, email: `f-${admin}@test.local`, passwordHash: 'x', fullName: 'F', role: 'faculty', status: 'active' } });
+    const wPaper = await prisma.paper.create({ data: { skill: 'writing_task2', title: 'T2', status: 'published' } });
+    await prisma.writingPrompt.create({ data: { paperId: wPaper.id, taskType: 'task2', promptText: 'p', minWordCount: 250 } });
+    const attempt = await service.start(studentId, { paperId: wPaper.id });
+    const deadline = new Date(Date.now() - 60_000);
+    await prisma.testAttempt.update({ where: { id: attempt.id }, data: { serverDeadline: deadline, lastHeartbeatAt: new Date(deadline.getTime() - 600_000) } });
+    await service.autoSubmitExpired(attempt.id);
+    await service.lateSync(studentId, attempt.id, { essays: { task2: { essayText: 'an essay written offline', capturedAt: new Date(deadline.getTime() - 5_000).toISOString() } } } as never);
+    const sub = await prisma.writingSubmission.findFirstOrThrow({ where: { attemptId: attempt.id } });
+    const view: any = await faculty.getSubmission(admin, sub.id);
+    expect(view.attemptLateSyncedAt).not.toBeNull();
+  });
+});
+

@@ -1,4 +1,6 @@
 const USER_KEY = 'ielts_auth_user';
+import { serverClock } from './server-clock';
+
 const CSRF_KEY = 'ielts_csrf';
 // /me is asked for by the shell and the page together (see fetchMe).
 let meInFlight = null;
@@ -518,11 +520,84 @@ export function submitAttempt(attemptId) {
   });
 }
 
-export function logAttemptIntegrityEvent(attemptId, eventType, metadata) {
-  return apiFetch(`/api/attempts/${attemptId}/integrity`, {
-    method: 'POST',
-    body: JSON.stringify({ eventType, metadata }),
-  });
+// Integrity events (tab switches, copy and paste attempts) that could not be sent are kept on the device
+// and sent when the connection returns, marked offline with when they happened (plan 2.3). They are
+// removed with the rest of the sitting.
+const INTEGRITY_PREFIX = 'ielts_exam_integrity:';
+const INTEGRITY_QUEUE_MAX = 200;
+
+function readIntegrityQueue(attemptId) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(`${INTEGRITY_PREFIX}${attemptId}`) || 'null');
+    return Array.isArray(parsed?.events) ? parsed.events : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeIntegrityQueue(attemptId, events) {
+  try {
+    if (!events.length) localStorage.removeItem(`${INTEGRITY_PREFIX}${attemptId}`);
+    else localStorage.setItem(`${INTEGRITY_PREFIX}${attemptId}`, JSON.stringify({ events, touchedAt: Date.now() }));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function clearQueuedIntegrity(attemptId) {
+  writeIntegrityQueue(attemptId, []);
+}
+
+const integrityReplaying = new Set();
+
+/** Send the events that were waiting, oldest first. Stops at the first connection failure. */
+export async function replayQueuedIntegrity(attemptId) {
+  if (integrityReplaying.has(attemptId)) return;
+  integrityReplaying.add(attemptId);
+  try {
+    let events = readIntegrityQueue(attemptId);
+    while (events.length) {
+      const [next, ...rest] = events;
+      try {
+        await apiFetch(`/api/attempts/${attemptId}/integrity`, {
+          method: 'POST',
+          body: JSON.stringify({ eventType: next.eventType, metadata: next.metadata }),
+        });
+      } catch (err) {
+        if (err?.network) return; // still offline: keep what is left
+        // The server refused (the attempt is closed): the rest cannot be accepted either.
+        writeIntegrityQueue(attemptId, []);
+        return;
+      }
+      events = rest;
+      writeIntegrityQueue(attemptId, events);
+    }
+  } finally {
+    integrityReplaying.delete(attemptId);
+  }
+}
+
+export async function logAttemptIntegrityEvent(attemptId, eventType, metadata) {
+  try {
+    const reply = await apiFetch(`/api/attempts/${attemptId}/integrity`, {
+      method: 'POST',
+      body: JSON.stringify({ eventType, metadata }),
+    });
+    if (readIntegrityQueue(attemptId).length) void replayQueuedIntegrity(attemptId);
+    return reply;
+  } catch (err) {
+    if (err?.network) {
+      const events = [
+        ...readIntegrityQueue(attemptId),
+        {
+          eventType,
+          metadata: { ...(metadata ?? {}), offline: true, occurredAt: new Date(serverClock.now()).toISOString() },
+        },
+      ].slice(-INTEGRITY_QUEUE_MAX);
+      writeIntegrityQueue(attemptId, events);
+    }
+    throw err;
+  }
 }
 
 export function getFacultyOverview() {

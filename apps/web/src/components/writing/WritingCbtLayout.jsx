@@ -56,6 +56,8 @@ export default function WritingCbtLayout({
   writingPrompts = EMPTY_PROMPTS,
   initialEssays = EMPTY_ESSAYS,
   serverDeadline,
+  // "What time is it?" for the countdown; the attempt page passes the server clock (plan 2.3).
+  getNow = Date.now,
   durationMinutes = 60,
   onEssayChange,
   onBeforeTaskChange,
@@ -94,7 +96,7 @@ export default function WritingCbtLayout({
     if (serverDeadline) {
       return Math.max(
         0,
-        Math.ceil((new Date(serverDeadline).getTime() - Date.now()) / 1000),
+        Math.ceil((new Date(serverDeadline).getTime() - getNow()) / 1000),
       );
     }
     return durationMinutes * 60;
@@ -160,7 +162,7 @@ export default function WritingCbtLayout({
       if (serverDeadline) {
         const left = Math.max(
           0,
-          Math.ceil((new Date(serverDeadline).getTime() - Date.now()) / 1000),
+          Math.ceil((new Date(serverDeadline).getTime() - getNow()) / 1000),
         );
         setSecondsLeft(left);
         return;
@@ -168,7 +170,7 @@ export default function WritingCbtLayout({
       setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
     }, 1000);
     return () => clearInterval(id);
-  }, [serverDeadline]);
+  }, [serverDeadline, getNow]);
 
   useEffect(() => {
     function onMove(event) {

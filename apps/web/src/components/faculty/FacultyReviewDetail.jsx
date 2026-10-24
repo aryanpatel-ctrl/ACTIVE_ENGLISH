@@ -1,5 +1,6 @@
 'use client';
 
+import LateSyncNotice from '@/components/ui/LateSyncNotice';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -221,6 +222,8 @@ export default function FacultyReviewDetail({ submissionId }) {
           <ArrowLeft className="size-3.5" />
           <span>Back to Writing Queue</span>
         </Link>
+
+        <LateSyncNotice at={row.attemptLateSyncedAt} />
 
         {/* ── Candidate & Paper Metadata Card ── */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-2xs">

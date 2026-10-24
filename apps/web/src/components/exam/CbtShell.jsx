@@ -38,6 +38,9 @@ export default function CbtShell({
   exitLabel = 'Exit preview',
   initialAnswers = null,
   serverDeadline = null,
+  // "What time is it?" for the countdown. The attempt page passes the server clock, which setting the device
+  // clock back cannot move (plan 2.3); without it the device clock is used.
+  getNow = Date.now,
   onAnswerChange = null,
   onSubmitAttempt = null,
   onRetake = null,
@@ -214,7 +217,7 @@ export default function CbtShell({
     if (serverDeadline) {
       return Math.max(
         0,
-        Math.ceil((new Date(serverDeadline).getTime() - Date.now()) / 1000),
+        Math.ceil((new Date(serverDeadline).getTime() - getNow()) / 1000),
       );
     }
     return durationMinutes * 60;
@@ -424,7 +427,7 @@ export default function CbtShell({
       if (serverDeadline) {
         const left = Math.max(
           0,
-          Math.ceil((new Date(serverDeadline).getTime() - Date.now()) / 1000),
+          Math.ceil((new Date(serverDeadline).getTime() - getNow()) / 1000),
         );
         setSecondsLeft(left);
         return;
@@ -432,7 +435,7 @@ export default function CbtShell({
       setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
     }, 1000);
     return () => clearInterval(id);
-  }, [serverDeadline]);
+  }, [serverDeadline, getNow]);
 
   useEffect(() => {
     if (skill === 'listening' && isTesting) return; // Let the audio handle auto-submission

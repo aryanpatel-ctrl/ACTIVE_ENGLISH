@@ -7,6 +7,8 @@
  * is unavailable or full, and never throws into the exam.
  */
 const PREFIX = 'ielts_exam_journal:';
+// The waiting integrity events live under their own key (see auth-client.js); pruned together.
+const INTEGRITY_QUEUE_PREFIX = 'ielts_exam_integrity:';
 
 function readStored(key) {
   try {
@@ -134,7 +136,7 @@ export function pruneJournals(maxAgeMs = 24 * 3_600_000) {
     const stale = [];
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
-      if (!key || !key.startsWith(PREFIX)) continue;
+      if (!key || !(key.startsWith(PREFIX) || key.startsWith(INTEGRITY_QUEUE_PREFIX))) continue;
       const stored = readStored(key);
       if (!stored || typeof stored.touchedAt !== 'number' || Date.now() - stored.touchedAt > maxAgeMs) {
         stale.push(key);

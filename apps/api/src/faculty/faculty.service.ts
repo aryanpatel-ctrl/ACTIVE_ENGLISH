@@ -732,6 +732,7 @@ export class FacultyService {
       select: {
         id: true,
         mockTestId: true,
+        lateSyncedAt: true,
         paper: {
           select: {
             id: true,
@@ -810,6 +811,8 @@ export class FacultyService {
         skill: row.attempt.paper.skill,
       },
       mockTestId: row.attempt.mockTestId,
+      // Set when the essay was written offline and reached the server after the deadline.
+      attemptLateSyncedAt: row.attempt.lateSyncedAt ?? null,
       prompt: prompt
         ? {
             taskType: prompt.taskType,

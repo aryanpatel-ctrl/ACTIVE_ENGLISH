@@ -13,12 +13,15 @@ import {
   getAttempt,
   getAttemptRemaining,
   heartbeatAttempt,
+  clearQueuedIntegrity,
   lateSyncAttempt,
   logoutRequest,
+  replayQueuedIntegrity,
   startAttempt,
   submitAttempt,
 } from '@/lib/auth-client';
 import { openJournal, pruneJournals } from '@/lib/exam-journal';
+import { serverClock } from '@/lib/server-clock';
 import { useAttemptIntegrity } from '@/hooks/useAttemptIntegrity';
 
 const RETRY_MIN_MS = 2_000;
@@ -26,18 +29,6 @@ const RETRY_MAX_MS = 15_000;
 // While a submit is waiting for the connection, try again this often.
 const SUBMIT_RETRY_MS = 5_000;
 const OFFLINE_STATUS = 'Offline — your answers are saved on this device';
-
-/**
- * The deadline is the server's clock; the layouts count down against this device's
- * clock. A device that is minutes off therefore got too much or too little time.
- * The server tells us its own time with each heartbeat and poll, so shift the
- * deadline by the difference.
- */
-function toLocalDeadline(deadline, skewMs) {
-  if (!deadline || !skewMs) return deadline;
-  const t = new Date(deadline).getTime();
-  return Number.isFinite(t) ? new Date(t - skewMs).toISOString() : deadline;
-}
 
 function isWritingSkill(skill) {
   return skill === 'writing' || skill === 'writing_task1' || skill === 'writing_task2';
@@ -76,8 +67,6 @@ export default function StudentAttemptPage() {
   const [someAnswersUnsavable, setSomeAnswersUnsavable] = useState(false);
   const [result, setResult] = useState(null);
   const [deadline, setDeadline] = useState(null);
-  // server time minus this device's time, in milliseconds
-  const [clockSkewMs, setClockSkewMs] = useState(0);
   // Connection lost: the exam carries on, everything is kept on this device and sent when it returns.
   const [connectionLost, setConnectionLost] = useState(false);
   const [unsentCount, setUnsentCount] = useState(0);
@@ -87,18 +76,12 @@ export default function StudentAttemptPage() {
   const [leaveOpen, setLeaveOpen] = useState(false);
   // Set once the student has chosen to leave: nothing more is reported, nothing is asked again.
   const leftRef = useRef(false);
-  const skewRef = useRef(0);
   const journalRef = useRef(null);
+  // The server tells us its time with each heartbeat and poll. The countdown and the time stamped on each
+  // answer read the server clock (elapsed time since that moment, counted by the browser's monotonic
+  // timer), so a device clock that is wrong, or set back while offline, changes neither.
   const noteServerTime = useCallback((serverNow) => {
-    const serverMs = Date.parse(serverNow);
-    if (!Number.isFinite(serverMs)) return;
-    const skew = serverMs - Date.now();
-    // Network delay jitters this by a few hundred ms; only act on a real change.
-    setClockSkewMs((previous) => {
-      const next = Math.abs(skew - previous) > 750 ? skew : previous;
-      skewRef.current = next;
-      return next;
-    });
+    serverClock.note(Date.parse(serverNow));
   }, []);
   const refreshUnsent = useCallback(() => {
     const j = journalRef.current;
@@ -125,6 +108,8 @@ export default function StudentAttemptPage() {
   const submitPendingRef = useRef(false);
   const deliveringRef = useRef(false);
   const submitTimerRef = useRef(null);
+  // The page-load effect must run once per attempt, so it reaches this through a ref rather than depending on it.
+  const beginPendingSubmitRef = useRef(() => {});
 
   const integrityEnabled =
     Boolean(attemptId) && attempt?.status === 'in_progress' && !result;
@@ -245,13 +230,14 @@ export default function StudentAttemptPage() {
     setAttempt(data);
     setResult(resultOf(data));
     journalRef.current?.clear();
+    clearQueuedIntegrity(attemptId);
     setUnsentCount(0);
-  }, []);
+  }, [attemptId]);
 
   /** Everything captured, in server time (this device's time plus the offset learned while online). */
   const lateSyncPayload = useCallback(() => {
     const j = journalRef.current;
-    const iso = (at) => new Date(at + skewRef.current).toISOString();
+    const iso = (at) => new Date(at).toISOString(); // already server time
     return {
       answers: j.allAnswers().map((a) => ({ ...a, capturedAt: iso(a.capturedAt) })),
       essays: Object.fromEntries(
@@ -282,6 +268,8 @@ export default function StudentAttemptPage() {
     if (journal?.hasUnsent()) {
       throw lastFlushErrorRef.current ?? Object.assign(new Error('Offline'), { network: true });
     }
+    // Events from the offline stretch go first: once the attempt is closed the server refuses them.
+    await replayQueuedIntegrity(attemptId).catch(() => {});
     const data = await submitAttempt(attemptId);
     finish(data);
   }, [attempt?.paper?.skill, attemptId, finish, flushAnswers, flushEssay]);
@@ -320,12 +308,17 @@ export default function StudentAttemptPage() {
   }, [runPendingSubmit]);
 
   useEffect(() => {
+    beginPendingSubmitRef.current = beginPendingSubmit;
+  }, [beginPendingSubmit]);
+
+  useEffect(() => {
     function onOnline() {
       onlineRef.current = true;
       setSaveStatus('Back online — saving…');
       void flushAnswers();
       void flushEssay();
       beatRef.current();
+      void replayQueuedIntegrity(attemptId);
       void runPendingSubmit();
     }
     function onOffline() {
@@ -340,7 +333,7 @@ export default function StudentAttemptPage() {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [flushAnswers, flushEssay, runPendingSubmit]);
+  }, [attemptId, flushAnswers, flushEssay, runPendingSubmit]);
 
   useEffect(() => {
     let cancelled = false;
@@ -365,6 +358,7 @@ export default function StudentAttemptPage() {
       try {
         const data = await getAttempt(attemptId);
         if (cancelled) return;
+        serverClock.reset(); // a new page load starts from the device clock until the server answers
         pruneJournals(); // copies of sittings that ended some other way
         const journal = openJournal(attemptId);
         journalRef.current = journal;
@@ -372,6 +366,7 @@ export default function StudentAttemptPage() {
         if (data.status !== 'in_progress') {
           // Finished: a leftover local copy has nothing more to say.
           journal.clear();
+          clearQueuedIntegrity(attemptId);
           setResult(resultOf(data));
         } else {
           // A quick reload (or a crash): what was written but not yet sent comes back, and goes out.
@@ -387,7 +382,7 @@ export default function StudentAttemptPage() {
             };
             flushTimerRef.current = setTimeout(() => flushAllRef.current(), 800);
           }
-          if (journal.submitRequested()) beginPendingSubmit();
+          if (journal.submitRequested()) beginPendingSubmitRef.current();
         }
         setAttempt(shown);
         setDeadline(data.serverDeadline);
@@ -405,7 +400,7 @@ export default function StudentAttemptPage() {
     return () => {
       cancelled = true;
     };
-  }, [attemptId, beginPendingSubmit, refreshUnsent, router]);
+  }, [attemptId, refreshUnsent, router]);
 
   useEffect(() => {
     if (!attemptId || result || attempt?.status !== 'in_progress') return undefined;
@@ -448,6 +443,7 @@ export default function StudentAttemptPage() {
       leftRef.current = true;
       beaconLeaveAttempt(attemptId);
       journalRef.current?.clear();
+      clearQueuedIntegrity(attemptId);
     }
     window.addEventListener('pagehide', onPageHide);
 
@@ -461,6 +457,7 @@ export default function StudentAttemptPage() {
         leftRef.current = true;
         beaconLeaveAttempt(attemptId);
         journalRef.current?.clear();
+        clearQueuedIntegrity(attemptId);
       }, 750);
     };
   }, [attemptId, attempt?.status, result, noteServerTime, noteReachable, noteFailure]);
@@ -520,6 +517,7 @@ export default function StudentAttemptPage() {
     setLeaveOpen(false);
     beaconLeaveAttempt(attemptId);
     journalRef.current?.clear();
+    clearQueuedIntegrity(attemptId);
     setUnsentCount(0);
     router.replace('/student');
   };
@@ -535,7 +533,7 @@ export default function StudentAttemptPage() {
 
   const handleAnswerChange = (questionId, value) => {
     // On this device first, whatever the network is doing; then sent shortly after.
-    journalRef.current?.recordAnswer(questionId, value);
+    journalRef.current?.recordAnswer(questionId, value, serverClock.now());
     refreshUnsent();
     if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
     flushTimerRef.current = setTimeout(() => {
@@ -552,7 +550,7 @@ export default function StudentAttemptPage() {
   }, [flushEssay]);
 
   const handleEssayChange = (taskType, essayText, wordCount) => {
-    journalRef.current?.recordEssay(taskType, essayText, wordCount);
+    journalRef.current?.recordEssay(taskType, essayText, wordCount, serverClock.now());
     refreshUnsent();
     if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
     flushTimerRef.current = setTimeout(() => {
@@ -562,7 +560,7 @@ export default function StudentAttemptPage() {
 
   const handleSubmit = async () => {
     if (!attemptId) return;
-    journalRef.current?.requestSubmit();
+    journalRef.current?.requestSubmit(serverClock.now());
     try {
       await deliverSubmit();
     } catch (err) {
@@ -727,7 +725,8 @@ export default function StudentAttemptPage() {
           paperTitle={paper.title}
           writingPrompts={paper.writingPrompts ?? (paper.writingPrompt ? [paper.writingPrompt] : [])}
           initialEssays={attempt.essays ?? { task1: attempt.essayText || '', task2: '' }}
-          serverDeadline={toLocalDeadline(deadline || attempt.serverDeadline, clockSkewMs)}
+          serverDeadline={deadline || attempt.serverDeadline}
+          getNow={serverClock.now}
           onEssayChange={locked ? null : handleEssayChange}
           onBeforeTaskChange={locked ? null : handleBeforeTaskChange}
           onSubmitAttempt={locked ? null : handleSubmit}
@@ -753,7 +752,8 @@ export default function StudentAttemptPage() {
           question: row.question,
         }))}
         initialAnswers={attempt.answers}
-        serverDeadline={toLocalDeadline(deadline || attempt.serverDeadline, clockSkewMs)}
+        serverDeadline={deadline || attempt.serverDeadline}
+        getNow={serverClock.now}
         startedAt={attempt.startedAt}
         submittedAt={attempt.submittedAt || result?.submittedAt}
         onAnswerChange={locked ? null : handleAnswerChange}

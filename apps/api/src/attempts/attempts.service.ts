@@ -836,11 +836,13 @@ export class AttemptsService implements OnModuleInit {
     const key = `${attempt.id}:${dto.eventType}`;
     const now = Date.now();
     const last = this.recentIntegrity.get(key);
-    if ((last && now - last < INTEGRITY_DEDUPE_MS) || total >= INTEGRITY_MAX_EVENTS) {
+    // Events replayed after an offline stretch are real, separate events that happened at different times.
+    const replayed = dto.metadata?.offline === true;
+    if ((!replayed && last && now - last < INTEGRITY_DEDUPE_MS) || total >= INTEGRITY_MAX_EVENTS) {
       return { ok: true, eventId: null, leaveCount: leaves, createdAt: new Date() };
     }
     if (this.recentIntegrity.size > 10_000) this.recentIntegrity.clear();
-    this.recentIntegrity.set(key, now);
+    if (!replayed) this.recentIntegrity.set(key, now);
 
     const event = await this.prisma.attemptIntegrityEvent.create({
       data: {
@@ -1100,7 +1102,7 @@ export class AttemptsService implements OnModuleInit {
 
   /**
    * Answers a student wrote while their connection was down, sent after the deadline (phase 2.3).
-   * Accepted once, for a short time (OFFLINE_SYNC_WINDOW_MINUTES, default 15; 0 turns it off), and only
+   * Accepted once, for a short time (OFFLINE_SYNC_WINDOW_MINUTES, default 10; 0 turns it off), and only
    * for an attempt the timer closed that had gone quiet before the deadline. Only answers the browser
    * says it captured before the deadline are kept. The attempt is regraded and marked so staff can see it.
    */
@@ -1117,7 +1119,7 @@ export class AttemptsService implements OnModuleInit {
     if (attempt.lateSyncedAt) return { ok: true, alreadySynced: true };
 
     const raw = process.env.OFFLINE_SYNC_WINDOW_MINUTES;
-    const minutes = raw === undefined || raw === '' ? 15 : Number(raw);
+    const minutes = raw === undefined || raw === '' ? 10 : Number(raw);
     const windowMs = Number.isFinite(minutes) && minutes > 0 ? minutes * 60_000 : 0;
     if (windowMs === 0) {
       throw new BadRequestException('Answers sent after the deadline are not accepted');
@@ -1660,6 +1662,8 @@ export class AttemptsService implements OnModuleInit {
       serverDeadline: attempt.serverDeadline,
       remainingSeconds: this.remainingSeconds(attempt.serverDeadline, attempt.status),
       submittedAt: attempt.submittedAt,
+      // Set when answers written offline reached the server after the deadline (see lateSync).
+      lateSyncedAt: attempt.lateSyncedAt ?? null,
       rawScore: toNumber(attempt.rawScore),
       maxScore: toNumber(attempt.maxScore),
       bandScore: toNumber(attempt.bandScore),

@@ -25,6 +25,8 @@ const h = vi.hoisted(() => ({
     beaconLeaveAttempt: vi.fn(),
     logoutRequest: vi.fn(),
     startAttempt: vi.fn(),
+    clearQueuedIntegrity: vi.fn(),
+    replayQueuedIntegrity: vi.fn(),
   },
 }));
 
@@ -93,6 +95,7 @@ beforeEach(() => {
   h.current = null;
   h.exam.current = null;
   h.writing.current = null;
+  h.api.replayQueuedIntegrity.mockResolvedValue(undefined);
   h.api.fetchMe.mockResolvedValue({ role: 'student' });
   h.api.getAttemptRemaining.mockResolvedValue({ status: 'in_progress', serverDeadline: readingAttempt.serverDeadline });
   h.api.heartbeatAttempt.mockResolvedValue({ ok: true });
@@ -475,7 +478,8 @@ describe('attempt page: retrying and ordering saves', () => {
 
 describe('attempt page: device clock that is wrong', () => {
   const MIN = 60_000;
-  const deadlineMs = () => Date.parse(h.exam.current.serverDeadline);
+  // What the exam screen counts down: the server deadline minus "now" on the server clock the page hands it.
+  const remainingMs = (view = h.exam) => Date.parse(view.current.serverDeadline) - view.current.getNow();
 
   it('shows the full time when the device clock is 10 minutes behind the server', async () => {
     // The server's clock reads 10 minutes ahead of this device's, so a deadline
@@ -484,8 +488,7 @@ describe('attempt page: device clock that is wrong', () => {
     h.api.heartbeatAttempt.mockResolvedValue({ ok: true, serverNow: new Date(Date.now() + 10 * MIN).toISOString() });
     await mount({ ...readingAttempt, serverDeadline });
 
-    const remaining = deadlineMs() - Date.now();
-    expect(Math.abs(remaining - 60 * MIN)).toBeLessThan(2_000);
+    expect(Math.abs(remainingMs() - 60 * MIN)).toBeLessThan(2_000);
   });
 
   it('shows the full time when the device clock is 10 minutes ahead of the server', async () => {
@@ -493,8 +496,7 @@ describe('attempt page: device clock that is wrong', () => {
     h.api.heartbeatAttempt.mockResolvedValue({ ok: true, serverNow: new Date(Date.now() - 10 * MIN).toISOString() });
     await mount({ ...readingAttempt, serverDeadline });
 
-    const remaining = deadlineMs() - Date.now();
-    expect(Math.abs(remaining - 60 * MIN)).toBeLessThan(2_000);
+    expect(Math.abs(remainingMs() - 60 * MIN)).toBeLessThan(2_000);
   });
 
   it('also learns the offset from the status poll', async () => {
@@ -507,11 +509,11 @@ describe('attempt page: device clock that is wrong', () => {
       serverNow: new Date(Date.now() + 5 * MIN).toISOString(),
     }));
     await mount({ ...readingAttempt, serverDeadline });
-    expect(Math.abs(deadlineMs() - Date.now() - 65 * MIN)).toBeLessThan(2_000); // not corrected yet
+    expect(Math.abs(remainingMs() - 65 * MIN)).toBeLessThan(2_000); // not corrected yet
 
     await tick(15_000); // the poll runs
 
-    expect(Math.abs(deadlineMs() - Date.now() - (60 * MIN - 15_000))).toBeLessThan(2_000);
+    expect(Math.abs(remainingMs() - (60 * MIN - 15_000))).toBeLessThan(2_000);
   });
 
   it('leaves the deadline alone when the clocks agree', async () => {
@@ -535,7 +537,7 @@ describe('attempt page: device clock that is wrong', () => {
     h.api.heartbeatAttempt.mockResolvedValue({ ok: true, serverNow: new Date(Date.now() + 10 * MIN).toISOString() });
     await mount({ ...writingAttempt, serverDeadline });
 
-    expect(Math.abs(Date.parse(h.writing.current.serverDeadline) - Date.now() - 60 * MIN)).toBeLessThan(2_000);
+    expect(Math.abs(remainingMs(h.writing) - 60 * MIN)).toBeLessThan(2_000);
   });
 });
 

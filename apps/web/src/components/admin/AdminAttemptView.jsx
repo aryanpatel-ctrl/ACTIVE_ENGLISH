@@ -1,5 +1,6 @@
 'use client';
 
+import LateSyncNotice from '@/components/ui/LateSyncNotice';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -46,6 +47,8 @@ export default function AdminAttemptView() {
           {data.student.fullName} · {data.student.email} · {data.paper.skill}
         </p>
       </div>
+
+      <LateSyncNotice at={data.lateSyncedAt} />
 
       <div className="grid gap-3 sm:grid-cols-4">
         <Card className="p-4">
