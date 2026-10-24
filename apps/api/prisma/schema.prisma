@@ -392,6 +392,8 @@ model TestAttempt {
   wordCount       Int?          @map("word_count")
   lastHeartbeatAt DateTime?     @map("last_heartbeat_at")
   submittedAt     DateTime?     @map("submitted_at")
+  // Set when answers captured offline were accepted after the deadline (see AttemptsService.lateSync).
+  lateSyncedAt    DateTime?     @map("late_synced_at")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 

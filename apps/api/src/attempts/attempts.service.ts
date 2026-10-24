@@ -29,6 +29,7 @@ import { FacultyService } from '../faculty/faculty.service';
 import { AttemptJobsService } from './attempt-jobs.service';
 import { AutosaveAnswersDto } from './dto/autosave-answers.dto';
 import { AutosaveEssayDto } from './dto/autosave-essay.dto';
+import { LateSyncDto } from './dto/late-sync.dto';
 import { LogIntegrityEventDto } from './dto/log-integrity-event.dto';
 import { StartAttemptDto } from './dto/start-attempt.dto';
 
@@ -55,6 +56,8 @@ type PaperPage = {
   views: { live?: unknown; reviewed?: unknown };
 };
 
+// The attempt must have been silent this long before its deadline for a late sync to be accepted.
+const OFFLINE_EVIDENCE_MS = 45_000;
 const INTEGRITY_DEDUPE_MS = 1_000;
 const INTEGRITY_MAX_EVENTS = 1_000;
 const INTEGRITY_METADATA_MAX_CHARS = 500;
@@ -646,8 +649,10 @@ export class AttemptsService implements OnModuleInit {
   }
 
   async remaining(studentId: string, attemptId: string) {
+    // Only the deadline is checked here. A student whose connection dropped keeps sitting the exam
+    // offline (phase 2.3), so a long silence must not end the sitting when the poll comes back; the
+    // "stale" rule applies when the page is opened afresh (getForStudent) or a new sitting starts.
     await this.expireIfPastDeadline(attemptId);
-    await this.expireStaleInProgress(attemptId, studentId);
     const attempt = await this.prisma.testAttempt.findUnique({
       where: { id: attemptId },
       select: {
@@ -964,34 +969,9 @@ export class AttemptsService implements OnModuleInit {
       attempt.paper.skill === PaperSkill.listening ? 'listening' : 'reading';
 
     // Parse the question payloads once, outside the transaction.
-    const paperQuestions = writing
-      ? []
-      : await this.prisma.paperQuestion.findMany({
-          where: { paperId: attempt.paperId },
-          select: { questionId: true, question: { select: { payload: true, marks: true } } },
-        });
     const gradable: GradableQuestion[] = writing
       ? []
-      : paperQuestions.flatMap((pq): GradableQuestion[] => {
-          const parsed = safeParseQuestionPayload(pq.question.payload);
-          if (!parsed.success) {
-            // Do not drop it: a skipped question shrinks the maximum score, and
-            // the band is scaled from raw/max, so every other answer would be
-            // worth more. Keep its marks in the maximum and award none.
-            this.logger.error(
-              `Question ${pq.questionId} in paper ${attempt.paperId} has an unreadable payload; ` +
-                `counting its marks as unattainable. Fix or remove the question.`,
-            );
-            return [
-              {
-                questionId: pq.questionId,
-                payload: null,
-                marks: Number(pq.question.marks) || 1,
-              },
-            ];
-          }
-          return [{ questionId: pq.questionId, payload: parsed.data, marks: 0 }];
-        });
+      : await this.gradableForPaper(attempt.paperId);
 
     const outcome = await this.prisma.$transaction(
       async (tx) => {
@@ -1090,12 +1070,184 @@ export class AttemptsService implements OnModuleInit {
     return { submissions };
   }
 
+  /** The questions of a paper, parsed once, ready for grading. An unreadable one keeps its marks (none awarded). */
+  private async gradableForPaper(paperId: string): Promise<GradableQuestion[]> {
+    const paperQuestions = await this.prisma.paperQuestion.findMany({
+      where: { paperId },
+      select: { questionId: true, question: { select: { payload: true, marks: true } } },
+    });
+    return paperQuestions.flatMap((pq): GradableQuestion[] => {
+      const parsed = safeParseQuestionPayload(pq.question.payload);
+      if (!parsed.success) {
+        // Do not drop it: a skipped question shrinks the maximum score, and
+        // the band is scaled from raw/max, so every other answer would be
+        // worth more. Keep its marks in the maximum and award none.
+        this.logger.error(
+          `Question ${pq.questionId} in paper ${paperId} has an unreadable payload; ` +
+            `counting its marks as unattainable. Fix or remove the question.`,
+        );
+        return [
+          {
+            questionId: pq.questionId,
+            payload: null,
+            marks: Number(pq.question.marks) || 1,
+          },
+        ];
+      }
+      return [{ questionId: pq.questionId, payload: parsed.data, marks: 0 }];
+    });
+  }
+
+  /**
+   * Answers a student wrote while their connection was down, sent after the deadline (phase 2.3).
+   * Accepted once, for a short time (OFFLINE_SYNC_WINDOW_MINUTES, default 15; 0 turns it off), and only
+   * for an attempt the timer closed that had gone quiet before the deadline. Only answers the browser
+   * says it captured before the deadline are kept. The attempt is regraded and marked so staff can see it.
+   */
+  async lateSync(studentId: string, attemptId: string, dto: LateSyncDto) {
+    const attempt = await this.prisma.testAttempt.findUnique({
+      where: { id: attemptId },
+      include: { paper: { select: { skill: true } } },
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+    if (attempt.studentId !== studentId) {
+      throw new ForbiddenException('This attempt does not belong to you');
+    }
+    // A retry after a lost reply: nothing more to do.
+    if (attempt.lateSyncedAt) return { ok: true, alreadySynced: true };
+
+    const raw = process.env.OFFLINE_SYNC_WINDOW_MINUTES;
+    const minutes = raw === undefined || raw === '' ? 15 : Number(raw);
+    const windowMs = Number.isFinite(minutes) && minutes > 0 ? minutes * 60_000 : 0;
+    if (windowMs === 0) {
+      throw new BadRequestException('Answers sent after the deadline are not accepted');
+    }
+    if (attempt.status !== AttemptStatus.auto_submitted) {
+      throw new BadRequestException('Only an attempt closed by the timer can accept answers sent late');
+    }
+    // Measured from the deadline, not from when the timer happened to close the attempt.
+    if (Date.now() - attempt.serverDeadline.getTime() > windowMs) {
+      throw new BadRequestException('The time for sending answers after the deadline has passed');
+    }
+    // Proof of a real drop: the server heard nothing from this attempt for a while before the deadline.
+    const lastContact = attempt.lastHeartbeatAt ?? attempt.startedAt;
+    if (lastContact.getTime() > attempt.serverDeadline.getTime() - OFFLINE_EVIDENCE_MS) {
+      throw new BadRequestException('This attempt stayed connected until the deadline');
+    }
+
+    const cutoff = attempt.serverDeadline.getTime() + this.graceMs();
+    const onTime = (capturedAt: string) => {
+      const t = Date.parse(capturedAt);
+      return Number.isFinite(t) && t <= cutoff;
+    };
+    const writing = isWritingSkill(attempt.paper.skill);
+
+    if (writing) {
+      return this.lateSyncEssays(attempt, dto, onTime);
+    }
+
+    const identity = await this.paperIdentity.get(attempt.paperId, async () => {
+      const rows = await this.prisma.paperQuestion.findMany({ where: { paperId: attempt.paperId }, select: { questionId: true } });
+      return { skill: attempt.paper.skill, questionIds: new Set(rows.map((row) => row.questionId)) };
+    });
+    const kept = new Map<string, { value: string; at: Date }>();
+    let ignored = 0;
+    for (const item of dto.answers ?? []) {
+      const parsed = studentAnswerSchema.safeParse(item.studentAnswer);
+      if (!identity.questionIds.has(item.questionId) || !parsed.success || !onTime(item.capturedAt)) {
+        ignored += 1;
+        continue;
+      }
+      const at = new Date(item.capturedAt);
+      const previous = kept.get(item.questionId);
+      if (!previous || previous.at < at) kept.set(item.questionId, { value: JSON.stringify(parsed.data), at });
+    }
+    const gradable = await this.gradableForPaper(attempt.paperId);
+    const skill = attempt.paper.skill === PaperSkill.listening ? 'listening' : 'reading';
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM test_attempts WHERE id = ${attemptId}::uuid AND late_synced_at IS NULL FOR UPDATE`;
+        if (!locked.length) return { ok: true, alreadySynced: true };
+
+        if (kept.size) {
+          const ids = [...kept.keys()];
+          // A newer answer already on the server (saved after the one captured offline) is not overwritten.
+          await tx.$executeRaw`
+            INSERT INTO answers (id, attempt_id, question_id, student_answer, created_at, updated_at)
+            SELECT gen_random_uuid(), ${attemptId}::uuid, t.question_id, t.answer::jsonb, t.captured, t.captured
+            FROM unnest(${ids}::uuid[], ${ids.map((id) => kept.get(id)!.value)}::text[], ${ids.map((id) => kept.get(id)!.at)}::timestamp[]) AS t(question_id, answer, captured)
+            ON CONFLICT (attempt_id, question_id)
+            DO UPDATE SET student_answer = EXCLUDED.student_answer, updated_at = EXCLUDED.updated_at
+            WHERE answers.updated_at < EXCLUDED.updated_at`;
+        }
+        await this.finalizeObjective(tx, attempt, gradable, skill, AttemptStatus.auto_submitted, {
+          action: 'attempt.late_sync',
+          extra: { accepted: kept.size, ignored },
+        });
+        await tx.testAttempt.update({ where: { id: attemptId }, data: { lateSyncedAt: new Date() } });
+        return { ok: true, accepted: kept.size, ignored };
+      },
+      { timeout: 20_000, maxWait: 20_000 },
+    );
+  }
+
+  private async lateSyncEssays(
+    attempt: { id: string; studentId: string; paperId: string; paper: { skill: PaperSkill } },
+    dto: LateSyncDto,
+    onTime: (capturedAt: string) => boolean,
+  ) {
+    const skill = attempt.paper.skill;
+    const taken = (['task1', 'task2'] as const).filter((task) => {
+      const item = dto.essays?.[task];
+      return Boolean(item) && onTime(item!.capturedAt);
+    });
+    const ignored = (['task1', 'task2'] as const).filter((task) => dto.essays?.[task]).length - taken.length;
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const locked = await tx.$queryRaw<Array<{ essay_text: string | null }>>`
+          SELECT essay_text FROM test_attempts WHERE id = ${attempt.id}::uuid AND late_synced_at IS NULL FOR UPDATE`;
+        if (!locked.length) return { ok: true, alreadySynced: true };
+
+        // Once a faculty member has picked the essay up, its text must not change under them.
+        const started = await tx.writingSubmission.count({
+          where: { attemptId: attempt.id, status: { not: 'pending' } },
+        });
+        if (started > 0) {
+          throw new BadRequestException('Review of this essay has already started, so it can no longer be replaced');
+        }
+
+        const merged = parseWritingEssays(locked[0].essay_text, skill);
+        for (const task of taken) merged[task] = dto.essays![task]!.essayText;
+        const serialized = serializeWritingEssays(merged, skill);
+        await tx.testAttempt.update({
+          where: { id: attempt.id },
+          data: { essayText: serialized.essayText, wordCount: serialized.wordCount, lateSyncedAt: new Date() },
+        });
+        await this.faculty.createSubmissionsForAttempt(attempt.id, tx);
+        await tx.auditLog.create({
+          data: {
+            actorId: attempt.studentId,
+            action: 'attempt.late_sync',
+            target: attempt.id,
+            metadata: { skill, accepted: taken.length, ignored, wordCount: serialized.wordCount },
+          },
+        });
+        return { ok: true, accepted: taken.length, ignored };
+      },
+      { timeout: 20_000, maxWait: 20_000 },
+    );
+  }
+
   private async finalizeObjective(
     tx: Prisma.TransactionClient,
     attempt: { id: string; studentId: string; mockTestId: string | null },
     gradable: GradableQuestion[],
     skill: 'reading' | 'listening',
     status: AttemptStatus,
+    options: { action?: string; extra?: Record<string, unknown> } = {},
   ) {
     // Read the answers after the claim so an autosave that committed just
     // before the close is graded.
@@ -1155,11 +1307,12 @@ export class AttemptsService implements OnModuleInit {
       data: {
         actorId: attempt.studentId,
         action:
-          status === AttemptStatus.auto_submitted
+          options.action ??
+          (status === AttemptStatus.auto_submitted
             ? 'attempt.auto_submit'
-            : 'attempt.submit',
+            : 'attempt.submit'),
         target: attempt.id,
-        metadata: { rawScore, maxScore, bandScore, status },
+        metadata: { rawScore, maxScore, bandScore, status, ...(options.extra ?? {}) },
       },
     });
 
