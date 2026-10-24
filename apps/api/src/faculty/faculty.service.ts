@@ -691,7 +691,10 @@ export class FacultyService {
           : WritingReviewStatus.pending,
       };
 
-      if (writingBand != null) {
+      // After a result has been released the stored band is changed only by the release service,
+      // which compares it with the new one, tells the student ("updated") and records it. Writing it
+      // here first made that comparison see no change, so the student was never told.
+      if (writingBand != null && assignment.resultsReleasedAt == null) {
         data.writingBandScore = writingBand;
         data.writingBandSource = 'faculty';
         if (writingConfigured && readingDone && listeningDone) {
