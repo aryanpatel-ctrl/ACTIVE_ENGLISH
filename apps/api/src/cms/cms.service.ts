@@ -13,6 +13,7 @@ import {
   type CmsBlock,
   type CmsMappedQuestion,
 } from '@ielts/shared';
+import { blockSkeleton } from './block-shape';
 import { sanitizeBlocks, sanitizeHtml } from '../common/sanitize-html';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -138,6 +139,9 @@ function assertEveryQuestionHasAnswer(
   );
 }
 
+const IN_USE_MESSAGE = (what: string) =>
+  `This ${what} is used by a published paper that students may be sitting. Wording can be corrected, but questions cannot be added, removed, reordered or retyped${what === 'listening part' ? ', and the audio cannot be replaced' : ''}. Archive the paper first, or make a new ${what}.`;
+
 @Injectable()
 export class CmsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -184,8 +188,25 @@ export class CmsService {
     });
   }
 
+  /** True when a published paper is built from this passage or listening part. */
+  private async usedByPublishedPaper(where: { cmsPassageId: string } | { cmsListeningPartId: string }) {
+    const section = await this.prisma.section.findFirst({
+      where: { ...where, paper: { status: 'published' } },
+      select: { id: true },
+    });
+    return section != null;
+  }
+
   async updatePassage(id: string, dto: CmsPassageDto) {
-    await this.getPassage(id);
+    const existing = await this.getPassage(id);
+    // Students may be sitting a published paper built from this passage: its words can be corrected,
+    // but not its questions (see block-shape.ts).
+    if (
+      blockSkeleton(existing.blocks) !== blockSkeleton(dto.blocks) &&
+      (await this.usedByPublishedPaper({ cmsPassageId: id }))
+    ) {
+      throw new BadRequestException(IN_USE_MESSAGE('passage'));
+    }
     return this.prisma.cmsPassage.update({
       where: { id },
       data: {
@@ -198,6 +219,9 @@ export class CmsService {
 
   async deletePassage(id: string) {
     await this.getPassage(id);
+    if (await this.usedByPublishedPaper({ cmsPassageId: id })) {
+      throw new BadRequestException('This passage is used by a published paper, so it cannot be deleted. Archive the paper first.');
+    }
     await this.prisma.cmsPassage.delete({ where: { id } });
     return { success: true };
   }
@@ -505,7 +529,14 @@ export class CmsService {
   }
 
   async updateListeningPart(id: string, dto: CmsListeningPartDto) {
-    await this.getListeningPart(id);
+    const existing = await this.getListeningPart(id);
+    // As for passages; and the recording itself must not be swapped under a sitting.
+    if (
+      (blockSkeleton(existing.blocks) !== blockSkeleton(dto.blocks) || (dto.audioUrl ?? '') !== existing.audioUrl) &&
+      (await this.usedByPublishedPaper({ cmsListeningPartId: id }))
+    ) {
+      throw new BadRequestException(IN_USE_MESSAGE('listening part'));
+    }
     return this.prisma.cmsListeningPart.update({
       where: { id },
       data: {
@@ -518,6 +549,9 @@ export class CmsService {
 
   async deleteListeningPart(id: string) {
     await this.getListeningPart(id);
+    if (await this.usedByPublishedPaper({ cmsListeningPartId: id })) {
+      throw new BadRequestException('This listening part is used by a published paper, so it cannot be deleted. Archive the paper first.');
+    }
     return this.prisma.cmsListeningPart.delete({ where: { id } });
   }
 
