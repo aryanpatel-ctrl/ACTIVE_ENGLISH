@@ -3,6 +3,7 @@ import { AttemptStatus, Prisma } from '@prisma/client';
 import { averageIeltsBands, writingBandFromTasks } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { mockAiBandsAllowed } from '../ai-eval/ai-provider-config';
 
 export type ReleaseOutcome = 'released' | 'updated' | 'waiting' | 'unchanged';
 
@@ -74,7 +75,7 @@ export class MockReleaseService {
             taskType: true,
             status: true,
             score: { select: { bandScore: true } },
-            aiEvaluation: { select: { status: true, overallBand: true } },
+            aiEvaluation: { select: { status: true, overallBand: true, provider: true } },
           },
         },
       },
@@ -106,8 +107,12 @@ export class MockReleaseService {
         );
         writingSource = 'faculty';
       } else if (mock.writingMarking === 'ai') {
+        // A band from the mock provider (no AI key configured) says nothing about the essay.
         const aiDone = tasks.every(
-          (t) => t.aiEvaluation?.status === 'completed' && Number(t.aiEvaluation.overallBand) > 0,
+          (t) =>
+            t.aiEvaluation?.status === 'completed' &&
+            Number(t.aiEvaluation.overallBand) > 0 &&
+            (t.aiEvaluation.provider !== 'mock' || mockAiBandsAllowed()),
         );
         if (aiDone) {
           writingBand = writingBandFromTasks(

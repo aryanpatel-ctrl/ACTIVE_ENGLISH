@@ -12,6 +12,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MockReleaseService } from './mock-release.service';
+import { hasRealAiProvider, mockAiBandsAllowed } from '../ai-eval/ai-provider-config';
 import { MailService } from '../mail/mail.service';
 import {
   AudienceMode,
@@ -368,8 +369,18 @@ export class MockTestsService {
     }
   }
 
+  /** Refuses AI marking when no AI evaluator is configured (outside development). */
+  private assertAiMarkingPossible(writingMarking: string | undefined) {
+    if (writingMarking === 'ai' && !hasRealAiProvider() && !mockAiBandsAllowed()) {
+      throw new BadRequestException(
+        'AI marking needs an AI provider. Set GEMINI_API_KEY (or OPENAI_API_KEY with AI_PROVIDER=openai) first, or let faculty mark Writing.',
+      );
+    }
+  }
+
   async create(dto: CreateMockTestDto, actorId: string) {
     this.assertFutureSchedule(dto);
+    this.assertAiMarkingPossible(dto.writingMarking);
     return this.prisma.$transaction(async (tx) => {
       await this.validatePapers(tx, dto);
       const studentIds = await this.resolveAudience(
@@ -463,6 +474,9 @@ export class MockTestsService {
         }
       }
       this.assertFutureSchedule(dto, existing);
+      if (dto.writingMarking !== undefined && dto.writingMarking !== existing.writingMarking) {
+        this.assertAiMarkingPossible(dto.writingMarking);
+      }
 
       await this.validatePapers(tx, dto);
       const audienceMode =

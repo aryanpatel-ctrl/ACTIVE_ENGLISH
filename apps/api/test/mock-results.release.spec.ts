@@ -359,3 +359,46 @@ describe('scheduling rules', () => {
     ).rejects.toThrow(/later/);
   });
 });
+
+describe('AI marking needs a real AI provider in production', () => {
+  it('ignores a band that came from the mock provider in production, and uses it in development', async () => {
+    const c = await setup({ marking: 'ai' });
+    await sit(c, c.r.id); await sit(c, c.l.id); await markRL(c);
+    const attempt = await writingAttempt(c);
+    const subs = await prisma.writingSubmission.findMany({ where: { attemptId: attempt.id } });
+    for (const sub of subs) {
+      await prisma.aiEvaluation.create({ data: { submissionId: sub.id, status: 'completed', overallBand: 5, provider: 'mock' } });
+    }
+    const before = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      expect(await release.evaluate(c.assignment.id)).toBe('waiting');
+      expect(sent).toHaveLength(0);
+    } finally {
+      process.env.NODE_ENV = before;
+    }
+    expect(await release.evaluate(c.assignment.id)).toBe('released');
+  });
+
+  it('refuses to save a mock set to AI marking in production without a provider key', async () => {
+    const c = await setup();
+    const keys = ['GEMINI_API_KEY', 'OPENAI_API_KEY'] as const;
+    const saved = { NODE_ENV: process.env.NODE_ENV, GEMINI_API_KEY: process.env.GEMINI_API_KEY, OPENAI_API_KEY: process.env.OPENAI_API_KEY };
+    process.env.NODE_ENV = 'production';
+    for (const key of keys) delete process.env[key];
+    try {
+      await expect(
+        mocks.create({ title: 'AI mock', audienceMode: 'all', writingMarking: 'ai' } as never, c.admin.id),
+      ).rejects.toThrow(/AI provider/);
+      await mocks.create({ title: 'Faculty mock', audienceMode: 'all', writingMarking: 'faculty' } as never, c.admin.id);
+      process.env.GEMINI_API_KEY = 'configured';
+      await mocks.create({ title: 'AI mock', audienceMode: 'all', writingMarking: 'ai' } as never, c.admin.id);
+    } finally {
+      process.env.NODE_ENV = saved.NODE_ENV;
+      for (const key of keys) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    }
+  });
+});
