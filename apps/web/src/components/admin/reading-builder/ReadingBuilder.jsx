@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useDraftGuard } from '@/hooks/useDraftGuard';
+import DraftBanner from '@/components/admin/DraftBanner';
 import dynamic from 'next/dynamic';
 import {
   ArrowDown,
@@ -164,6 +166,22 @@ export default function ReadingBuilder() {
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const guard = useDraftGuard({
+    enabled: view === 'editor',
+    storageKey: `reading:${editingPassageId ?? 'new'}`,
+    value: { title: passageTitle, html: passageHtml, blocks },
+  });
+  const restoreDraft = () => {
+    const saved = guard.restoreDraft();
+    if (!saved) return;
+    setPassageTitle(saved.title ?? '');
+    setPassageHtml(saved.html ?? '');
+    setBlocks(Array.isArray(saved.blocks) ? saved.blocks : []);
+  };
+  const backToList = () => {
+    if (guard.confirmLeave()) setView('list');
+  };
+
   const load = async () => {
     setLoading(true);
     try {
@@ -278,11 +296,14 @@ export default function ReadingBuilder() {
         htmlContent: newHtml,
         blocks: newBlocks,
       };
+      const savedValue = { title: payload.title, html: newHtml, blocks: newBlocks };
       if (editingPassageId) {
         await updateCmsPassage(editingPassageId, payload);
+        guard.markSaved(savedValue);
         toast.success('Passage updated successfully');
       } else {
         const created = await createCmsPassage(payload);
+        guard.markSaved(savedValue);
         setEditingPassageId(created.id);
         toast.success('Passage created successfully');
       }
@@ -492,13 +513,14 @@ export default function ReadingBuilder() {
   // ── EDITOR VIEW ──
   return (
     <div className="space-y-6">
+      <DraftBanner draft={guard.draft} onRestore={restoreDraft} onDiscard={guard.discardDraft} />
       {/* ── Editor Top Header ── */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
             type="button"
             className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0969da] hover:underline"
-            onClick={() => setView('list')}
+            onClick={backToList}
           >
             <ChevronLeft className="size-3.5" />
             <span>Back to Passages</span>

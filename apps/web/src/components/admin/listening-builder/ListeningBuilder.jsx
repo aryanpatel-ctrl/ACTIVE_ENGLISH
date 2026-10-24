@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useDraftGuard } from '@/hooks/useDraftGuard';
+import DraftBanner from '@/components/admin/DraftBanner';
 import {
   ArrowDown,
   ArrowUp,
@@ -121,6 +123,22 @@ export default function ListeningBuilder() {
   const [saving, setSaving] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
 
+  const guard = useDraftGuard({
+    enabled: view === 'editor',
+    storageKey: `listening:${editingPartId ?? 'new'}`,
+    value: { title: partTitle, audioUrl, blocks },
+  });
+  const restoreDraft = () => {
+    const saved = guard.restoreDraft();
+    if (!saved) return;
+    setPartTitle(saved.title ?? '');
+    setAudioUrl(saved.audioUrl ?? '');
+    setBlocks(Array.isArray(saved.blocks) ? saved.blocks : []);
+  };
+  const backToList = () => {
+    if (guard.confirmLeave()) setView('list');
+  };
+
   const handleAudioUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -239,11 +257,15 @@ export default function ListeningBuilder() {
         audioUrl,
         blocks: renumberCmsBlocks(blocks),
       };
+      setBlocks(payload.blocks);
+      const savedValue = { title: payload.title, audioUrl, blocks: payload.blocks };
       if (editingPartId) {
         await updateCmsListeningPart(editingPartId, payload);
+        guard.markSaved(savedValue);
         toast.success('Listening part updated successfully');
       } else {
         const created = await createCmsListeningPart(payload);
+        guard.markSaved(savedValue);
         setEditingPartId(created.id);
         toast.success('Listening part created successfully');
       }
@@ -429,13 +451,14 @@ export default function ListeningBuilder() {
   // ── EDITOR VIEW ──
   return (
     <div className="space-y-6">
+      <DraftBanner draft={guard.draft} onRestore={restoreDraft} onDiscard={guard.discardDraft} />
       {/* ── Editor Top Header ── */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
             type="button"
             className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0969da] hover:underline"
-            onClick={() => setView('list')}
+            onClick={backToList}
           >
             <ChevronLeft className="size-3.5" />
             <span>Back to Listening Parts</span>

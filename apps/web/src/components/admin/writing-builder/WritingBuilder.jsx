@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useDraftGuard } from '@/hooks/useDraftGuard';
+import DraftBanner from '@/components/admin/DraftBanner';
 import dynamic from 'next/dynamic';
 import {
   ChevronLeft,
@@ -84,6 +86,19 @@ export default function WritingBuilder() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+
+  const guard = useDraftGuard({
+    enabled: view === 'edit',
+    storageKey: `writing:${editingId ?? 'new'}`,
+    value: draft,
+  });
+  const restoreDraft = () => {
+    const saved = guard.restoreDraft();
+    if (saved) setDraft({ ...defaultTask(saved.taskType === 'task2' ? 'task2' : 'task1'), ...saved });
+  };
+  const backToList = () => {
+    if (guard.confirmLeave()) setView('list');
+  };
 
   const load = async () => {
     setLoading(true);
@@ -179,12 +194,16 @@ export default function WritingBuilder() {
     try {
       if (editingId) {
         await updateCmsWritingTask(editingId, payload);
+        guard.markSaved(draft);
         toast.success('Writing task updated successfully');
       } else {
-        await createCmsWritingTask(payload);
+        const created = await createCmsWritingTask(payload);
+        guard.markSaved(draft);
+        // Stay in the editor like the Reading and Listening builders, and keep editing this task
+        // (not a second new one) if Save is pressed again.
+        if (created?.id) setEditingId(created.id);
         toast.success('Writing task created successfully');
       }
-      setView('list');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not save task');
     } finally {
@@ -413,13 +432,14 @@ export default function WritingBuilder() {
   // ── EDITOR VIEW ──
   return (
     <div className="space-y-6">
+      <DraftBanner draft={guard.draft} onRestore={restoreDraft} onDiscard={guard.discardDraft} />
       {/* ── Editor Top Header ── */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
             type="button"
             className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0969da] hover:underline"
-            onClick={() => setView('list')}
+            onClick={backToList}
           >
             <ChevronLeft className="size-3.5" />
             <span>Back to Writing Tasks</span>
