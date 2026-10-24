@@ -12,6 +12,7 @@ import SelectionPopover from '@/components/exam/shell/SelectionPopover';
 import ExamResultsOverlay from '@/components/exam/shell/ExamResultsOverlay';
 import ExamFooter from '@/components/exam/shell/ExamFooter';
 import SubmitConfirmDialog from '@/components/exam/shell/SubmitConfirmDialog';
+import TimerAnnouncer from '@/components/exam/shell/TimerAnnouncer';
 import '@/components/exam/shell/styles/ielts-cbt.css';
 import '@/components/exam/shell/styles/ielts-cbt-app.css';
 import '@/components/exam/shell/styles/accessibility.css';
@@ -515,7 +516,7 @@ export default function CbtShell({
           </div>
           <div style={{ marginLeft: '24px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ fontWeight: 'bold', fontSize: '12px' }}>{candidateName}</div>
-            <div className="archive-exam-timer" style={{ fontSize: '12px', fontWeight: 'normal' }}>
+            <div className="archive-exam-timer" role="timer" aria-label="Time remaining" style={{ fontSize: '12px', fontWeight: 'normal' }}>
               <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
                 {(() => {
                   // Listening runs to the audio, not to a fixed clock: the
@@ -542,14 +543,27 @@ export default function CbtShell({
           {saveStatus ? (
             <span style={{ fontSize: '13px', color: '#555', fontWeight: '500' }}>{saveStatus}</span>
           ) : null}
-          <div style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center' }} onClick={toggleFullScreen} title="Toggle Full Screen">
-            {isFullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
-          </div>
-          <div style={{ cursor: 'pointer', color: '#333', padding: '4px', display: 'flex', alignItems: 'center' }} onClick={() => setShowOptions(true)}>
-            <Menu size={24} />
-          </div>
+          <button
+            type="button"
+            style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center', background: 'none', border: 'none', padding: '4px' }}
+            onClick={toggleFullScreen}
+            title="Toggle Full Screen"
+            aria-label={isFullScreen ? 'Leave full screen' : 'Enter full screen'}
+          >
+            {isFullScreen ? <Minimize size={20} aria-hidden="true" /> : <Maximize size={20} aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center', background: 'none', border: 'none', padding: '4px' }}
+            onClick={() => setShowOptions(true)}
+            aria-label="Options: contrast and text size"
+            aria-haspopup="dialog"
+          >
+            <Menu size={24} aria-hidden="true" />
+          </button>
         </div>
       </header>
+      <TimerAnnouncer secondsLeft={secondsLeft} active={isTesting && skill !== 'listening' && !submitted} />
 
       {skill === 'listening' && isTesting && audioProblem ? (
         <div

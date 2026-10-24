@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X, Contrast, Type, Check } from 'lucide-react';
 
 /**
@@ -13,9 +13,24 @@ export default function OptionsOverlay({
   setTextSize,
 }) {
   const [view, setView] = useState('main');
+  const closeRef = useRef(null);
+
+  // A dialog: Esc closes it, focus starts inside it and returns to the button that opened it.
+  useEffect(() => {
+    const opener = document.activeElement;
+    closeRef.current?.focus();
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [onClose]);
 
   return (
-    <div className="options-overlay">
+    <div className="options-overlay" role="dialog" aria-modal="true" aria-labelledby="options-overlay-title">
       <div className="options-overlay-header">
         {view !== 'main' ? (
           <button
@@ -27,7 +42,7 @@ export default function OptionsOverlay({
             Options
           </button>
         ) : null}
-        <h1 className="options-overlay-title">
+        <h1 className="options-overlay-title" id="options-overlay-title">
           {view === 'main'
             ? 'Options'
             : view === 'contrast'
@@ -38,6 +53,7 @@ export default function OptionsOverlay({
           type="button"
           className="options-overlay-close"
           onClick={onClose}
+          ref={closeRef}
           aria-label="Close options"
         >
           <X size={28} />

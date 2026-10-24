@@ -323,3 +323,16 @@
 .ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-result-band {
   color: #ff5252;
 }
+
+/* Respect the system "reduce motion" setting: no fades or slides in the exam. */
+@media (prefers-reduced-motion: reduce) {
+  .ielts-cbt-app *,
+  .ielts-cbt-app *::before,
+  .ielts-cbt-app *::after,
+  #cms-exam-header {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
