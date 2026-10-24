@@ -32,7 +32,7 @@ const LISTENING: Array<{ min: number; band: number }> = [
   { min: 18, band: 5.5 },
   { min: 16, band: 5.0 },
   { min: 13, band: 4.5 },
-  { min: 11, band: 4.0 },
+  { min: 10, band: 4.0 },
   { min: 8, band: 3.5 },
   { min: 6, band: 3.0 },
   { min: 4, band: 2.5 },
