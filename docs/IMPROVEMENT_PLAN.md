@@ -4,10 +4,10 @@ Source: a full read-only audit of `apps/api`, `apps/web`, `packages/shared`, `sc
 Scope: **code only** — correctness, security-in-code, performance, structure.
 Findings come from reading the code; nothing was run. Items marked **(verified)** were re-checked directly in the code, the rest come from the audits and must be re-confirmed by a failing test **before** being fixed.
 
-## Progress tracker (updated 2026-10-22)
+## Progress tracker (updated 2026-10-24)
 
-**37 of 95 items resolved (about 39%).** Weighted by risk (Phases 0-2 hold the most dangerous findings) that is
-roughly 55-60%. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
+**71 of 95 items done (about 75%), and 10 more partly done.** Phase 6 has not started. Weighted by risk (Phases 0-2 hold
+the most dangerous findings, and all of those are done) it is higher. "Done" means implemented and tested **on branches**: nothing is merged or deployed, and CI has not
 run on any of it yet.
 
 | Phase | Items | Done | State |
@@ -15,9 +15,9 @@ run on any of it yet.
 | 0 Safety net | 8 | 8 | Done. Browser test not yet in CI. |
 | 1 Exam integrity | 10 | 10 | Done. 1.4 closed by decision (retake after leaving stays allowed). |
 | 2 Exam reliability | 17 | 16 | Done except 2.3 (on hold for an owner decision). Branch `fix/phase-2-exam-reliability`. |
-| 3 Scoring correctness | 7 | 2 | 3.3 and 3.5 done. 3.4 blocked on the missing Listening keys; 3.1, 3.2, 3.6 await approval. Branch `fix/phase-3-scoring`. |
-| 4 Admin / CMS / API hardening | 19 | 14 | 14 done, 4 mostly done (4.8, 4.10, 4.15, 4.16: a durable queue, IP throttle choice and Cloudinary clean-up left), 4.18 needs your decision. Branch `feat/phase-4-hardening`. See the Phase 4 status table. |
-| 5 Performance | 23 | 16 | 16 done, 6 partly (5.6, 5.8, 5.13, 5.18, 5.19, 5.22), 5.12 and 5.15 not done. Exam journey for 1,500 students 77.7 s -> 35.8 s; submit p50 -65%; auto-submit tail 10.8 s -> 2.7 s. Branch `perf/phase-5`. See the Phase 5 status table. |
+| 3 Scoring correctness | 7 | 7 | Done. Listening keys 84/84, Reading repairs, the exam-vs-stored grading fix, IELTS answer-matching rules (3.1), Writing band (Task 1 out of 3, Task 2 out of 6) (3.6), mock overall labelled as an estimate (3.7). Open: 6 arguable answers need the printed publisher key. Branches `fix/phase-3-scoring`, `feat/grading-qa-check`, `fix/answer-matching`, `fix/writing-band-weighting`, `fix/mock-overall-label`. |
+| 4 Admin / CMS / API hardening | 19 | 15 | 15 done (4.18 contact form now done), 4 mostly done (4.8, 4.10, 4.15, 4.16: a durable queue, the IP-throttle choice and Cloudinary clean-up are left). Branches `feat/phase-4-hardening`, `feat/contact-form`. |
+| 5 Performance | 23 | 15 | 15 done, 6 partly (5.6, 5.8, 5.13, 5.18, 5.19, 5.22), 5.12 and 5.15 not done. Exam journey for 1,500 students 77.7 s -> 35.8 s; submit p50 -65%; auto-submit tail 10.8 s -> 2.7 s. Branch `perf/phase-5`. See the Phase 5 status table. |
 | 6 Structure and cleanup | 11 | 0 | Not started. Do last. |
 
 Legend: done, deferred, not started.
