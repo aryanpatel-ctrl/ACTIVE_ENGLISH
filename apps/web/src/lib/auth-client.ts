@@ -320,7 +320,7 @@ export function updateUserStatus(userId: string, status: string) {
   });
 }
 
-export function bulkImportStudents(students: string[]) {
+export function bulkImportStudents(students: Array<{ fullName: string; email: string; password: string }>) {
   return apiFetch('/api/users/import/students', {
     method: 'POST',
     body: JSON.stringify({ students }),

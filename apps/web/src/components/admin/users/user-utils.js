@@ -1,4 +1,12 @@
 import Papa from 'papaparse';
+import { z } from 'zod';
+
+/** The rules for one student or faculty account, shared by the Add form and the CSV import. */
+export const userSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter the full name'),
+  email: z.string().trim().email('Enter a valid email'),
+  password: z.string().min(8, 'Use at least 8 characters'),
+});
 
 export function formatDate(value) {
   return new Intl.DateTimeFormat('en', {

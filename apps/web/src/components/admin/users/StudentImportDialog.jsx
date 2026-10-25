@@ -9,9 +9,9 @@ import { toast } from 'sonner';
 import { parseStudentCsv } from './user-utils';
 
 export default function StudentImportDialog({ open, onOpenChange, onImported }) {
-  const [text, setText] = useState(
-    'fullName,email,password\nAarav Sharma,aarav@example.com,Student123!\nPriya Patel,priya@example.com,Student123!',
-  );
+  // Only the header is pre-filled: a sample row with a password would create real accounts with that
+  // known password if someone pressed Import without editing it.
+  const [text, setText] = useState('fullName,email,password\n');
   const [busy, setBusy] = useState(false);
 
   const handleSubmit = async (event) => {
@@ -20,8 +20,15 @@ export default function StudentImportDialog({ open, onOpenChange, onImported }) 
     try {
       const rows = parseStudentCsv(text);
       const result = await bulkImportStudents(rows);
+      const created = Array.isArray(result?.created) ? result.created.length : rows.length;
+      const skipped = Array.isArray(result?.skipped) ? result.skipped : [];
       onOpenChange(false);
-      onImported(`Imported ${result.created ?? rows.length} students.`);
+      onImported(
+        `Imported ${created} student${created === 1 ? '' : 's'}.` +
+          (skipped.length
+            ? ` Skipped ${skipped.length} (${skipped.map((row) => `${row.email}: ${row.reason}`).join('; ')}).`
+            : ''),
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Import failed');
     } finally {
@@ -44,6 +51,7 @@ export default function StudentImportDialog({ open, onOpenChange, onImported }) 
             value={text}
             onChange={(event) => setText(event.target.value)}
             aria-label="Student CSV data"
+            placeholder={'fullName,email,password\nAarav Sharma,aarav@example.com,a-strong-password'}
           />
           <DialogFooter>
             <Button type="button" variant="secondary" className="rounded-xl" onClick={() => onOpenChange(false)}>

@@ -2,18 +2,12 @@
 
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { createUser } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-
-const userSchema = z.object({
-  fullName: z.string().trim().min(2, 'Enter the full name'),
-  email: z.string().trim().email('Enter a valid email'),
-  password: z.string().min(8, 'Use at least 8 characters'),
-});
+import { userSchema } from './user-utils';
 
 export default function UserFormDialog({ open, onOpenChange, role, onCreated }) {
   const form = useForm({

@@ -198,25 +198,42 @@ export class UsersService {
     const created: Array<{ id: string; email: string; fullName: string }> = [];
     const skipped: Array<{ email: string; reason: string }> = [];
 
+    const seen = new Set<string>();
     for (const row of dto.students) {
       const email = row.email.toLowerCase().trim();
+      // The same address twice in one file, or one that already has an account, is skipped and
+      // reported, never an error that stops the rest of the file.
+      if (seen.has(email)) {
+        skipped.push({ email, reason: 'Listed more than once in this file' });
+        continue;
+      }
+      seen.add(email);
       const existing = await this.prisma.user.findUnique({ where: { email } });
       if (existing) {
         skipped.push({ email, reason: 'Email already exists' });
         continue;
       }
 
-      const passwordHash = await argon2.hash(row.password);
-      const user = await this.prisma.user.create({
-        data: {
-          email,
-          fullName: row.fullName.trim(),
-          role: 'student',
-          passwordHash,
-        },
-        select: { id: true, email: true, fullName: true },
-      });
-      created.push(user);
+      try {
+        const passwordHash = await argon2.hash(row.password);
+        const user = await this.prisma.user.create({
+          data: {
+            email,
+            fullName: row.fullName.trim(),
+            role: 'student',
+            passwordHash,
+          },
+          select: { id: true, email: true, fullName: true },
+        });
+        created.push(user);
+      } catch (err) {
+        // Someone else created the same address between the check and the insert.
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          skipped.push({ email, reason: 'Email already exists' });
+          continue;
+        }
+        throw err;
+      }
     }
 
     await this.prisma.auditLog.create({

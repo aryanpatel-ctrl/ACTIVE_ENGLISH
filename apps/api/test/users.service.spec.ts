@@ -324,3 +324,27 @@ describe('deactivating a faculty member', () => {
     expect((audit.metadata as any).essaysReturnedToQueue).toBe(0);
   });
 });
+
+describe('bulk import of students', () => {
+  it('adds the new ones, skips an existing account and an address listed twice, and records it', async () => {
+    const admin = await seedUser('admin');
+    const existing = await seedUser('student');
+    const result = await service.bulkImportStudents(
+      {
+        students: [
+          { fullName: 'New One', email: 'import-one@test.local', password: 'Import-Pass-1!' },
+          { fullName: 'Old One', email: existing.email.toUpperCase(), password: 'Import-Pass-2!' },
+          { fullName: 'New One Again', email: 'IMPORT-ONE@test.local', password: 'Import-Pass-3!' },
+          { fullName: 'New Two', email: 'import-two@test.local', password: 'Import-Pass-4!' },
+        ],
+      } as never,
+      admin.id,
+    );
+    expect(result.created.map((u) => u.email).sort()).toEqual(['import-one@test.local', 'import-two@test.local']);
+    expect(result.skipped.map((s) => s.reason)).toEqual(['Email already exists', 'Listed more than once in this file']);
+    expect(await prisma.user.count({ where: { email: { startsWith: 'import-' } } })).toBe(2);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'user.bulk_import_students' } });
+    expect(audit.metadata).toMatchObject({ createdCount: 2, skippedCount: 2 });
+  });
+});
+
