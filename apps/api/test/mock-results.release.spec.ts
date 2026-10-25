@@ -406,6 +406,32 @@ describe('clock-driven life of a mock', () => {
   });
 });
 
+describe('cancelling a mock', () => {
+  it('tells the assigned students, hides it from them, and releases nothing', async () => {
+    const c = await setup();
+    const other = await user('student');
+    await prisma.mockTestAssignment.create({ data: { mockTestId: c.mock.id, studentId: other.id, status: 'not_started' } });
+    await sit(c, c.r.id); await markRL(c);
+
+    await mocks.cancel(c.mock.id, c.admin.id);
+
+    const notices = await prisma.notification.findMany({ where: { title: 'Mock cancelled' } });
+    expect(notices.map((n) => n.userId).sort()).toEqual([c.student.id, other.id].sort());
+    expect(notices[0].message).toContain('has been cancelled');
+    await expect(students.getAssignment(c.student.id, c.assignment.id)).rejects.toThrow(/not found/i);
+    expect(await release.evaluate(c.assignment.id)).toBe('unchanged');
+    expect(sent).toHaveLength(0);
+    await expect(mocks.cancel(c.mock.id, c.admin.id)).rejects.toThrow(/Only scheduled or live/);
+  });
+
+  it('a draft cannot be cancelled (there is nothing to cancel), and no notice goes out', async () => {
+    const c = await setup();
+    await prisma.mockTest.update({ where: { id: c.mock.id }, data: { status: 'draft' } });
+    await expect(mocks.cancel(c.mock.id, c.admin.id)).rejects.toThrow(/Only scheduled or live/);
+    expect(await prisma.notification.count({ where: { title: 'Mock cancelled' } })).toBe(0);
+  });
+});
+
 describe('scheduling rules', () => {
   const base = async () => {
     const c = await setup();

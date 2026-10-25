@@ -28,6 +28,7 @@ import {
   getMockReadiness,
   getMockTest,
   getPaper,
+  cancelMockTest,
   launchMockTest,
   listPapers,
   listUsers,
@@ -131,7 +132,7 @@ export default function MockBuilder({ mockId }) {
   const frozen = Boolean(
     mockId &&
       mockStatus !== 'draft' &&
-      (mockStatus === 'live' || mockStatus === 'completed' || hasAttempts || started),
+      (mockStatus === 'live' || mockStatus === 'completed' || mockStatus === 'cancelled' || hasAttempts || started),
   );
 
   const readingOptions = usePaperOptions('reading', paperSearch.reading, formValues?.readingPaperId);
@@ -270,6 +271,26 @@ export default function MockBuilder({ mockId }) {
     }
   };
 
+  const canCancel = Boolean(mockId) && (mockStatus === 'scheduled' || mockStatus === 'live');
+  const handleCancel = async () => {
+    if (!canCancel) return;
+    if (
+      !window.confirm(
+        'Cancel this mock? Students will no longer see it, anything they have already sat is not released, and this cannot be undone.',
+      )
+    ) {
+      return;
+    }
+    try {
+      const cancelled = await cancelMockTest(mockId);
+      setMockStatus(cancelled.status);
+      setReadiness(await getMockReadiness(mockId));
+      toast.success('Mock cancelled.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not cancel the mock');
+    }
+  };
+
   if (loading) {
     return (
       <div className="grid min-h-[50vh] place-items-center">
@@ -372,7 +393,7 @@ export default function MockBuilder({ mockId }) {
             >
               This mock has started, so its papers, students and start time are fixed. You can still
               change the instructions and move the closing time later. To change anything else,
-              cancel it and create a new mock.
+              use &ldquo;Cancel this mock&rdquo; (on the right) and create a new one.
             </div>
           ) : null}
 
@@ -674,6 +695,21 @@ export default function MockBuilder({ mockId }) {
                     : 'Schedule / Launch Mock'}
               </span>
             </button>
+
+            {canCancel ? (
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-50 transition-colors"
+              >
+                <span>Cancel this mock</span>
+              </button>
+            ) : null}
+            {mockStatus === 'cancelled' ? (
+              <p data-testid="mock-cancelled" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                This mock was cancelled. Students no longer see it.
+              </p>
+            ) : null}
           </div>
         </div>
       </form>

@@ -798,6 +798,32 @@ export class MockTestsService {
   }
 
   async cancel(id: string, actorId: string) {
+    const cancelled = await this.cancelInTransaction(id, actorId);
+    await this.notifyCancelled(cancelled.id, cancelled.title);
+    return cancelled;
+  }
+
+  /** Students who were told about a mock are told it is off (in the app; no email for a cancellation). */
+  private async notifyCancelled(mockTestId: string, title: string) {
+    const rows = await this.prisma.mockTestAssignment.findMany({
+      where: { mockTestId, student: { status: 'active' } },
+      select: { studentId: true },
+    });
+    if (!rows.length) return;
+    await this.prisma.notification
+      .createMany({
+        data: rows.map((row) => ({
+          userId: row.studentId,
+          type: 'general' as const,
+          title: 'Mock cancelled',
+          message: `"${title}" has been cancelled. You do not need to sit it, and no result will be released.`,
+          linkUrl: '/student/mocks',
+        })),
+      })
+      .catch(() => undefined);
+  }
+
+  private async cancelInTransaction(id: string, actorId: string) {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.mockTest.findUnique({ where: { id } });
       if (!existing) {
