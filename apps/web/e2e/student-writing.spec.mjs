@@ -19,6 +19,10 @@ test.afterAll(async () => {
 });
 
 test('student sits a writing paper and both essays reach the reviewer', async ({ page }) => {
+  const reviewerNotices = () =>
+    prisma.notification.count({ where: { userId: { in: [seed.facultyId, seed.faculty2Id] }, title: { contains: 'review' } } });
+  const noticesBefore = await reviewerNotices();
+
   // Sign in through the real form.
   await page.goto('/login');
   await page.locator('#email').fill(seed.email);
@@ -64,10 +68,12 @@ test('student sits a writing paper and both essays reach the reviewer', async ({
   expect(rows.map((r) => r.taskType)).toEqual(['task1', 'task2']);
   expect(rows.map((r) => r.essayText)).toEqual([TASK1, TASK2]);
   expect(rows.every((r) => r.status === 'pending')).toBe(true);
-  expect(rows.every((r) => r.assignedFacultyId === seed.facultyId)).toBe(true);
+  // There are two reviewers now; the one with the lighter load gets the essays.
+  const reviewers = [seed.facultyId, seed.faculty2Id];
+  expect(rows.every((r) => reviewers.includes(r.assignedFacultyId))).toBe(true);
 
   // Reviewer notifications are sent just after the commit.
   await expect
-    .poll(() => prisma.notification.count({ where: { userId: seed.facultyId } }), { timeout: 15_000 })
-    .toBe(2);
+    .poll(reviewerNotices, { timeout: 15_000 })
+    .toBe(noticesBefore + 2);
 });

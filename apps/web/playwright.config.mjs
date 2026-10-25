@@ -42,6 +42,12 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: 'node e2e/mail-sink.mjs',
+      url: 'http://127.0.0.1:2526/messages',
+      timeout: 15_000,
+      reuseExistingServer: false,
+    },
+    {
       command: 'node dist/src/main.js',
       cwd: '../api',
       url: `${API_URL}/api/health`,
@@ -57,7 +63,12 @@ export default defineConfig({
         COOKIE_SAMESITE: 'lax',
         COOKIE_SECURE: 'false',
         REDIS_URL: '',
-        SMTP_HOST: '',
+        // Mail goes to a local catcher (e2e/mail-sink.mjs), never to a real server.
+        SMTP_HOST: '127.0.0.1',
+        SMTP_PORT: '2525',
+        WEB_APP_URL: WEB_URL,
+        MOCK_LIFECYCLE_INTERVAL_MS: '3000',
+        MAIL_RETRY_DELAYS_MS: '0',
         SENTRY_DSN: '',
         AI_PROVIDER: 'mock',
         // The offline test waits for the timer sweep to close an attempt; the default is every 30 s.
