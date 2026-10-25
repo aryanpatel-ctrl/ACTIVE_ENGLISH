@@ -22,6 +22,13 @@ function decodeQuotedPrintable(text) {
     .replace(/=([0-9A-F]{2})/gi, (_m, hex) => String.fromCharCode(parseInt(hex, 16)));
 }
 
+/** A long or non-ASCII subject arrives as several encoded words; adjacent ones are joined without the space between them (RFC 2047). */
+function decodeSubject(raw) {
+  return raw
+    .replace(/\?=\s+=\?[^?]+\?[qQ]\?/g, '')
+    .replace(/=\?[^?]+\?[qQ]\?(.*?)\?=/g, (_m, q) => decodeQuotedPrintable(q.replace(/_/g, ' ')));
+}
+
 function parseMessage(raw, envelope) {
   const split = raw.indexOf('\r\n\r\n');
   const head = split === -1 ? raw : raw.slice(0, split);
@@ -46,7 +53,7 @@ function parseMessage(raw, envelope) {
   return {
     from: envelope.from,
     to: envelope.to,
-    subject: (headers.subject ?? '').replace(/=\?utf-8\?q\?(.*?)\?=/gi, (_m, q) => decodeQuotedPrintable(q.replace(/_/g, ' '))),
+    subject: decodeSubject(headers.subject ?? ''),
     text: text.trim(),
     receivedAt: new Date().toISOString(),
   };

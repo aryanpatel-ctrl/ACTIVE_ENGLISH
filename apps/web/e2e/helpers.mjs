@@ -18,6 +18,23 @@ export async function signIn(page, role) {
   await page.waitForURL(new RegExp(`/${role}(/|$)`));
 }
 
+/** Signs in as a specific account (for example whichever reviewer an essay was assigned to). */
+export async function signInWith(page, role, email, password) {
+  await page.goto('/login');
+  await page.locator('#email').fill(email);
+  await page.locator('#password').fill(password);
+  await page.getByRole('button', { name: /sign in to dashboard/i }).click();
+  await page.waitForURL(new RegExp(`/${role}(/|$)`));
+}
+
+export const API_URL = 'http://localhost:4310';
+
+/** Signs out through the portal's own Log out button, and waits for the login page. */
+export async function signOut(page) {
+  await page.getByRole('button', { name: /log ?out/i }).first().click();
+  await page.waitForURL(/\/login/);
+}
+
 export const MAIL_SINK = 'http://127.0.0.1:2526/messages';
 
 /** The emails the app has "sent" so far (they stop at the local mail catcher). */
