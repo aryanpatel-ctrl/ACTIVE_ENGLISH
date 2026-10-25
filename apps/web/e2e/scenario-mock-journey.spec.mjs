@@ -220,7 +220,9 @@ test('admin sets up a mock, a student sits it, a reviewer scores Writing, and th
     const rows = page.locator('tbody tr');
     await expect(rows.filter({ hasText: 'E2E Student' }).first()).toBeVisible();
     await expect(page.getByTestId('release-cell').filter({ hasText: 'Released' })).toHaveCount(1);
-    await expect(page.getByTestId('release-cell').filter({ hasText: 'Not sat' })).toHaveCount(2);
+    // Every other assigned student has not sat it (how many there are depends on who else was added).
+    const assigned = await prisma.mockTestAssignment.count({ where: { mockTestId: mockId } });
+    await expect(page.getByTestId('release-cell').filter({ hasText: 'Not sat' })).toHaveCount(assigned - 1);
     await expect(page.getByTestId('release-counts')).toContainText('1 released');
   });
 });

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createRequire } from 'node:module';
-import { API_URL, forgetMail, seed, signIn, signOut, waitForMail } from './helpers.mjs';
+import { API_URL, attemptLogin, forgetMail, seed, signIn, signOut, waitForMail } from './helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const { PrismaClient } = require('@prisma/client');
@@ -23,12 +23,7 @@ async function makeUser(email, role = 'student', fullName = 'E2E Account User') 
   return prisma.user.create({ data: { email, fullName, role, status: 'active', passwordHash: await argon2.hash(PASSWORD) } });
 }
 
-async function trySignIn(page, email, password) {
-  await page.goto('/login');
-  await page.locator('#email').fill(email);
-  await page.locator('#password').fill(password);
-  await page.getByRole('button', { name: /sign in to dashboard/i }).click();
-}
+const trySignIn = attemptLogin;
 
 /** A call to our own server from the signed-in page, the way the app makes it. */
 async function api(page, method, path, body) {

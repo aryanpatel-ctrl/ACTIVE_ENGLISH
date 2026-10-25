@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createRequire } from 'node:module';
-import { signIn, signOut, seed } from './helpers.mjs';
+import { attemptLogin, signIn, signOut, seed } from './helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const { PrismaClient } = require('@prisma/client');
@@ -20,12 +20,7 @@ test.afterAll(async () => {
 
 const NEW_PASSWORD = 'Brand-New-Pass-1!';
 
-async function trySignIn(page, email, password) {
-  await page.goto('/login');
-  await page.locator('#email').fill(email);
-  await page.locator('#password').fill(password);
-  await page.getByRole('button', { name: /sign in to dashboard/i }).click();
-}
+const trySignIn = attemptLogin;
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, 'admin');

@@ -713,6 +713,14 @@ Deliberately not changed, and why: a cancelled mock that already released a resu
 
 ---
 
+## Browser test suite (branch `test/e2e-full`, 2026-10-25)
+
+52 browser tests (about 11 minutes): the click-everything sweep of 45 pages, 8 scenarios and the 8 earlier checks. See `docs/E2E_TESTING.md` and `docs/E2E_INVENTORY.md`.
+
+Real problems they found and fixed: the student CSV import was broken since the file split of item 6.3 (its rules were lost; nothing noticed); there was no way to cancel a mock from the admin screen (button, confirmation and a notice to students added); the import dialog showed "[object Object]", started with sample passwords and did not report skipped rows; lint now fails on undefined names. Everything else the scenarios checked behaved as designed.
+
+---
+
 ## Phase 6 — Structure & maintainability (behaviour-preserving)
 
 Do these last, each in its own PR, each protected by tests.

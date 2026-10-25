@@ -8,22 +8,35 @@ const accounts = {
   student: { email: seed.email, password: seed.password },
 };
 
+/**
+ * Fills the login form and presses the button, and returns the server's answer. The server allows 10
+ * sign-ins a minute from one address, which is right for real use but is less than a long run of
+ * scenarios makes, so a refusal for that reason (429) is waited out and retried a few times.
+ */
+export async function attemptLogin(page, email, password) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await page.goto('/login');
+    await page.locator('#email').fill(email);
+    await page.locator('#password').fill(password);
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/auth/login') && r.request().method() === 'POST'),
+      page.getByRole('button', { name: /sign in to dashboard/i }).click(),
+    ]);
+    if (response.status() !== 429) return response;
+    await page.waitForTimeout(11_000);
+  }
+  throw new Error('Sign-in was still rate-limited after waiting');
+}
+
 /** Signs in through the real login form and waits for the portal of that role. */
 export async function signIn(page, role) {
   const { email, password } = accounts[role];
-  await page.goto('/login');
-  await page.locator('#email').fill(email);
-  await page.locator('#password').fill(password);
-  await page.getByRole('button', { name: /sign in to dashboard/i }).click();
-  await page.waitForURL(new RegExp(`/${role}(/|$)`));
+  await signInWith(page, role, email, password);
 }
 
 /** Signs in as a specific account (for example whichever reviewer an essay was assigned to). */
 export async function signInWith(page, role, email, password) {
-  await page.goto('/login');
-  await page.locator('#email').fill(email);
-  await page.locator('#password').fill(password);
-  await page.getByRole('button', { name: /sign in to dashboard/i }).click();
+  await attemptLogin(page, email, password);
   await page.waitForURL(new RegExp(`/${role}(/|$)`));
 }
 
