@@ -372,33 +372,11 @@ export default function CbtShell({
     }
   };
 
-  // The question the student last went to from the footer; the footer outlines it. None until then.
-  const [activeSlotId, setActiveSlotId] = useState(null);
-
   const goToPart = (idx) => {
     if (idx < 0 || idx >= parts.length) return;
     setActivePartIndex(idx);
-    setActiveSlotId(null);
     if (transcriptsRef.current) transcriptsRef.current.scrollTop = 0;
     if (questionsPaneRef.current) questionsPaneRef.current.scrollTop = 0;
-  };
-
-  // Clicking or tabbing into a blank, an option or any answer control outlines that question's number in
-  // the footer. The question is the last boxed number that comes before the control on the page.
-  const markActiveFromEvent = (event) => {
-    const pane = questionsPaneRef.current;
-    const target = event.target;
-    if (!pane || !(target instanceof Node)) return;
-    let found = null;
-    for (const el of pane.querySelectorAll('.ielts-reading-question-number')) {
-      if (el === target || el.contains(target) || el.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) {
-        found = el;
-      } else {
-        break;
-      }
-    }
-    const id = found?.id?.replace('ielts-reading-question-number-', '');
-    if (id) setActiveSlotId(id);
   };
 
   const scrollToSlot = (slotId) => {
@@ -408,7 +386,6 @@ export default function CbtShell({
 
   const goToSlot = (slot) => {
     if (slot.partIndex !== activePartIndex) goToPart(slot.partIndex);
-    setActiveSlotId(slot.id);
     requestAnimationFrame(() => {
       requestAnimationFrame(() => scrollToSlot(slot.id));
     });
@@ -751,8 +728,6 @@ export default function CbtShell({
         <div
           className="test-content ielts-reading-question-container"
           ref={questionsPaneRef}
-          onFocusCapture={markActiveFromEvent}
-          onPointerDownCapture={markActiveFromEvent}
           style={{ gridColumn: hasLeftColumn ? undefined : '1 / -1' }}
         >
           <form
@@ -908,7 +883,6 @@ export default function CbtShell({
         parts={parts}
         paletteSlots={paletteSlots}
         activePartIndex={activePartIndex}
-        activeSlotId={activeSlotId}
         answers={answers}
         slotAnswered={slotAnswered}
         onPartChange={goToPart}
