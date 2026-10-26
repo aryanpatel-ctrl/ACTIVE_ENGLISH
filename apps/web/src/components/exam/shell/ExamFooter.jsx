@@ -62,24 +62,14 @@ export default function ExamFooter({
                 if (!isCurrent) onPartChange(idx);
               }}
             >
-              {/* The progress line above the part: whole and green when every question is answered,
-                  one segment per question on the current part, nothing on a part not yet started. */}
-              <div className="ielts-reading-palette-progress" aria-hidden="true">
-                {isCurrent
-                  ? nums.map((slot) => (
-                      <span
-                        key={`${slot.questionId}-${slot.id}`}
-                        className={
-                          slotAnswered(answers[slot.questionId], slot.id, slot.payload)
-                            ? 'done'
-                            : undefined
-                        }
-                      />
-                    ))
-                  : isAllCompleted
-                    ? <span className="done whole" />
-                    : null}
-              </div>
+              {/* The progress line: whole and green when every question of a finished part is answered. On the
+                  current part it is one segment per question, drawn directly above that question's number
+                  (see below), so a segment can never look like it belongs to another number. */}
+              {!isCurrent && isAllCompleted ? (
+                <div className="ielts-reading-palette-progress whole" aria-hidden="true">
+                  <span className="done" />
+                </div>
+              ) : null}
               <div className="ielts-reading-palette-section-row">
                 <span
                   className="ielts-reading-palette-section-part"
@@ -105,6 +95,21 @@ export default function ExamFooter({
                   </span>
                 ) : null}
 
+                {isCurrent ? (
+                  <div className="ielts-reading-palette-items">
+                    <div className="ielts-reading-palette-progress" aria-hidden="true">
+                      {nums.map((slot) => (
+                        <span
+                          key={`${slot.questionId}-${slot.id}`}
+                          className={
+                            slotAnswered(answers[slot.questionId], slot.id, slot.payload)
+                              ? 'done'
+                              : undefined
+                          }
+                        />
+                      ))}
+                    </div>
+                    <div className="ielts-reading-palette-items-row">
                 {nums.map((slot) => {
                   const isCompleted = slotAnswered(
                     answers[slot.questionId],
@@ -140,6 +145,9 @@ export default function ExamFooter({
                     </div>
                   );
                 })}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </div>
           );

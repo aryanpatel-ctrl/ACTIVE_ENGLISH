@@ -777,25 +777,60 @@ span.prim-inline-blank.ielts-reading-question-item {
   border: 0;
 }
 
-.ielts-cbt-app .ielts-reading-palette-progress {
-  display: flex;
-  gap: 4px;
+.ielts-cbt-app .ielts-reading-bottom-panel .ielts-reading-question-palette .ielts-reading-palette-section {
+  position: relative;
+}
+
+/* A finished part: one whole green line along the top of its cell. */
+.ielts-cbt-app .ielts-reading-palette-progress.whole {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   height: 3px;
-  margin-bottom: 2px;
 }
 
-.ielts-cbt-app .ielts-reading-palette-progress span {
-  flex: 1 1 0;
-  min-width: 18px;
-  background: var(--cbt-border, #ddd);
-}
-
-.ielts-cbt-app .ielts-reading-palette-progress span.done {
+.ielts-cbt-app .ielts-reading-palette-progress.whole span {
+  display: block;
+  height: 100%;
   background: #15803d;
 }
 
-.ielts-cbt-app .ielts-reading-palette-progress span.whole {
-  min-width: 0;
+/* The current part: its numbers sit in a column under the progress line, and every number and every
+   segment is the same width, so a segment is always directly above its own number. */
+.ielts-cbt-app .ielts-reading-palette-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ielts-cbt-app .ielts-reading-palette-items .ielts-reading-palette-progress {
+  display: flex;
+  height: 3px;
+}
+
+.ielts-cbt-app .ielts-reading-palette-items .ielts-reading-palette-progress span {
+  flex: 0 0 46px;
+  box-sizing: border-box;
+  height: 3px;
+  padding: 0 2px;
+  background: var(--cbt-border, #ddd);
+  background-clip: content-box;
+}
+
+.ielts-cbt-app .ielts-reading-palette-items .ielts-reading-palette-progress span.done {
+  background: #15803d;
+  background-clip: content-box;
+}
+
+.ielts-cbt-app .ielts-reading-palette-items-row {
+  display: flex;
+}
+
+.ielts-cbt-app .ielts-reading-bottom-panel .ielts-reading-question-palette .ielts-reading-palette-section.current .ielts-reading-palette-item {
+  display: flex;
+  justify-content: center;
+  width: 46px;
 }
 
 .ielts-cbt-app .ielts-reading-palette-section-row {
@@ -803,12 +838,19 @@ span.prim-inline-blank.ielts-reading-question-item {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  padding: 4px 12px;
+  padding: 14px 12px 4px;
   white-space: nowrap;
 }
 
 .ielts-cbt-app .ielts-reading-palette-section.current .ielts-reading-palette-section-row {
   justify-content: flex-start;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 0 0 2px;
+}
+
+.ielts-cbt-app .ielts-reading-palette-section.current .ielts-reading-palette-section-part {
+  padding-bottom: 2px;
 }
 
 .ielts-cbt-app .ielts-reading-question-palette .ielts-reading-palette-section-part {
