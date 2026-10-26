@@ -50,6 +50,42 @@ export default function ExamFooter({
             ? (nums.find((slot) => slot.id === activeSlotId) ?? nums[0])
             : null;
 
+          const itemNodes = nums.map((slot) => {
+              const isCompleted = slotAnswered(
+                answers[slot.questionId],
+                slot.id,
+                slot.payload,
+              );
+              const isOutlined = outlined?.id === slot.id;
+              return (
+                <div
+                  key={`${slot.questionId}-${slot.id}`}
+                  className="ielts-reading-palette-item"
+                >
+                  <a
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Question ${slot.number}, ${isCompleted ? 'answered' : 'not answered'}`}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onGoToSlot(slot);
+                    }}
+                    className={`${isCompleted ? 'completed' : ''}${isOutlined ? ' active' : ''}`.trim() || undefined}
+                    aria-current={isOutlined ? 'true' : undefined}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onGoToSlot(slot);
+                    }}
+                  >
+                    {slot.number}
+                  </a>
+                </div>
+              );
+            });
+
           return (
             <div
               key={part.section.id || part.partNumber}
@@ -109,45 +145,11 @@ export default function ExamFooter({
                         />
                       ))}
                     </div>
-                    <div className="ielts-reading-palette-items-row">
-                {nums.map((slot) => {
-                  const isCompleted = slotAnswered(
-                    answers[slot.questionId],
-                    slot.id,
-                    slot.payload,
-                  );
-                  const isOutlined = outlined?.id === slot.id;
-                  return (
-                    <div
-                      key={`${slot.questionId}-${slot.id}`}
-                      className="ielts-reading-palette-item"
-                    >
-                      <a
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`Question ${slot.number}, ${isCompleted ? 'answered' : 'not answered'}`}
-                        onKeyDown={(e) => {
-                          if (e.key !== 'Enter' && e.key !== ' ') return;
-                          e.preventDefault();
-                          e.stopPropagation();
-                          onGoToSlot(slot);
-                        }}
-                        className={`${isCompleted ? 'completed' : ''}${isOutlined ? ' active' : ''}`.trim() || undefined}
-                        aria-current={isOutlined ? 'true' : undefined}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          onGoToSlot(slot);
-                        }}
-                      >
-                        {slot.number}
-                      </a>
-                    </div>
-                  );
-                })}
-                    </div>
+                    <div className="ielts-reading-palette-items-row">{itemNodes}</div>
                   </div>
-                ) : null}
+                ) : (
+                  itemNodes
+                )}
               </div>
             </div>
           );
