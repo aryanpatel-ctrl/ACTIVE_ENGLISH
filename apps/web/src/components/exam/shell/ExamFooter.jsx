@@ -9,6 +9,7 @@ export default function ExamFooter({
   parts = [],
   paletteSlots = [],
   activePartIndex = 0,
+  activeSlotId = null,
   answers = {},
   slotAnswered,
   onPartChange,
@@ -36,22 +37,23 @@ export default function ExamFooter({
         gap: '20px',
       }}
     >
-      <div className="ielts-reading-question-palette" style={{ flex: 1, overflowX: 'auto' }}>
+      <div className="ielts-reading-question-palette">
         {parts.map((part, idx) => {
           const isCurrent = idx === activePartIndex;
           const nums = paletteSlots.filter((s) => s.partNumber === part.partNumber);
-          const isAllCompleted =
-            nums.length > 0 &&
-            nums.every((slot) => slotAnswered(answers[slot.questionId], slot.id, slot.payload));
-
-          let borderColor = 'lightgray';
-          if (isCurrent) borderColor = '#000';
-          else if (isAllCompleted) borderColor = '#15803d';
+          const answeredIn = nums.filter((slot) =>
+            slotAnswered(answers[slot.questionId], slot.id, slot.payload),
+          ).length;
+          const isAllCompleted = nums.length > 0 && answeredIn === nums.length;
+          // The question outlined in the current part: the one last gone to, else the first.
+          const outlined = isCurrent
+            ? (nums.find((slot) => slot.id === activeSlotId) ?? nums[0])
+            : null;
 
           return (
             <div
               key={part.section.id || part.partNumber}
-              className={`ielts-reading-palette-section${isCurrent ? ' current' : ''}`}
+              className={`ielts-reading-palette-section${isCurrent ? ' current' : ''}${isAllCompleted ? ' all-answered' : ''}`}
               data-part-number={part.partNumber}
               role="group"
               aria-label={`Part ${part.partNumber}${isAllCompleted ? ', all answered' : ''}`}
@@ -59,75 +61,86 @@ export default function ExamFooter({
               onClick={() => {
                 if (!isCurrent) onPartChange(idx);
               }}
-              style={{
-                borderColor,
-                borderWidth: '1px',
-              }}
             >
-              <span
-                className="ielts-reading-palette-section-part"
-                role={isCurrent ? undefined : 'button'}
-                tabIndex={isCurrent ? undefined : 0}
-                onKeyDown={(e) => {
-                  if (isCurrent || (e.key !== 'Enter' && e.key !== ' ')) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onPartChange(idx);
-                }}
-              >
-                Part {part.partNumber}
-                {isAllCompleted ? (
-                  <span style={{ color: '#15803d', marginLeft: '6px', fontWeight: 'bold' }}>
-                    ✓
+              {/* The progress line above the part: whole and green when every question is answered,
+                  one segment per question on the current part, nothing on a part not yet started. */}
+              <div className="ielts-reading-palette-progress" aria-hidden="true">
+                {isCurrent
+                  ? nums.map((slot) => (
+                      <span
+                        key={`${slot.questionId}-${slot.id}`}
+                        className={
+                          slotAnswered(answers[slot.questionId], slot.id, slot.payload)
+                            ? 'done'
+                            : undefined
+                        }
+                      />
+                    ))
+                  : isAllCompleted
+                    ? <span className="done whole" />
+                    : null}
+              </div>
+              <div className="ielts-reading-palette-section-row">
+                <span
+                  className="ielts-reading-palette-section-part"
+                  role={isCurrent ? undefined : 'button'}
+                  tabIndex={isCurrent ? undefined : 0}
+                  onKeyDown={(e) => {
+                    if (isCurrent || (e.key !== 'Enter' && e.key !== ' ')) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onPartChange(idx);
+                  }}
+                >
+                  {isAllCompleted && !isCurrent ? (
+                    <span className="ielts-reading-palette-tick" aria-hidden="true">
+                      ✓
+                    </span>
+                  ) : null}
+                  Part {part.partNumber}
+                </span>
+                {!isCurrent && !isAllCompleted ? (
+                  <span className="ielts-reading-palette-section-question-count">
+                    {nums.length > 0 ? `${answeredIn} of ${nums.length}` : ''}
                   </span>
                 ) : null}
-              </span>
-              <span className="ielts-reading-palette-section-question-count">
-                {nums.length > 0 ? `(${nums[0].number}-${nums[nums.length - 1].number})` : ''}
-              </span>
 
-              {nums.map((slot) => {
-                const isCompleted = slotAnswered(
-                  answers[slot.questionId],
-                  slot.id,
-                  slot.payload,
-                );
-                return (
-                  <div
-                    key={`${slot.questionId}-${slot.id}`}
-                    className="ielts-reading-palette-item"
-                  >
-                    <a
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`Question ${slot.number}, ${isCompleted ? 'answered' : 'not answered'}`}
-                      onKeyDown={(e) => {
-                        if (e.key !== 'Enter' && e.key !== ' ') return;
-                        e.preventDefault();
-                        e.stopPropagation();
-                        onGoToSlot(slot);
-                      }}
-                      className={isCompleted ? 'completed' : undefined}
-                      style={
-                        isCompleted
-                          ? {
-                              backgroundColor: '#15803d',
-                              borderColor: '#166534',
-                              color: '#fff',
-                            }
-                          : undefined
-                      }
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        onGoToSlot(slot);
-                      }}
+                {nums.map((slot) => {
+                  const isCompleted = slotAnswered(
+                    answers[slot.questionId],
+                    slot.id,
+                    slot.payload,
+                  );
+                  const isOutlined = outlined?.id === slot.id;
+                  return (
+                    <div
+                      key={`${slot.questionId}-${slot.id}`}
+                      className="ielts-reading-palette-item"
                     >
-                      {slot.number}
-                    </a>
-                  </div>
-                );
-              })}
+                      <a
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Question ${slot.number}, ${isCompleted ? 'answered' : 'not answered'}`}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Enter' && e.key !== ' ') return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onGoToSlot(slot);
+                        }}
+                        className={`${isCompleted ? 'completed' : ''}${isOutlined ? ' active' : ''}`.trim() || undefined}
+                        aria-current={isOutlined ? 'true' : undefined}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onGoToSlot(slot);
+                        }}
+                      >
+                        {slot.number}
+                      </a>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           );
         })}

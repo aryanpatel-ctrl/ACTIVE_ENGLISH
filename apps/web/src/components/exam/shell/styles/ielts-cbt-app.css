@@ -741,3 +741,122 @@ span.prim-inline-blank.ielts-reading-question-item {
     padding: 10px;
 }
 
+
+/* ── Footer in the IELTS on Computer style ──────────────────────────────────────────────────
+   Flat: no boxes round the parts. A thin progress line sits above each part (a whole green line
+   once every question of a finished part is answered, one segment per question on the current
+   part). Parts not yet finished say how many questions are answered ("0 of 10"); the current part
+   lists its question numbers, and the question last gone to has a blue rounded outline. */
+.ielts-cbt-app .ielts-reading-bottom-panel {
+  padding: 0 20px 8px;
+  background: #fff;
+}
+
+.ielts-cbt-app .ielts-reading-bottom-panel .ielts-reading-question-palette {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+}
+
+.ielts-cbt-app .ielts-reading-bottom-panel .ielts-reading-question-palette .ielts-reading-palette-section {
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--cbt-fg, #333);
+}
+
+.ielts-cbt-app .ielts-reading-bottom-panel .ielts-reading-question-palette .ielts-reading-palette-section.current {
+  flex: 0 0 auto;
+  border: 0;
+}
+
+.ielts-cbt-app .ielts-reading-palette-progress {
+  display: flex;
+  gap: 4px;
+  height: 3px;
+  margin-bottom: 2px;
+}
+
+.ielts-cbt-app .ielts-reading-palette-progress span {
+  flex: 1 1 0;
+  min-width: 18px;
+  background: var(--cbt-border, #ddd);
+}
+
+.ielts-cbt-app .ielts-reading-palette-progress span.done {
+  background: #15803d;
+}
+
+.ielts-cbt-app .ielts-reading-palette-progress span.whole {
+  min-width: 0;
+}
+
+.ielts-cbt-app .ielts-reading-palette-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 4px 12px;
+  white-space: nowrap;
+}
+
+.ielts-cbt-app .ielts-reading-palette-section.current .ielts-reading-palette-section-row {
+  justify-content: flex-start;
+}
+
+.ielts-cbt-app .ielts-reading-question-palette .ielts-reading-palette-section-part {
+  font-size: 18px !important;
+  color: var(--cbt-fg, #444);
+}
+
+.ielts-cbt-app .ielts-reading-palette-section.current .ielts-reading-palette-section-part {
+  font-weight: 700;
+  color: var(--cbt-fg, #000);
+}
+
+.ielts-cbt-app .ielts-reading-palette-section:not(.current) .ielts-reading-palette-section-part {
+  cursor: pointer;
+}
+
+.ielts-cbt-app .ielts-reading-palette-tick {
+  color: #15803d;
+  font-weight: 700;
+  margin-right: 10px;
+}
+
+.ielts-cbt-app .ielts-reading-bottom-panel .ielts-reading-question-palette .ielts-reading-palette-section-question-count {
+  font-size: 18px !important;
+  color: var(--cbt-fg, #777);
+  opacity: 0.7;
+}
+
+/* The numbers: plain; an answered one is green and bold (the progress line says so too). */
+.ielts-cbt-app .ielts-reading-bottom-panel .ielts-reading-question-palette .ielts-reading-palette-item a {
+  width: 30px;
+  height: 30px;
+  line-height: 28px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--cbt-fg, #333);
+  font-size: 18px;
+}
+
+.ielts-cbt-app .ielts-reading-bottom-panel .ielts-reading-question-palette .ielts-reading-palette-item a.completed {
+  background: transparent;
+  border-color: transparent;
+  color: #15803d;
+  font-weight: 700;
+}
+
+.ielts-cbt-app .ielts-reading-bottom-panel .ielts-reading-question-palette .ielts-reading-palette-item a.active {
+  border: 2px solid #2563eb;
+  line-height: 26px;
+}

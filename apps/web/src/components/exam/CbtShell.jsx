@@ -372,9 +372,13 @@ export default function CbtShell({
     }
   };
 
+  // The question the student last went to from the footer; the footer outlines it. None until then.
+  const [activeSlotId, setActiveSlotId] = useState(null);
+
   const goToPart = (idx) => {
     if (idx < 0 || idx >= parts.length) return;
     setActivePartIndex(idx);
+    setActiveSlotId(null);
     if (transcriptsRef.current) transcriptsRef.current.scrollTop = 0;
     if (questionsPaneRef.current) questionsPaneRef.current.scrollTop = 0;
   };
@@ -386,6 +390,7 @@ export default function CbtShell({
 
   const goToSlot = (slot) => {
     if (slot.partIndex !== activePartIndex) goToPart(slot.partIndex);
+    setActiveSlotId(slot.id);
     requestAnimationFrame(() => {
       requestAnimationFrame(() => scrollToSlot(slot.id));
     });
@@ -883,6 +888,7 @@ export default function CbtShell({
         parts={parts}
         paletteSlots={paletteSlots}
         activePartIndex={activePartIndex}
+        activeSlotId={activeSlotId}
         answers={answers}
         slotAnswered={slotAnswered}
         onPartChange={goToPart}
