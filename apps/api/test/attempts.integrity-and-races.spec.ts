@@ -490,12 +490,13 @@ describe('two skills of one mock finishing together', () => {
         readingPaperId: reading.readingPaperId,
         studentId: reading.studentId,
       });
+      // Reading is started while the mock has no Listening paper: a mock is sat in order, so two
+      // papers are never open together through the API, but the lock still has to hold if they are.
+      const r = await service.start(reading.studentId, { paperId: reading.readingPaperId, mockTestId });
       await prisma.mockTest.update({
         where: { id: mockTestId },
         data: { listeningPaperId: listening.readingPaperId },
       });
-
-      const r = await service.start(reading.studentId, { paperId: reading.readingPaperId, mockTestId });
       const l = await service.start(reading.studentId, { paperId: listening.readingPaperId, mockTestId });
       const slow = makeService(
         delayReads(prisma, [{ model: 'mockTestAssignment', method: 'findUnique', ms: 150 }]),
@@ -641,5 +642,49 @@ describe('multi-select scoring through a real submit (one mark per correct lette
 
   it('no correct letter earns nothing', async () => {
     expect(await submitWith(['A', 'C'])).toEqual({ raw: 0, max: 2, marks: 0, correct: false });
+  });
+});
+
+describe('a mock is sat in order: Listening, Reading, Writing', () => {
+  it('refuses a later paper until the earlier ones are submitted, and says where to go afterwards', async () => {
+    await truncateAll(prisma as never);
+    const reading = await seedReadingPaper(prisma);
+    const listening = await seedReadingPaper(prisma);
+    await prisma.paper.update({ where: { id: listening.readingPaperId }, data: { skill: 'listening' } });
+    const { mockTestId } = await seedMock(prisma, {
+      readingPaperId: reading.readingPaperId,
+      studentId: reading.studentId,
+    });
+    await prisma.mockTest.update({
+      where: { id: mockTestId },
+      data: { listeningPaperId: listening.readingPaperId },
+    });
+    const student = reading.studentId;
+
+    await expect(
+      service.start(student, { paperId: reading.readingPaperId, mockTestId }),
+    ).rejects.toThrow(/Sit the Listening paper first/);
+
+    const l = await service.start(student, { paperId: listening.readingPaperId, mockTestId });
+    // Still not allowed while Listening is only in progress.
+    await expect(
+      service.start(student, { paperId: reading.readingPaperId, mockTestId }),
+    ).rejects.toThrow(/Sit the Listening paper first/);
+
+    const open = await service.getForStudent(student, l.id);
+    const assignment = await prisma.mockTestAssignment.findFirstOrThrow({ where: { mockTestId } });
+    expect(open.mockAssignmentId).toBe(assignment.id);
+
+    await service.submit(student, l.id);
+    const r = await service.start(student, { paperId: reading.readingPaperId, mockTestId });
+    expect(r.id).toBeTruthy();
+  });
+
+  it('does not apply to practice attempts', async () => {
+    await truncateAll(prisma as never);
+    const reading = await seedReadingPaper(prisma);
+    const attempt = await service.start(reading.studentId, { paperId: reading.readingPaperId });
+    const open = await service.getForStudent(reading.studentId, attempt.id);
+    expect(open.mockAssignmentId).toBeNull();
   });
 });

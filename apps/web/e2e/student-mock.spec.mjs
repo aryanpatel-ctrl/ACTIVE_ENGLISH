@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { runOutTheClock } from './helpers.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -31,6 +32,7 @@ test('a paper sat on a mock shows no result; the result arrives on the mock page
     data: { mockTestId: mock.id, studentId: student.id, status: 'not_started' },
   });
 
+  await page.clock.install();
   await page.goto('/login');
   await page.locator('#email').fill(seed.email);
   await page.locator('#password').fill(seed.password);
@@ -38,23 +40,32 @@ test('a paper sat on a mock shows no result; the result arrives on the mock page
   await page.waitForURL(/\/student/);
 
   await page.goto(`/student/mocks/${assignment.id}`);
-  await page.getByRole('button', { name: /start reading/i }).click();
+  await expect(page.getByTestId('mock-section-reading-status')).toHaveText('Not completed');
+  await page.getByRole('button', { name: /start ielts on computer reading/i }).click();
   await page.waitForURL(/\/student\/attempts\/[0-9a-f-]{36}/);
 
   await page.locator('input[type="radio"]').nth(1).check();
-  await page.locator('#ielts-reading-test-submit-button').click();
-  await page.getByRole('button', { name: /submit now/i }).click();
+  // A mock paper has no Submit button and no way out: it ends with its timer.
+  await expect(page.locator('#ielts-reading-test-submit-button')).toHaveCount(0);
+  await expect(page.getByTestId('auto-submit-note')).toBeVisible();
+  // Back does not offer a way out of a mock paper either: the student is only told it cannot be left.
+  await page.goBack();
+  await expect(page.getByTestId('mock-stay-note')).toBeVisible();
+  await expect(page.getByTestId('leave-confirm')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/student\/attempts\//);
+  await page.getByRole('button', { name: 'OK' }).click();
+  await runOutTheClock(page);
 
-  // The student is told the paper is in, and nothing about the score.
-  const notice = page.getByTestId('mock-submitted');
-  await expect(notice).toBeVisible();
+  // When the time is up the student goes straight to the mock's page, and is told nothing about the score.
+  await page.waitForURL(`**/student/mocks/${assignment.id}`);
+  await expect(page.getByTestId('mock-section-reading-status')).toHaveText('Completed');
   await expect(page.getByRole('dialog', { name: /test results/i })).toHaveCount(0);
-  await expect(notice).not.toContainText(/band score|1\/1/i);
+  await expect(page.getByText(/band score|1\/1/i)).toHaveCount(0);
 
   // A Reading-only mock is complete as soon as Reading is marked, so the result is released and
   // appears on the mock's own page.
   await page.goto(`/student/mocks/${assignment.id}`);
-  await expect(page.getByText('Band 9.0').first()).toBeVisible();
+  await expect(page.getByText('9.0').first()).toBeVisible();
   await expect(page.getByTestId('results-pending')).toHaveCount(0);
 
   const released = await prisma.mockTestAssignment.findUniqueOrThrow({ where: { id: assignment.id } });

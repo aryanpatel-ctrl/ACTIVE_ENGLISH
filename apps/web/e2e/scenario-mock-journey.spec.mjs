@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createRequire } from 'node:module';
-import { API_URL, forgetMail, seed, signIn, signInWith, signOut, stubAudio, waitForMail, sentMail } from './helpers.mjs';
+import { API_URL, forgetMail, runOutTheClock, seed, signIn, signInWith, signOut, stubAudio, waitForMail, sentMail } from './helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const { PrismaClient } = require('@prisma/client');
@@ -73,54 +73,67 @@ test('admin sets up a mock, a student sits it, a reviewer scores Writing, and th
 
   // ── 2. A student sits all three papers and is shown nothing about the result ─────────────
   const assignment = await prisma.mockTestAssignment.findFirstOrThrow({ where: { mockTestId: mockId, studentId: seed.studentId } });
-  const noResultAnywhere = async (where) => {
-    await expect(page.getByText(/\bBand \d/), `${where}: no band is shown`).toHaveCount(0);
-    await expect(page.locator('body'), `${where}: no raw score is shown`).not.toContainText(/\b\d+\s*\/\s*\d+\s*(correct|marks)/i);
+  const noResultAnywhere = async (where, on = page) => {
+    await expect(on.getByText(/\bBand \d/), `${where}: no band is shown`).toHaveCount(0);
+    await expect(on.locator('body'), `${where}: no raw score is shown`).not.toContainText(/\b\d+\s*\/\s*\d+\s*(correct|marks)/i);
   };
 
-  await test.step('the student opens the mock and starts Reading', async () => {
+  await test.step('the student opens the mock: the papers are in order and only Listening can be started', async () => {
     await signIn(page, 'student');
     await page.goto('/student/mocks');
     await expect(page.getByText(TITLE).first()).toBeVisible();
     await page.goto(`/student/mocks/${assignment.id}`);
-    await expect(page.getByRole('button', { name: /start reading/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /start listening/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /start writing/i })).toBeVisible();
+    await expect(page.getByTestId('mock-sections')).toBeVisible();
+    const sectionIds = await page.locator('[data-testid^="mock-section-"]:not([data-testid$="-status"])').evaluateAll((els) => els.map((el) => el.dataset.testid));
+    expect(sectionIds.slice(0, 3)).toEqual(['mock-section-listening', 'mock-section-reading', 'mock-section-writing']);
+    await expect(page.getByRole('button', { name: /start ielts on computer listening/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /start ielts on computer reading/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /start ielts on computer writing/i })).toHaveCount(0);
     await noResultAnywhere('before sitting');
   });
 
+  // Each paper is sat in a tab of its own, with its own clock: moving a clock past the end of one
+  // paper would make the next one look over before it began.
   const sit = async (startLabel, answer) => {
-    await page.goto(`/student/mocks/${assignment.id}`);
-    await page.getByRole('button', { name: startLabel }).click();
-    await page.waitForURL(/\/student\/attempts\/[0-9a-f-]{36}/);
-    await answer();
-    await page.locator('#ielts-reading-test-submit-button').click();
-    await page.getByRole('button', { name: /submit now/i }).click();
-    // The student is told the paper is in, and nothing about how it went.
-    await expect(page.getByTestId('mock-submitted')).toBeVisible();
-    await noResultAnywhere('after submitting');
-    await expect(page.getByRole('dialog', { name: /test results/i })).toHaveCount(0);
-    expect(await page.content()).not.toContain('correct_answer');
+    const exam = await page.context().newPage();
+    try {
+      await exam.clock.install();
+      await stubAudio(exam);
+      await exam.goto(`/student/mocks/${assignment.id}`);
+      await exam.getByRole('button', { name: startLabel }).click();
+      await exam.waitForURL(/\/student\/attempts\/[0-9a-f-]{36}/);
+      await answer(exam);
+      // A mock paper has no Submit button and no way out: it ends with its timer.
+      await expect(exam.locator('#ielts-reading-test-submit-button')).toHaveCount(0);
+      await runOutTheClock(exam);
+      // Time up: straight back to the mock page, told nothing about how it went.
+      await exam.waitForURL(`**/student/mocks/${assignment.id}`, { timeout: 90_000 });
+      await noResultAnywhere('after the timer ended', exam);
+      await expect(exam.getByRole('dialog', { name: /test results/i })).toHaveCount(0);
+      expect(await exam.content()).not.toContain('correct_answer');
+    } finally {
+      await exam.close();
+    }
   };
 
-  await test.step('Reading', async () => {
-    await sit(/start reading/i, async () => {
-      await expect(page.getByText('Which option is correct?')).toBeVisible();
-      await page.locator('input[type="radio"]').nth(1).check();
+  await test.step('Listening', async () => {
+    await sit(/start ielts on computer listening/i, async (exam) => {
+      await expect(exam.getByText('What did the speaker say?')).toBeVisible();
+      await exam.locator('input[type="radio"]').nth(1).check();
     });
   });
 
-  await test.step('Listening', async () => {
-    await sit(/start listening/i, async () => {
-      await expect(page.getByText('What did the speaker say?')).toBeVisible();
-      await page.locator('input[type="radio"]').nth(1).check();
+  await test.step('Reading', async () => {
+    await sit(/start ielts on computer reading/i, async (exam) => {
+      await expect(exam.getByText('Which option is correct?')).toBeVisible();
+      await exam.locator('input[type="radio"]').nth(1).check();
     });
   });
 
   await test.step('after two papers the mock page says results are pending and the server sends no band', async () => {
     await page.goto(`/student/mocks/${assignment.id}`);
     await expect(page.getByTestId('results-pending')).toBeVisible();
-    await expect(page.getByText('Submitted')).toHaveCount(2);
+    await expect(page.locator('[data-testid$="-status"]', { hasText: /^Completed$/ })).toHaveCount(2);
     await noResultAnywhere('mock page');
     const data = await studentApi(page, `/api/student/assignments/${assignment.id}`);
     expect(data).toMatchObject({ resultsReleased: false, readingBandScore: null, listeningBandScore: null, writingBandScore: null, overallBandScore: null });
@@ -130,10 +143,10 @@ test('admin sets up a mock, a student sits it, a reviewer scores Writing, and th
   });
 
   await test.step('Writing', async () => {
-    await sit(/start writing/i, async () => {
-      const essay = page.locator('#writing-essay');
+    await sit(/start ielts on computer writing/i, async (exam) => {
+      const essay = exam.locator('#writing-essay');
       await essay.fill(ESSAY1);
-      await page.locator('.ielts-reading-palette-section[data-part-number="2"]').click();
+      await exam.locator('.ielts-reading-palette-section[data-part-number="2"]').click();
       await essay.fill(ESSAY2);
     });
   });
@@ -141,7 +154,7 @@ test('admin sets up a mock, a student sits it, a reviewer scores Writing, and th
   await test.step('all three papers are in, yet the student still sees no result and no email has gone out', async () => {
     await page.goto(`/student/mocks/${assignment.id}`);
     await expect(page.getByTestId('results-pending')).toBeVisible();
-    await expect(page.getByText('Submitted')).toHaveCount(3);
+    await expect(page.locator('[data-testid$="-status"]', { hasText: /^Completed$/ })).toHaveCount(3);
     await noResultAnywhere('mock page');
     const data = await studentApi(page, `/api/student/assignments/${assignment.id}`);
     expect(data.resultsReleased).toBe(false);
@@ -201,7 +214,7 @@ test('admin sets up a mock, a student sits it, a reviewer scores Writing, and th
     await signIn(page, 'student');
     await page.goto(`/student/mocks/${assignment.id}`);
     await expect(page.getByTestId('results-pending')).toHaveCount(0);
-    await expect(page.getByText('Band 9.0').first()).toBeVisible();
+    await expect(page.getByText('9.0').first()).toBeVisible();
     await expect(page.getByText('7.0').first()).toBeVisible();
     await expect(page.getByText('8.5').first()).toBeVisible();
     const data = await studentApi(page, `/api/student/assignments/${assignment.id}`);

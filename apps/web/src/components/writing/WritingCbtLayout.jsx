@@ -69,6 +69,7 @@ export default function WritingCbtLayout({
   result,
   readOnly = false,
   embedded = false,
+  manualSubmit = true,
 }) {
   const tasks = useMemo(
     () =>
@@ -434,6 +435,7 @@ export default function WritingCbtLayout({
         readOnly={readOnly}
         onRetake={onRetake ? handleRetake : null}
         retaking={retaking}
+        manualSubmit={manualSubmit}
       />
 
       <SubmitConfirmDialog

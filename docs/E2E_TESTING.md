@@ -51,3 +51,11 @@ Each scenario assumes freshly seeded data, so run `node e2e/prepare.mjs` before 
 
 Real email delivery, real AI marking (the app refuses AI marking without a provider key, which is itself
 tested), uploading images (they go to Cloudinary), real audio, anything on Azure, and how pages look.
+
+## Sitting a mock paper in a test
+
+A paper of a mock has no Submit button; it ends when its timer does. A test therefore cannot click
+Submit. It installs a fake clock (`page.clock.install()`) before the page loads, answers, then calls
+`runOutTheClock(page)` from `e2e/helpers.mjs`, which moves the page's clock two hours on, and waits
+for the redirect to the mock's page. The clock stays moved for that tab, so each paper is sat in a tab
+of its own (see `sit()` in `scenario-mock-journey.spec.mjs`).

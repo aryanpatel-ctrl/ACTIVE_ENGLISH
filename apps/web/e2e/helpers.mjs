@@ -147,3 +147,12 @@ export async function stubAudio(page) {
     route.fulfill({ status: 200, contentType: 'audio/wav', body: SILENCE, headers: { 'accept-ranges': 'bytes' } }),
   );
 }
+
+/**
+ * A paper of a mock has no Submit button: it ends when its timer does. A test cannot wait an hour, so
+ * it moves the page's clock forward past the end (install the clock with `page.clock.install()` before
+ * the page loads) and waits for the paper to hand itself in and the student to land on the mock page.
+ */
+export async function runOutTheClock(page) {
+  await page.clock.fastForward('02:00:00');
+}

@@ -35,14 +35,45 @@ afterEach(() => {
 });
 
 describe('StudentMockDetail', () => {
-  it('says results are pending, shows no band, and marks the submitted papers as submitted', async () => {
+  it('says results are pending, shows no band, and marks the submitted papers as completed', async () => {
     api.getStudentAssignment.mockResolvedValue(assignment());
     render(<StudentMockDetail />);
     expect(await screen.findByTestId('results-pending')).toBeTruthy();
-    expect(screen.getAllByText('Submitted')).toHaveLength(2);
+    expect(screen.getAllByText('Completed')).toHaveLength(2);
     expect(screen.queryByText(/Band \d/)).toBeNull();
-    // The Writing paper can still be started.
-    expect(screen.getByRole('button', { name: /Start Writing/ })).toBeTruthy();
+    // The Writing paper is next, and the only one that can be started.
+    expect(screen.getAllByRole('button', { name: /Start IELTS on Computer/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Start IELTS on Computer Writing/ })).toBeTruthy();
+  });
+
+  it('lists the papers as Listening, Reading, Writing and lets only the first one be started', async () => {
+    api.getStudentAssignment.mockResolvedValue(
+      assignment({ sat: { reading: false, listening: false, writing: false } }),
+    );
+    render(<StudentMockDetail />);
+    const list = await screen.findByTestId('mock-sections');
+    const order = [...list.querySelectorAll('[data-testid^="mock-section-"]')]
+      .map((el) => el.getAttribute('data-testid'))
+      .filter((id) => !id.endsWith('-status'));
+    expect(order).toEqual(['mock-section-listening', 'mock-section-reading', 'mock-section-writing']);
+    expect(screen.getAllByText('Not completed')).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /Start IELTS on Computer/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Start IELTS on Computer Listening/ })).toBeTruthy();
+    expect(screen.getByText('Available after you complete Listening.')).toBeTruthy();
+    expect(screen.getByText('Available after you complete Reading.')).toBeTruthy();
+  });
+
+  it('skips a paper the mock does not have', async () => {
+    api.getStudentAssignment.mockResolvedValue(
+      assignment({
+        sat: { reading: false, listening: false, writing: false },
+        papers: { reading: paper('r', 'reading'), listening: null, writing: null },
+      }),
+    );
+    render(<StudentMockDetail />);
+    expect(await screen.findByRole('button', { name: /Start IELTS on Computer Reading/ })).toBeTruthy();
+    expect(screen.queryByTestId('mock-section-listening')).toBeNull();
+    expect(screen.queryByTestId('mock-section-writing')).toBeNull();
   });
 
   it('shows the bands once released, and says when Writing was assessed by AI', async () => {
@@ -59,7 +90,7 @@ describe('StudentMockDetail', () => {
       }),
     );
     render(<StudentMockDetail />);
-    await waitFor(() => expect(screen.getByText('Band 7.0')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('7.0')).toBeTruthy());
     expect(screen.queryByTestId('results-pending')).toBeNull();
     expect(screen.getByTestId('ai-assessed-note')).toBeTruthy();
   });

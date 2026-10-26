@@ -83,6 +83,9 @@ export default function StudentAttemptPage() {
   const [submitPending, setSubmitPending] = useState(false);
   // The "are you sure you want to leave?" box (Back button, F5 / Ctrl+R).
   const [leaveOpen, setLeaveOpen] = useState(false);
+  // The mock page this paper belongs to, kept from the first load (a submit reply does not carry it).
+  const [mockAssignmentId, setMockAssignmentId] = useState(null);
+  const [mockStayNote, setMockStayNote] = useState(false);
   // Set once the student has chosen to leave: nothing more is reported, nothing is asked again.
   const leftRef = useRef(false);
   const journalRef = useRef(null);
@@ -395,6 +398,7 @@ export default function StudentAttemptPage() {
           if (journal.submitRequested()) beginPendingSubmitRef.current();
         }
         setAttempt(shown);
+        setMockAssignmentId(data.mockAssignmentId ?? null);
         setDeadline(data.serverDeadline);
         refreshUnsent();
       } catch (err) {
@@ -482,9 +486,27 @@ export default function StudentAttemptPage() {
   // Leaving by mistake ends the sitting, so ask first. A refresh button or a closed tab can only get the
   // browser's own plain prompt; the Back button and F5 / Ctrl+R get our box with the full explanation.
   const sittingActive = Boolean(attemptId) && attempt?.status === 'in_progress' && !result;
+  const inMockSitting = Boolean(attempt?.mockTestId);
+  const mockPaperEnded =
+    inMockSitting &&
+    !submitPending &&
+    Boolean(result || attempt?.status === 'submitted' || attempt?.status === 'auto_submitted');
+  // The paper is over: on to the mock's page, which lists the papers and starts the next one.
+  useEffect(() => {
+    if (mockPaperEnded && mockAssignmentId) router.replace(`/student/mocks/${mockAssignmentId}`);
+  }, [mockPaperEnded, mockAssignmentId, router]);
   useEffect(() => {
     if (!sittingActive) return undefined;
 
+    // A mock paper is sat until its clock runs out: there is no leaving it, so the student is told so
+    // instead of being offered a way out.
+    function askToLeave() {
+      if (inMockSitting) {
+        setMockStayNote(true);
+        return;
+      }
+      setLeaveOpen(true);
+    }
     function onBeforeUnload(event) {
       if (submittedRef.current || leftRef.current) return;
       event.preventDefault();
@@ -494,7 +516,7 @@ export default function StudentAttemptPage() {
       const reload = event.key === 'F5' || ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 'r');
       if (!reload) return;
       event.preventDefault();
-      setLeaveOpen(true);
+      askToLeave();
     }
     // One extra history entry sits on top of the exam, so Back lands on the exam itself (and we can ask)
     // instead of on the previous page.
@@ -508,7 +530,7 @@ export default function StudentAttemptPage() {
     function onPopState() {
       if (submittedRef.current || leftRef.current) return;
       holdHistory();
-      setLeaveOpen(true);
+      askToLeave();
     }
 
     holdHistory();
@@ -520,7 +542,7 @@ export default function StudentAttemptPage() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('popstate', onPopState);
     };
-  }, [sittingActive]);
+  }, [sittingActive, inMockSitting]);
 
   const confirmLeave = () => {
     leftRef.current = true;
@@ -634,11 +656,14 @@ export default function StudentAttemptPage() {
   }
 
   // A paper of a mock: say it is submitted and nothing more. Results are released together later.
-  if (
-    attempt.mockTestId &&
-    !submitPending &&
-    (result || attempt.status === 'submitted' || attempt.status === 'auto_submitted')
-  ) {
+  if (mockPaperEnded) {
+    if (mockAssignmentId) {
+      return (
+        <div data-testid="mock-continue" style={{ padding: 48, textAlign: 'center', fontFamily: 'Georgia, Times New Roman, serif' }}>
+          Taking you back to your mock…
+        </div>
+      );
+    }
     return (
       <MockSubmittedNotice
         autoSubmitted={attempt.status === 'auto_submitted'}
@@ -661,6 +686,22 @@ export default function StudentAttemptPage() {
   const unsafeToLeave = submitPending || unsentCount > 0;
   const overlays = (
     <>
+      {mockStayNote ? (
+        <div
+          data-testid="mock-stay-note"
+          role="alert"
+          style={{
+            position: 'fixed', top: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 100002,
+            background: '#1f2328', color: '#fff', padding: '10px 16px', borderRadius: 8,
+            fontFamily: 'system-ui, sans-serif', fontSize: 14, display: 'flex', gap: 12, alignItems: 'center',
+          }}
+        >
+          <span>You cannot leave a mock paper. It ends when the timer runs out.</span>
+          <button type="button" onClick={() => setMockStayNote(false)} style={{ cursor: 'pointer', color: '#fff', background: 'transparent', border: '1px solid #fff', borderRadius: 4, padding: '2px 8px' }}>
+            OK
+          </button>
+        </div>
+      ) : null}
       {leaveOpen && !result ? (
         <div
           data-testid="leave-confirm"
@@ -755,6 +796,7 @@ export default function StudentAttemptPage() {
           onEssayChange={locked ? null : handleEssayChange}
           onBeforeTaskChange={locked ? null : handleBeforeTaskChange}
           onSubmitAttempt={locked ? null : handleSubmit}
+          manualSubmit={!inMockSitting}
           onRetake={handleRetake}
           saveStatus={shownStatus}
           result={result}
@@ -783,6 +825,7 @@ export default function StudentAttemptPage() {
         submittedAt={attempt.submittedAt || result?.submittedAt}
         onAnswerChange={locked ? null : handleAnswerChange}
         onSubmitAttempt={locked ? null : handleSubmit}
+        manualSubmit={!inMockSitting}
         onRetake={handleRetake}
         saveStatus={shownStatus}
         result={result}

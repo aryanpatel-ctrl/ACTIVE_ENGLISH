@@ -51,6 +51,7 @@ export default function CbtShell({
   showTranscript = false,
   startedAt = null,
   submittedAt = null,
+  manualSubmit = true,
 }) {
   const [showOptions, setShowOptions] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -893,6 +894,7 @@ export default function CbtShell({
         onRetake={onRetake ? handleRetake : null}
         retaking={retaking}
         onViewResults={result ? () => setShowReview(true) : null}
+        manualSubmit={manualSubmit}
       />
 
       <SubmitConfirmDialog

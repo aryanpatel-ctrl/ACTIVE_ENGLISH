@@ -451,6 +451,15 @@ export class AttemptsService implements OnModuleInit {
     // A mock sitting never shows the student its answer keys, scores or bands here: their results
     // arrive together, once marking is complete (MockReleaseService), on the mock's own page.
     const inMock = attempt.mockTestId != null;
+    // Where the student goes once a paper of a mock ends: that mock's page, which lists the papers.
+    const mockAssignmentId = attempt.mockTestId
+      ? ((
+          await this.prisma.mockTestAssignment.findUnique({
+            where: { mockTestId_studentId: { mockTestId: attempt.mockTestId, studentId } },
+            select: { id: true },
+          })
+        )?.id ?? null)
+      : null;
     const includeKeys =
       !inMock &&
       (attempt.status === AttemptStatus.submitted ||
@@ -483,6 +492,7 @@ export class AttemptsService implements OnModuleInit {
       status: attempt.status,
       paperId: attempt.paperId,
       mockTestId: attempt.mockTestId,
+      mockAssignmentId,
       startedAt: attempt.startedAt,
       durationSeconds: attempt.durationSeconds,
       serverDeadline: attempt.serverDeadline,
@@ -1614,6 +1624,33 @@ export class AttemptsService implements OnModuleInit {
       mock.writingPaperId !== paperId
     ) {
       throw new BadRequestException('Paper is not part of this mock test');
+    }
+    // A mock is always sat in the order of the real test: Listening, Reading, then Writing. A paper
+    // can be started only once every earlier paper the mock has has been submitted.
+    const inOrder = [
+      ['Listening', mock.listeningPaperId],
+      ['Reading', mock.readingPaperId],
+      ['Writing', mock.writingPaperId],
+    ].filter((entry): entry is [string, string] => entry[1] != null);
+    const position = inOrder.findIndex(([, id]) => id === paperId);
+    const earlier = inOrder.slice(0, position);
+    if (earlier.length) {
+      const sat = await this.prisma.testAttempt.findMany({
+        where: {
+          studentId,
+          mockTestId,
+          paperId: { in: earlier.map(([, id]) => id) },
+          status: { in: [AttemptStatus.submitted, AttemptStatus.auto_submitted] },
+        },
+        select: { paperId: true },
+      });
+      const satIds = new Set(sat.map((row) => row.paperId));
+      const next = earlier.find(([, id]) => !satIds.has(id));
+      if (next) {
+        throw new BadRequestException(
+          `Sit the ${next[0]} paper first. A mock is taken in order: Listening, Reading, Writing.`,
+        );
+      }
     }
     if (
       mock.status === 'cancelled' ||
