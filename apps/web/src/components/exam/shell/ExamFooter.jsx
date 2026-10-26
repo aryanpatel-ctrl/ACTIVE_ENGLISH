@@ -20,7 +20,7 @@ export default function ExamFooter({
   onRetake = null,
   retaking = false,
   onViewResults = null,
-  // A mock is sat until the clock runs out: no Submit button, the paper is handed in automatically.
+  // A mock is sat until the clock runs out: no Submit button (nothing takes its place), the paper is handed in automatically.
   manualSubmit = true,
 }) {
   return (
@@ -154,14 +154,7 @@ export default function ExamFooter({
         </button>
       ) : null}
 
-      {!manualSubmit ? (
-        <span
-          data-testid="auto-submit-note"
-          style={{ fontSize: 13, color: '#555', flexShrink: 0, maxWidth: 220, textAlign: 'right' }}
-        >
-          Your answers are submitted automatically when the time ends.
-        </span>
-      ) : (
+      {!manualSubmit ? null : (
       <button
         type="button"
         id="ielts-reading-test-submit-button"

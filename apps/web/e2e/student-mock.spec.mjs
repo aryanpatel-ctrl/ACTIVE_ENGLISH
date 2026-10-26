@@ -47,7 +47,7 @@ test('a paper sat on a mock shows no result; the result arrives on the mock page
   await page.locator('input[type="radio"]').nth(1).check();
   // A mock paper has no Submit button and no way out: it ends with its timer.
   await expect(page.locator('#ielts-reading-test-submit-button')).toHaveCount(0);
-  await expect(page.getByTestId('auto-submit-note')).toBeVisible();
+  await expect(page.getByText(/submitted automatically/i)).toHaveCount(0);
   // Back does not offer a way out of a mock paper either: the student is only told it cannot be left.
   await page.goBack();
   await expect(page.getByTestId('mock-stay-note')).toBeVisible();
