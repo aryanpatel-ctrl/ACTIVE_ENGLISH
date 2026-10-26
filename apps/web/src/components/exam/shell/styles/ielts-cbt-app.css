@@ -813,7 +813,8 @@ span.prim-inline-blank.ielts-reading-question-item {
   flex: 0 0 46px;
   box-sizing: border-box;
   height: 3px;
-  padding: 0 2px;
+  /* The cell is 46px wide and the number's box 30px: the segment is exactly the box's width. */
+  padding: 0 8px;
   background: var(--cbt-border, #ddd);
   background-clip: content-box;
 }

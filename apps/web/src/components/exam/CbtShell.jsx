@@ -383,6 +383,24 @@ export default function CbtShell({
     if (questionsPaneRef.current) questionsPaneRef.current.scrollTop = 0;
   };
 
+  // Clicking or tabbing into a blank, an option or any answer control outlines that question's number in
+  // the footer. The question is the last boxed number that comes before the control on the page.
+  const markActiveFromEvent = (event) => {
+    const pane = questionsPaneRef.current;
+    const target = event.target;
+    if (!pane || !(target instanceof Node)) return;
+    let found = null;
+    for (const el of pane.querySelectorAll('.ielts-reading-question-number')) {
+      if (el === target || el.contains(target) || el.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        found = el;
+      } else {
+        break;
+      }
+    }
+    const id = found?.id?.replace('ielts-reading-question-number-', '');
+    if (id) setActiveSlotId(id);
+  };
+
   const scrollToSlot = (slotId) => {
     const el = document.getElementById(`ielts-reading-question-number-${slotId}`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -733,6 +751,8 @@ export default function CbtShell({
         <div
           className="test-content ielts-reading-question-container"
           ref={questionsPaneRef}
+          onFocusCapture={markActiveFromEvent}
+          onPointerDownCapture={markActiveFromEvent}
           style={{ gridColumn: hasLeftColumn ? undefined : '1 / -1' }}
         >
           <form
