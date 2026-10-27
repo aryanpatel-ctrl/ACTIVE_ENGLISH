@@ -40,10 +40,9 @@ export default function ExamFooter({
         {parts.map((part, idx) => {
           const isCurrent = idx === activePartIndex;
           const nums = paletteSlots.filter((s) => s.partNumber === part.partNumber);
-          const answeredIn = nums.filter((slot) =>
-            slotAnswered(answers[slot.questionId], slot.id, slot.payload),
-          ).length;
-          const isAllCompleted = nums.length > 0 && answeredIn === nums.length;
+          const isAllCompleted =
+            nums.length > 0 &&
+            nums.every((slot) => slotAnswered(answers[slot.questionId], slot.id, slot.payload));
 
           let borderColor = 'lightgray';
           if (isCurrent) borderColor = '#000';
@@ -84,7 +83,7 @@ export default function ExamFooter({
                 ) : null}
               </span>
               <span className="ielts-reading-palette-section-question-count">
-                {nums.length > 0 ? `${answeredIn} of ${nums.length}` : ''}
+                {nums.length > 0 ? `(${nums[0].number}-${nums[nums.length - 1].number})` : ''}
               </span>
 
               {nums.map((slot) => {
