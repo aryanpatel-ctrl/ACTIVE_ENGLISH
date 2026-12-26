@@ -36,7 +36,8 @@ export class LoggingInterceptor implements NestInterceptor {
 
     const http = context.switchToHttp();
     const req = http.getRequest<Request>();
-    const path = req.originalUrl ?? req.url;
+    // Path only: a query string can carry a token.
+    const path = (req.originalUrl ?? req.url ?? '').split('?')[0];
 
     if (path.startsWith('/api/health')) return next.handle();
 

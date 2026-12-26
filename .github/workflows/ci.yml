@@ -60,13 +60,18 @@ jobs:
       - name: Generate Prisma client
         run: npm run db:generate
 
+      # The shared package is compiled once here; the typecheck and the API/web builds below reuse it
+      # (`npm run typecheck` and `npm run build` each used to compile it again).
+      - name: Build shared package
+        run: npm run build -w @ielts/shared
+
       - name: Typecheck
-        run: npm run typecheck
+        run: npm run typecheck:apps
 
       # Build before tests: the e2e spec boots the compiled server from
       # apps/api/dist, which is the artifact that actually ships.
-      - name: Build all workspaces
-        run: npm run build
+      - name: Build API and web
+        run: npm run build:api && npm run build:web
 
       # Root `npm test` covers shared, api and web.
       - name: Run tests

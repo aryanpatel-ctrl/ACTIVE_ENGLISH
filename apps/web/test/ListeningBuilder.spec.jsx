@@ -18,7 +18,8 @@ vi.mock('@/lib/auth-client', async (orig) => {
   const actual = await orig();
   return {
     ...actual,
-    listCmsListeningParts: async () => parts,
+    listCmsListeningParts: async () => parts.map(({ blocks, ...summary }) => ({ ...summary, questionCount: 0, blockCount: (blocks || []).length })),
+    getCmsListeningPart: async (id) => parts.find((p) => p.id === id),
     createCmsListeningPart: async (body) => ({ id: 'new-part', ...body }),
     updateCmsListeningPart: async (id, body) => ({ id, ...body }),
     deleteCmsListeningPart: async () => ({ ok: true }),

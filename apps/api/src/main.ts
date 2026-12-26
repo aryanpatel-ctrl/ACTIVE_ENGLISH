@@ -9,7 +9,7 @@ loadEnv({ path: resolve(__dirname, '../.env'), override: isDev });
 
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { flushSentry, initSentry } from './observability/sentry';
+import { initSentry } from './observability/sentry';
 import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -21,13 +21,9 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  // Give queued events a chance to leave before the container is torn down.
+  // Nest closes the app (drains requests, closes Prisma and Redis) on SIGTERM/SIGINT; queued
+  // Sentry events are flushed from SentryShutdown. Do not process.exit() here: it cuts that short.
   app.enableShutdownHooks();
-  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-    process.on(signal, () => {
-      void flushSentry().finally(() => process.exit(0));
-    });
-  }
 
   // One hop: the Container Apps / Caddy ingress in front of us. Without this
   // every request appears to come from the proxy, so any IP-based rate limit

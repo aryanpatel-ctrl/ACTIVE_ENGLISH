@@ -10,6 +10,7 @@ import { UserThrottlerGuard } from './common/user-throttler.guard';
 import { validateEnv } from './config/env.validation';
 import { CsrfGuard } from './auth/guards/csrf.guard';
 import { HealthController } from './health.controller';
+import { SentryShutdown } from './observability/sentry-shutdown';
 import { PapersModule } from './papers/papers.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
@@ -21,6 +22,7 @@ import { AttemptsModule } from './attempts/attempts.module';
 import { FacultyModule } from './faculty/faculty.module';
 import { CmsModule } from './cms/cms.module';
 import { MailModule } from './mail/mail.module';
+import { ContactModule } from './contact/contact.module';
 import { AiEvalModule } from './ai-eval/ai-eval.module';
 
 @Module({
@@ -42,6 +44,7 @@ import { AiEvalModule } from './ai-eval/ai-eval.module';
     PrismaModule,
     RedisModule,
     MailModule,
+    ContactModule,
     AuthModule,
     UsersModule,
     PapersModule,
@@ -55,6 +58,7 @@ import { AiEvalModule } from './ai-eval/ai-eval.module';
   ],
   controllers: [HealthController],
   providers: [
+    SentryShutdown,
     {
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,

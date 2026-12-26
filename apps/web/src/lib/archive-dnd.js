@@ -37,6 +37,17 @@ export function bindArchiveDnd(root, options = {}, signal) {
   if (!root?.querySelector?.('.dnd-zone, .dnd-card')) return { applySaved() {} };
 
   const disabled = Boolean(options.disabled);
+  // The page can hold several drag-and-drop blocks, and the zones of one may sit
+  // far from its cards (headings: zones in the passage, cards beside the
+  // questions), which is why `root` is the whole page. Each binder must only touch
+  // its own block's elements, or every block reacts to every drop.
+  const ownGroup = options.group || null;
+  const owns = (el) =>
+    !ownGroup ||
+    (el.dataset?.dndGroup ?? el.closest?.('[data-dnd-group]')?.dataset.dndGroup) === ownGroup;
+  const zonesOfGroup = () => [...root.querySelectorAll('.dnd-zone')].filter(owns);
+  const cardsOfGroup = () => [...root.querySelectorAll('.dnd-card')].filter(owns);
+  const panelsOfGroup = () => [...root.querySelectorAll('.dnd-panel')].filter(owns);
   let dragSourceZone = null;
   let selectedCard = null;
 
@@ -107,7 +118,7 @@ export function bindArchiveDnd(root, options = {}, signal) {
 
   const applySaved = (saved) => {
     if (!saved) return;
-    root.querySelectorAll('.dnd-zone').forEach((zone) => {
+    zonesOfGroup().forEach((zone) => {
       const number = questionNumberFromZone(zone);
       if (!number) return;
       const next = saved[number] ?? saved[String(number)];
@@ -123,7 +134,7 @@ export function bindArchiveDnd(root, options = {}, signal) {
     target.addEventListener(type, handler, { ...opts, signal });
   };
 
-  root.querySelectorAll('.dnd-card').forEach((card) => {
+  cardsOfGroup().forEach((card) => {
     if (!disabled) card.setAttribute('draggable', 'true');
     add(card, 'dragstart', (event) => {
       event.dataTransfer?.setData('text/plain', card.dataset.value || '');
@@ -132,7 +143,7 @@ export function bindArchiveDnd(root, options = {}, signal) {
     });
     add(card, 'dragend', () => {
       card.classList.remove('dnd-card-dragging');
-      root.querySelectorAll('.dnd-zone').forEach((zone) => zone.classList.remove('dnd-drop-zone-over'));
+      zonesOfGroup().forEach((zone) => zone.classList.remove('dnd-drop-zone-over'));
     });
     add(card, 'click', () => {
       if (card.classList.contains('dnd-card-used')) return;
@@ -147,7 +158,7 @@ export function bindArchiveDnd(root, options = {}, signal) {
     });
   });
 
-  root.querySelectorAll('.dnd-zone').forEach((zone) => {
+  zonesOfGroup().forEach((zone) => {
     add(zone, 'dragstart', (event) => {
       const value = hiddenInput(zone)?.value;
       if (!value) {
@@ -159,7 +170,7 @@ export function bindArchiveDnd(root, options = {}, signal) {
     });
     add(zone, 'dragend', () => {
       dragSourceZone = null;
-      root.querySelectorAll('.dnd-zone').forEach((z) => z.classList.remove('dnd-drop-zone-over'));
+      zonesOfGroup().forEach((z) => z.classList.remove('dnd-drop-zone-over'));
     });
     add(zone, 'dragover', (event) => {
       event.preventDefault();
@@ -186,7 +197,7 @@ export function bindArchiveDnd(root, options = {}, signal) {
     });
   });
 
-  root.querySelectorAll('.dnd-panel').forEach((panel) => {
+  panelsOfGroup().forEach((panel) => {
     add(panel, 'dragover', (event) => {
       if (dragSourceZone) event.preventDefault();
     });

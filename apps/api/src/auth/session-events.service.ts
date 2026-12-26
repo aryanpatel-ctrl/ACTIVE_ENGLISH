@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Observable, Subject } from 'rxjs';
 import { RedisService } from '../redis/redis.service';
+import { UserSessionCache } from './user-session-cache';
 
 const CHANNEL = 'auth:force_logout';
 
@@ -15,12 +16,18 @@ export class SessionEventsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SessionEventsService.name);
   private readonly subjects = new Map<string, Set<Subject<MessageEvent>>>();
 
-  constructor(private readonly redis: RedisService) {}
+  constructor(
+    private readonly redis: RedisService,
+    private readonly users: UserSessionCache,
+  ) {}
 
   onModuleInit() {
     this.redis.subscribe(CHANNEL, (payload) => {
       const userId = this.parseUserId(payload);
-      if (userId) this.emitLocal(userId, 'force_logout');
+      if (userId) {
+        this.users.forget(userId); // this instance's cached copy of the user
+        this.emitLocal(userId, 'force_logout');
+      }
     });
     this.logger.log(`Subscribed to Redis channel ${CHANNEL}`);
   }
@@ -45,15 +52,14 @@ export class SessionEventsService implements OnModuleInit, OnModuleDestroy {
     }
     set.add(subject);
 
-    // Initial hello so the client knows the stream is live.
-    subject.next({ data: { type: 'connected' } } as MessageEvent);
-
-    const heartbeat = setInterval(() => {
-      subject.next({ data: { type: 'ping' } } as MessageEvent);
-    }, 25_000);
-
     return new Observable<MessageEvent>((observer) => {
       const sub = subject.subscribe(observer);
+      // Both of these start on subscribe, not at creation: a Subject has no replay, so a hello sent
+      // earlier is never seen, and a timer started earlier leaks if nobody subscribes.
+      subject.next({ data: { type: 'connected' } } as MessageEvent);
+      const heartbeat = setInterval(() => {
+        subject.next({ data: { type: 'ping' } } as MessageEvent);
+      }, 25_000);
       return () => {
         clearInterval(heartbeat);
         sub.unsubscribe();
@@ -66,6 +72,7 @@ export class SessionEventsService implements OnModuleInit, OnModuleDestroy {
 
   /** Revoke push: notify this process + all API instances via Redis. */
   async forceLogout(userId: string) {
+    this.users.forget(userId);
     this.emitLocal(userId, 'force_logout');
     await this.redis.publish(CHANNEL, JSON.stringify({ userId }));
   }

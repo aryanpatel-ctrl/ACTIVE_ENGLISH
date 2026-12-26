@@ -29,22 +29,12 @@ const { default: PaperAssembler } = await import(
   '@/components/admin/reading-builder/PaperAssembler'
 );
 
+// The list sends summaries (counts, no text or blocks); see docs/IMPROVEMENT_PLAN.md 5.8.
 const passage = (id, n) => ({
   id,
   title: `Passage ${n}`,
-  blocks: [
-    {
-      id: `b-${id}`,
-      type: 'TrueFalseNotGiven',
-      config: {
-        questions: Array.from({ length: 13 + (n === 1 ? 1 : 0) }, (_, i) => ({
-          number: i + 1,
-          prompt: `q${i + 1}`,
-          answer: 'TRUE',
-        })),
-      },
-    },
-  ],
+  questionCount: 13 + (n === 1 ? 1 : 0),
+  blockCount: 1,
 });
 
 beforeEach(() => {

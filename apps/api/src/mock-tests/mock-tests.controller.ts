@@ -68,6 +68,19 @@ export class MockTestsController {
     return this.mockTestsService.launch(id);
   }
 
+  @Post(':id/release')
+  releaseNow(@Param('id', ParseUUIDPipe) id: string) {
+    return this.mockTestsService.releaseNow(id);
+  }
+
+  @Post(':id/assignments/:assignmentId/resend-result')
+  resendResult(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
+  ) {
+    return this.mockTestsService.resendResult(id, assignmentId);
+  }
+
   @Post(':id/cancel')
   cancel(
     @Param('id', ParseUUIDPipe) id: string,

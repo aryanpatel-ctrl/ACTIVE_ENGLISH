@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowRight,
   BookOpenCheck,
-  CheckCircle2,
   FileText,
   Headphones,
   Inbox,
@@ -16,7 +15,6 @@ import {
 import { getFacultySkillResults } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
-import { cn } from '@/lib/cn';
 
 function formatBand(value) {
   if (value == null || Number.isNaN(Number(value))) return '—';
@@ -163,7 +161,7 @@ export default function FacultySkillResults() {
         <div className="rounded-xl border border-[#e9d5ff] bg-[#faf5ff] p-4 shadow-2xs hover:border-[#d8b4fe] transition-all">
           <div className="flex items-center justify-between">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7e22ce]">
-              Composite Overall
+              Est. Overall
             </p>
             <span className="grid size-6 place-items-center rounded-md bg-[#f3e8ff] text-[#7e22ce]">
               <Trophy className="size-3.5" />
@@ -173,7 +171,7 @@ export default function FacultySkillResults() {
             {stats.avgOverall}
           </p>
           <p className="mt-1 text-[11px] text-[#7e22ce]/80">
-            Official 4-skill aggregate
+            Listening, Reading, Writing (no Speaking)
           </p>
         </div>
       </div>
@@ -207,7 +205,7 @@ export default function FacultySkillResults() {
                 <th className="px-4 py-2.5 font-semibold text-center">Reading</th>
                 <th className="px-4 py-2.5 font-semibold text-center">Listening</th>
                 <th className="px-4 py-2.5 font-semibold text-center">Writing</th>
-                <th className="px-4 py-2.5 font-semibold text-center">Overall Band</th>
+                <th className="px-4 py-2.5 font-semibold text-center">Est. Overall</th>
                 <th className="px-4 py-2.5 font-semibold text-right">Actions</th>
               </tr>
             </thead>

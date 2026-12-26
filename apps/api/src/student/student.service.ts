@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { writingBandFromTasks } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 function toNumber(value: Prisma.Decimal | number | null | undefined) {
@@ -56,6 +57,9 @@ function comparePracticePapers(a: { title?: string | null }, b: { title?: string
   return (a?.title || '').localeCompare(b?.title || '');
 }
 
+/** The mock statuses a student may see. Drafts and cancelled mocks are hidden from them. */
+const STUDENT_VISIBLE_MOCK_STATUSES: Array<'scheduled' | 'live' | 'completed'> = ['scheduled', 'live', 'completed'];
+
 @Injectable()
 export class StudentService {
   constructor(private readonly prisma: PrismaService) {}
@@ -78,9 +82,10 @@ export class StudentService {
   }
 
   async getProgress(studentId: string) {
-    const [assignments, attempts, paperTotals, completedPapers] = await Promise.all([
+    const [allAssignments, allAttempts, paperTotals, completedPapers] = await Promise.all([
       this.prisma.mockTestAssignment.findMany({
-        where: { studentId },
+        // A draft (or cancelled) mock is not the student's business yet: no title, no link.
+        where: { studentId, mockTest: { status: { in: STUDENT_VISIBLE_MOCK_STATUSES } } },
         include: {
           mockTest: {
             select: {
@@ -105,8 +110,8 @@ export class StudentService {
           },
           writingSubmissions: {
             select: {
+              taskType: true,
               score: { select: { bandScore: true } },
-              aiEvaluation: { select: { overallBand: true, status: true } },
             },
           },
         },
@@ -122,6 +127,17 @@ export class StudentService {
           studentId,
           status: { in: ['submitted', 'auto_submitted'] },
           paper: { status: 'published' },
+          // Practice sittings, or sittings of a mock whose result has been released to this student:
+          // a hidden mock must not even move a "papers completed" counter.
+          OR: [
+            { mockTestId: null },
+            {
+              mockTest: {
+                status: { in: STUDENT_VISIBLE_MOCK_STATUSES },
+                assignments: { some: { studentId, resultsReleasedAt: { not: null } } },
+              },
+            },
+          ],
         },
         distinct: ['paperId'],
         select: {
@@ -130,6 +146,28 @@ export class StudentService {
         },
       }),
     ]);
+
+    // Mock results stay hidden until released: leave their bands, and the sittings behind them, out
+    // of every figure below.
+    const releasedMocks = new Set(
+      allAssignments.filter((row) => row.resultsReleasedAt != null).map((row) => row.mockTestId),
+    );
+    const assignments = allAssignments.map((row) =>
+      row.resultsReleasedAt == null
+        ? {
+            ...row,
+            readingBandScore: null,
+            listeningBandScore: null,
+            writingBandScore: null,
+            overallBandScore: null,
+            writingReviewStatus: 'none' as const,
+          }
+        : row,
+    );
+    // Only practice sittings, and sittings of a mock whose result is released and visible, count.
+    // A mock that is unreleased, a draft or cancelled contributes nothing (its assignment may not
+    // even be in the list above, so the rule is "released or not a mock", not "not unreleased").
+    const attempts = allAttempts.filter((row) => !row.mockTestId || releasedMocks.has(row.mockTestId));
 
     const completed = assignments.filter((row) => row.status === 'completed');
     const inProgress = assignments.filter((row) => row.status === 'in_progress');
@@ -205,30 +243,15 @@ export class StudentService {
     };
 
     const history = attempts.map((attempt) => {
+      // The stored band is the official one. If it is not written yet, show a Writing band only
+      // when every task has been reviewed; an AI estimate is never shown as the band.
       let bandScore = toNumber(attempt.bandScore);
       if (bandScore == null && attempt.writingSubmissions?.length) {
-        const facultyScores = attempt.writingSubmissions
-          .filter((s) => s.score?.bandScore != null)
-          .map((s) => Number(s.score!.bandScore));
-
-        if (facultyScores.length > 0) {
-          const sum = facultyScores.reduce((acc, curr) => acc + curr, 0);
-          bandScore = Math.round((sum / facultyScores.length) * 2) / 2;
-        } else {
-          const aiScores = attempt.writingSubmissions
-            .filter(
-              (s) =>
-                s.aiEvaluation?.status === 'completed' &&
-                s.aiEvaluation?.overallBand != null,
-            )
-            .map((s) => Number(s.aiEvaluation!.overallBand));
-
-          if (aiScores.length > 0) {
-            const nonZeroAi = aiScores.filter((score) => score > 0);
-            const validAiScores = nonZeroAi.length > 0 ? nonZeroAi : aiScores;
-            const sum = validAiScores.reduce((acc, curr) => acc + curr, 0);
-            bandScore = Math.round((sum / validAiScores.length) * 2) / 2;
-          }
+        const reviewed = attempt.writingSubmissions.filter((s) => s.score?.bandScore != null);
+        if (reviewed.length === attempt.writingSubmissions.length) {
+          bandScore = writingBandFromTasks(
+            reviewed.map((s) => ({ taskType: s.taskType, band: Number(s.score!.bandScore) })),
+          );
         }
       }
 
@@ -331,7 +354,7 @@ export class StudentService {
       where: {
         studentId,
         mockTest: {
-          status: { in: ['scheduled', 'live', 'completed'] },
+          status: { in: STUDENT_VISIBLE_MOCK_STATUSES },
         },
       },
       include: {
@@ -378,9 +401,31 @@ export class StudentService {
     if (row.studentId !== studentId) {
       throw new ForbiddenException('This assignment does not belong to you');
     }
+    if (!STUDENT_VISIBLE_MOCK_STATUSES.includes(row.mockTest.status as 'scheduled')) {
+      throw new NotFoundException('Assignment not found');
+    }
+
+    // Which papers the student has already submitted, so the page can say so without any score.
+    const sittings = await this.prisma.testAttempt.findMany({
+      where: {
+        studentId,
+        mockTestId: row.mockTestId,
+        status: { in: ['submitted', 'auto_submitted'] },
+      },
+      select: { paper: { select: { skill: true } } },
+    });
+    const sat = { reading: false, listening: false, writing: false };
+    for (const sitting of sittings) {
+      const skill = sitting.paper.skill;
+      if (skill === 'listening') sat.listening = true;
+      else if (skill === 'reading') sat.reading = true;
+      else sat.writing = true;
+    }
 
     return {
       ...this.serializeAssignment(row),
+      sat,
+      writingMarking: row.mockTest.writingMarking,
       papers: {
         reading: row.mockTest.readingPaper,
         listening: row.mockTest.listeningPaper,
@@ -579,6 +624,8 @@ export class StudentService {
     writingBandScore: Prisma.Decimal | null;
     overallBandScore: Prisma.Decimal | null;
     writingReviewStatus: string;
+    writingBandSource?: string | null;
+    resultsReleasedAt?: Date | null;
     submittedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -594,14 +641,20 @@ export class StudentService {
       writingPaperId?: string | null;
     };
   }) {
+    // A student sees no band for a mock until its results are released (MockReleaseService), not even
+    // from the page's own JSON: the numbers are removed here, not just hidden by the screen.
+    const released = row.resultsReleasedAt != null;
     return {
       id: row.id,
       status: row.status,
-      readingBandScore: toNumber(row.readingBandScore),
-      listeningBandScore: toNumber(row.listeningBandScore),
-      writingBandScore: toNumber(row.writingBandScore),
-      overallBandScore: toNumber(row.overallBandScore),
-      writingReviewStatus: row.writingReviewStatus,
+      resultsReleased: released,
+      resultsReleasedAt: row.resultsReleasedAt ?? null,
+      writingBandSource: released ? row.writingBandSource ?? null : null,
+      readingBandScore: released ? toNumber(row.readingBandScore) : null,
+      listeningBandScore: released ? toNumber(row.listeningBandScore) : null,
+      writingBandScore: released ? toNumber(row.writingBandScore) : null,
+      overallBandScore: released ? toNumber(row.overallBandScore) : null,
+      writingReviewStatus: released ? row.writingReviewStatus : 'none',
       submittedAt: row.submittedAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

@@ -13,6 +13,8 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/shared/package.json packages/shared/package.json
 
+# Note: `npm ci --workspace=...` was tried to keep the web app's packages out of this image. It did not
+# (a built image still held next, react and recharts, 1.63 GB either way), so the plain install stays.
 RUN npm ci
 
 FROM dependencies AS builder
@@ -29,6 +31,9 @@ FROM base AS runner
 
 ENV NODE_ENV=production
 ENV PORT=4000
+# The build serving requests, reported by /api/health so a deploy can confirm the new one is live.
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
 
 WORKDIR /app/apps/api
 

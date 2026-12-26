@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { runsBackgroundWork } from '../common/process-role';
 import { ConfigService } from '@nestjs/config';
 import { Queue, Worker, type Job } from 'bullmq';
 import { RedisService } from '../redis/redis.service';
@@ -24,6 +25,11 @@ export class AttemptJobsService implements OnModuleInit, OnModuleDestroy {
     private readonly config: ConfigService,
   ) {}
 
+  private workerConcurrency(): number {
+    const value = Number(this.config.get<string>('AUTO_SUBMIT_CONCURRENCY'));
+    return Number.isInteger(value) && value >= 1 && value <= 32 ? value : 8;
+  }
+
   setAutoSubmitHandler(handler: (attemptId: string) => Promise<void>) {
     this.handler = handler;
   }
@@ -41,6 +47,10 @@ export class AttemptJobsService implements OnModuleInit, OnModuleDestroy {
     };
 
     this.queue = new Queue(ATTEMPT_AUTO_SUBMIT_QUEUE, { connection });
+    if (!runsBackgroundWork()) {
+      this.logger.log('PROCESS_ROLE=web: scheduling auto-submit jobs, leaving them to a worker.');
+      return;
+    }
     this.worker = new Worker(
       ATTEMPT_AUTO_SUBMIT_QUEUE,
       async (job: Job<AutoSubmitJobData>) => {
@@ -50,7 +60,9 @@ export class AttemptJobsService implements OnModuleInit, OnModuleDestroy {
         }
         await this.handler(job.data.attemptId);
       },
-      { connection },
+      // Each job is one short database transaction, so several can run side by side. Capped well
+      // under the connection pool so the exam's own requests keep their connections.
+      { connection, concurrency: this.workerConcurrency() },
     );
 
     this.worker.on('failed', (job, error) => {
@@ -74,6 +86,10 @@ export class AttemptJobsService implements OnModuleInit, OnModuleDestroy {
       {
         jobId,
         delay,
+        // Closing an attempt is idempotent, so a failed run can safely be
+        // retried; the periodic sweep is the backstop if every retry fails.
+        attempts: 4,
+        backoff: { type: 'exponential', delay: 2_000 },
         removeOnComplete: true,
         removeOnFail: 50,
       },

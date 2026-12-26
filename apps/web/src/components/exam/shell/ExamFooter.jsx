@@ -20,6 +20,8 @@ export default function ExamFooter({
   onRetake = null,
   retaking = false,
   onViewResults = null,
+  // A mock is sat until the clock runs out: no Submit button (nothing takes its place), the paper is handed in automatically.
+  manualSubmit = true,
 }) {
   return (
     <div
@@ -51,6 +53,9 @@ export default function ExamFooter({
               key={part.section.id || part.partNumber}
               className={`ielts-reading-palette-section${isCurrent ? ' current' : ''}`}
               data-part-number={part.partNumber}
+              role="group"
+              aria-label={`Part ${part.partNumber}${isAllCompleted ? ', all answered' : ''}`}
+              aria-current={isCurrent ? 'true' : undefined}
               onClick={() => {
                 if (!isCurrent) onPartChange(idx);
               }}
@@ -59,7 +64,17 @@ export default function ExamFooter({
                 borderWidth: '1px',
               }}
             >
-              <span className="ielts-reading-palette-section-part">
+              <span
+                className="ielts-reading-palette-section-part"
+                role={isCurrent ? undefined : 'button'}
+                tabIndex={isCurrent ? undefined : 0}
+                onKeyDown={(e) => {
+                  if (isCurrent || (e.key !== 'Enter' && e.key !== ' ')) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onPartChange(idx);
+                }}
+              >
                 Part {part.partNumber}
                 {isAllCompleted ? (
                   <span style={{ color: '#15803d', marginLeft: '6px', fontWeight: 'bold' }}>
@@ -83,6 +98,15 @@ export default function ExamFooter({
                     className="ielts-reading-palette-item"
                   >
                     <a
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Question ${slot.number}, ${isCompleted ? 'answered' : 'not answered'}`}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter' && e.key !== ' ') return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onGoToSlot(slot);
+                      }}
                       className={isCompleted ? 'completed' : undefined}
                       style={
                         isCompleted
@@ -130,6 +154,7 @@ export default function ExamFooter({
         </button>
       ) : null}
 
+      {!manualSubmit ? null : (
       <button
         type="button"
         id="ielts-reading-test-submit-button"
@@ -157,6 +182,7 @@ export default function ExamFooter({
             ? 'Submitting…'
             : 'Submit'}
       </button>
+      )}
     </div>
   );
 }

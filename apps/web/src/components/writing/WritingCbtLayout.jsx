@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Menu, Maximize, Minimize } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
 import { getStoredAuth, logAttemptIntegrityEvent } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import ExamFooter from '@/components/exam/shell/ExamFooter';
 import OptionsOverlay from '@/components/exam/shell/OptionsOverlay';
 import SubmitConfirmDialog from '@/components/exam/shell/SubmitConfirmDialog';
+import ExamHeader from '@/components/exam/shell/ExamHeader';
+import TimerAnnouncer from '@/components/exam/shell/TimerAnnouncer';
 import '@/components/exam/shell/styles/ielts-cbt.css';
 import '@/components/exam/shell/styles/ielts-cbt-app.css';
 import '@/components/exam/shell/styles/accessibility.css';
@@ -56,6 +58,8 @@ export default function WritingCbtLayout({
   writingPrompts = EMPTY_PROMPTS,
   initialEssays = EMPTY_ESSAYS,
   serverDeadline,
+  // "What time is it?" for the countdown; the attempt page passes the server clock (plan 2.3).
+  getNow = Date.now,
   durationMinutes = 60,
   onEssayChange,
   onBeforeTaskChange,
@@ -65,6 +69,7 @@ export default function WritingCbtLayout({
   result,
   readOnly = false,
   embedded = false,
+  manualSubmit = true,
 }) {
   const tasks = useMemo(
     () =>
@@ -94,7 +99,7 @@ export default function WritingCbtLayout({
     if (serverDeadline) {
       return Math.max(
         0,
-        Math.ceil((new Date(serverDeadline).getTime() - Date.now()) / 1000),
+        Math.ceil((new Date(serverDeadline).getTime() - getNow()) / 1000),
       );
     }
     return durationMinutes * 60;
@@ -160,7 +165,7 @@ export default function WritingCbtLayout({
       if (serverDeadline) {
         const left = Math.max(
           0,
-          Math.ceil((new Date(serverDeadline).getTime() - Date.now()) / 1000),
+          Math.ceil((new Date(serverDeadline).getTime() - getNow()) / 1000),
         );
         setSecondsLeft(left);
         return;
@@ -168,7 +173,7 @@ export default function WritingCbtLayout({
       setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
     }, 1000);
     return () => clearInterval(id);
-  }, [serverDeadline]);
+  }, [serverDeadline, getNow]);
 
   useEffect(() => {
     function onMove(event) {
@@ -220,6 +225,26 @@ export default function WritingCbtLayout({
     }
   };
 
+  // When the clock runs out the essay locks and is submitted for the student,
+  // the same way the reading and listening screens already do. Without this the
+  // box stayed editable until the next status poll, and anything typed in that
+  // gap was refused by the server and lost. It fires once: if it fails (for
+  // example offline) the server closes the attempt itself shortly after, the
+  // poll shows the result, and the Submit button still works meanwhile.
+  const timeUp = Boolean(serverDeadline) && secondsLeft <= 0;
+  const deadlineSubmitStartedRef = useRef(false);
+  useEffect(() => {
+    if (!timeUp || readOnly || submitted || typeof onSubmitAttempt !== 'function') return;
+    if (deadlineSubmitStartedRef.current) return;
+    deadlineSubmitStartedRef.current = true;
+    setConfirmOpen(false);
+    setSubmitting(true);
+    Promise.resolve()
+      .then(() => onSubmitAttempt())
+      .catch(() => undefined)
+      .finally(() => setSubmitting(false));
+  }, [timeUp, readOnly, submitted, onSubmitAttempt]);
+
   const handleRetake = async () => {
     if (!onRetake || retaking) return;
     setRetaking(true);
@@ -249,58 +274,16 @@ export default function WritingCbtLayout({
       data-theme={theme !== 'default' ? theme : undefined}
       data-text-size={textSize !== 'regular' ? textSize : undefined}
     >
-      <header
-        className="ielts-reading-site-header"
-        id="cms-exam-header"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          width: '100%',
-          padding: '5px',
-          backgroundColor:
-            secondsLeft <= 60 && secondsLeft > 0 && !submitted ? '#ffcccc' : 'white',
-          borderBottom: '2px solid #e4e4e4',
-          transition: 'background-color 0.3s ease',
-          zIndex: 100,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div
-            style={{
-              fontSize: '26px',
-              fontWeight: 700,
-              color: '#C86D3B',
-              fontFamily: '"Quicksand", var(--ielts-cbt-font, sans-serif)',
-              letterSpacing: '0.2px',
-              marginLeft: '7px',
-            }}
-          >
-            ieltsedge
-          </div>
-          <div style={{ marginLeft: '24px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ fontWeight: 'bold', fontSize: '12px' }}>{candidateName}</div>
-            <div className="archive-exam-timer" style={{ fontSize: '12px', fontWeight: 'normal' }}>
-              <strong id="archive-timer-text" style={{ fontWeight: 'normal' }}>
-                {formatTimer(secondsLeft)}
-              </strong>
-            </div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginRight: '10px', gap: '16px' }}>
-          {saveStatus ? (
-            <span style={{ fontSize: '13px', color: '#555', fontWeight: '500' }}>{saveStatus}</span>
-          ) : null}
-          <div style={{ cursor: 'pointer', color: '#333', display: 'flex', alignItems: 'center' }} onClick={toggleFullScreen} title="Toggle Full Screen">
-            {isFullScreen ? <Minimize size={20} /> : <Maximize size={20} />}
-          </div>
-          {embedded ? null : (
-            <div style={{ cursor: 'pointer', color: '#333', padding: '4px', display: 'flex', alignItems: 'center' }} onClick={() => setShowOptions(true)}>
-              <Menu size={24} />
-            </div>
-          )}
-        </div>
-      </header>
+      <ExamHeader
+        candidateName={candidateName}
+        timerText={formatTimer(secondsLeft)}
+        urgent={secondsLeft <= 60 && secondsLeft > 0 && !submitted}
+        saveStatus={saveStatus}
+        isFullScreen={isFullScreen}
+        onToggleFullScreen={toggleFullScreen}
+        onOpenOptions={embedded ? null : () => setShowOptions(true)}
+      />
+      <TimerAnnouncer secondsLeft={secondsLeft} active={!submitted} />
 
       <div
         className="ielts-reading-page-content"
@@ -416,7 +399,8 @@ export default function WritingCbtLayout({
               onCopy={blockClipboard('copy_attempt')}
               onCut={blockClipboard('copy_attempt', { cut: true })}
               onPaste={blockClipboard('paste_attempt')}
-              readOnly={readOnly || submitted}
+              readOnly={readOnly || submitted || timeUp}
+              aria-label={`Your answer for Part ${partNumber}`}
               placeholder={`Enter your Part ${partNumber} answer…`}
               spellCheck={false}
             />
@@ -451,6 +435,7 @@ export default function WritingCbtLayout({
         readOnly={readOnly}
         onRetake={onRetake ? handleRetake : null}
         retaking={retaking}
+        manualSubmit={manualSubmit}
       />
 
       <SubmitConfirmDialog

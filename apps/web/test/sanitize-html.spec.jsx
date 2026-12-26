@@ -42,3 +42,39 @@ describe('sanitizeHtml', () => {
     }
   });
 });
+
+/** docs/IMPROVEMENT_PLAN.md 5.13 / 5.14: the same text is not cleaned again on every keystroke. */
+describe('sanitizeHtml memo', async () => {
+  const { default: DOMPurify } = await import('isomorphic-dompurify');
+
+  it('cleans a given text once, however many times it is asked for', () => {
+    // Count how often DOMPurify walks an element carrying a marker only this test uses.
+    const marker = `memo-${Math.random()}`;
+    let walks = 0;
+    const hook = (node) => {
+      if (node.getAttribute?.('data-memo') === marker) walks += 1;
+    };
+    DOMPurify.addHook('uponSanitizeElement', hook);
+    try {
+      const text = `<p data-memo="${marker}">text</p><script>x()</script>`;
+      const first = sanitizeHtml(text);
+      const afterFirst = walks;
+      expect(afterFirst).toBeGreaterThan(0);
+      for (let i = 0; i < 25; i += 1) expect(sanitizeHtml(text)).toBe(first);
+      expect(walks).toBe(afterFirst);
+      expect(first).not.toContain('script');
+    } finally {
+      DOMPurify.removeHook('uponSanitizeElement');
+    }
+  });
+
+  it('still cleans different texts separately', () => {
+    expect(sanitizeHtml('<p>a</p><script>1</script>')).not.toContain('script');
+    expect(sanitizeHtml('<p>b</p><img src=x onerror=1>')).not.toContain('onerror');
+  });
+
+  it('does not grow without limit', () => {
+    for (let i = 0; i < 3000; i += 1) sanitizeHtml(`<p>${i}</p>`);
+    expect(sanitizeHtml('<p>after</p>')).toBe('<p>after</p>');
+  });
+});

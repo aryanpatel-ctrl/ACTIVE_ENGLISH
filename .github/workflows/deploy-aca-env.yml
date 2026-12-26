@@ -73,15 +73,19 @@ jobs:
             --resource-group "$RESOURCE_GROUP" \
             --image "$ACR_LOGIN_SERVER/ielts-api:$IMAGE_TAG"
 
-          az containerapp job start \
+          # Follow the execution this run started, not whichever one the list happens to put first.
+          execution="$(az containerapp job start \
             --name "$ACA_MIGRATION_JOB" \
-            --resource-group "$RESOURCE_GROUP"
+            --resource-group "$RESOURCE_GROUP" \
+            --query name --output tsv)"
+          echo "Migration execution: $execution"
 
-          for attempt in {1..20}; do
-            status="$(az containerapp job execution list \
+          for attempt in {1..60}; do
+            status="$(az containerapp job execution show \
               --name "$ACA_MIGRATION_JOB" \
               --resource-group "$RESOURCE_GROUP" \
-              --query "[0].properties.status" \
+              --job-execution-name "$execution" \
+              --query "properties.status" \
               --output tsv)"
 
             echo "Migration status: ${status:-starting}"
@@ -97,42 +101,50 @@ jobs:
             sleep 5
           done
 
+          # Falling out of the loop used to end the step green. A migration that has not finished
+          # must stop the deploy before any revision is rolled.
+          echo "Database migration did not finish within 5 minutes." >&2
+          exit 1
+
       - name: Deploy API and Web revisions concurrently
         run: |
           az containerapp update \
             --name "$ACA_API_NAME" \
             --resource-group "$RESOURCE_GROUP" \
             --image "$ACR_LOGIN_SERVER/ielts-api:$IMAGE_TAG" &
+          api_pid=$!
 
           az containerapp update \
             --name "$ACA_WEB_NAME" \
             --resource-group "$RESOURCE_GROUP" \
             --image "$ACR_LOGIN_SERVER/ielts-web:$WEB_IMAGE_TAG" &
+          web_pid=$!
 
-          wait
+          # A bare `wait` returns success whatever the background jobs did. Wait for each, and fail
+          # the step if either update failed.
+          failed=0
+          wait "$api_pid" || { echo "API revision update failed." >&2; failed=1; }
+          wait "$web_pid" || { echo "Web revision update failed." >&2; failed=1; }
+          exit "$failed"
 
-      - name: Verify API health
+      - name: Verify the new API build is serving and ready
         run: |
           API_FQDN="$(az containerapp show \
             --name "$ACA_API_NAME" \
             --resource-group "$RESOURCE_GROUP" \
             --query "properties.configuration.ingress.fqdn" \
             --output tsv)"
-          curl --fail --retry 10 --retry-delay 3 "https://${API_FQDN}/api/health"
 
-      - name: Smoke test — database reachable and schema migrated
-        run: |
-          API_FQDN="$(az containerapp show \
-            --name "$ACA_API_NAME" \
-            --resource-group "$RESOURCE_GROUP" \
-            --query "properties.configuration.ingress.fqdn" \
-            --output tsv)"
+          # /api/health/ready: 503 until the database is up and the schema is migrated. `version` is
+          # the image tag baked into the build, so an old revision still answering is caught.
+          for attempt in {1..20}; do
+            body="$(curl --silent --max-time 10 "https://${API_FQDN}/api/health/ready" || true)"
+            echo "$body"
+            if echo "$body" | grep -q '"ok":true' && echo "$body" | grep -q "\"version\":\"${IMAGE_TAG}\""; then
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "The API did not report ready with version ${IMAGE_TAG}." >&2
+          exit 1
 
-          body="$(curl --fail --silent "https://${API_FQDN}/api/health")"
-          echo "$body"
-
-          # health reports ok:false when Postgres is unreachable, and the
-          # activeAttempts metric only resolves if the schema is actually there.
-          echo "$body" | grep -q '"ok":true' || { echo "API reports unhealthy" >&2; exit 1; }
-          echo "$body" | grep -q '"database":"up"' || { echo "Database down" >&2; exit 1; }
-          echo "$body" | grep -q '"activeAttempts"' || { echo "Schema query failed" >&2; exit 1; }

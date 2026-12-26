@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
+import { questionTypesFor } from '@/components/admin/question-forms/question-types';
+import { useCmsList } from '@/hooks/useCmsList';
+import { useDraftGuard } from '@/hooks/useDraftGuard';
+import DraftBanner from '@/components/admin/DraftBanner';
 import {
   ArrowDown,
   ArrowUp,
-  AudioLines,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -20,13 +23,6 @@ import {
   UploadCloud,
   Volume2,
   X,
-  ListFilter,
-  CheckCircle2,
-  CheckSquare,
-  LayoutGrid,
-  FileQuestion,
-  AlignLeft,
-  Table as TableIcon,
 } from 'lucide-react';
 import {
   countCmsQuestions,
@@ -37,6 +33,7 @@ import { compressAudioToMp3 } from '@/lib/compress-audio';
 import {
   createCmsListeningPart,
   deleteCmsListeningPart,
+  getCmsListeningPart,
   listCmsListeningParts,
   updateCmsListeningPart,
   uploadCmsAudio,
@@ -47,70 +44,18 @@ import ListeningBuilderForms from './ListeningBuilderForms';
 import CmsBlockPreview from '../reading-builder/CmsBlockPreview';
 import { nextBlockId } from '@/lib/block-id';
 
-const QUESTION_TYPES = [
-  {
-    type: 'TrueFalseNotGiven',
-    label: 'True / False / Not Given',
-    desc: 'Audio statement verification based on speaker dialogue',
-    icon: CheckCircle2,
-  },
-  {
-    type: 'YesNoNotGiven',
-    label: 'Yes / No / Not Given',
-    desc: 'Identify claims and opinions of the speakers',
-    icon: CheckCircle2,
-  },
-  {
-    type: 'MultipleChoice',
-    label: 'Multiple Choice (Single)',
-    desc: 'Select 1 correct option from A, B, C, or D',
-    icon: FileQuestion,
-  },
-  {
-    type: 'CheckboxMultipleChoice',
-    label: 'Checkbox Multiple Choice',
-    desc: 'Select TWO or THREE correct letters (e.g. Choose TWO from A–E)',
-    icon: CheckSquare,
-  },
-  {
-    type: 'MatchingTable',
-    label: 'Matching Features / Locations',
-    desc: 'Match statements to locations, speakers, or facilities',
-    icon: LayoutGrid,
-  },
-  {
-    type: 'HeadingsList',
-    label: 'Matching Headings / Topics',
-    desc: 'Match topic headings to conversation sections',
-    icon: ListFilter,
-  },
-  {
-    type: 'TableCompletion',
-    label: 'Table Completion',
-    desc: 'Structured audio table notes with embedded {{q1}} blanks',
-    icon: TableIcon,
-  },
-  {
-    type: 'FillInTheBlanks',
-    label: 'Fill In The Blanks (Form / Notes)',
-    desc: 'Form completion or lecture notes with {{q1}}, {{q2}} blanks',
-    icon: AlignLeft,
-  },
-  {
-    type: 'DragAndDropSummary',
-    label: 'Drag & Drop Summary',
-    desc: 'Summary completion from a word bank of lettered options',
-    icon: LayoutGrid,
-  },
-];
+const QUESTION_TYPES = questionTypesFor('listening');
+
+const matchesTitle = (item, query) => item.title?.toLowerCase().includes(query);
+const PART_LABELS = {
+  load: 'Could not load parts',
+  delete: 'Could not delete listening part',
+  confirm: 'Delete this listening part?',
+  deleted: 'Listening part deleted',
+};
 
 export default function ListeningBuilder() {
   const [view, setView] = useState('list');
-  const [parts, setParts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [editingPartId, setEditingPartId] = useState(null);
   const [partTitle, setPartTitle] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
@@ -119,6 +64,22 @@ export default function ListeningBuilder() {
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingAudio, setUploadingAudio] = useState(false);
+
+  const guard = useDraftGuard({
+    enabled: view === 'editor',
+    storageKey: `listening:${editingPartId ?? 'new'}`,
+    value: { title: partTitle, audioUrl, blocks },
+  });
+  const restoreDraft = () => {
+    const saved = guard.restoreDraft();
+    if (!saved) return;
+    setPartTitle(saved.title ?? '');
+    setAudioUrl(saved.audioUrl ?? '');
+    setBlocks(Array.isArray(saved.blocks) ? saved.blocks : []);
+  };
+  const backToList = () => {
+    if (guard.confirmLeave()) setView('list');
+  };
 
   const handleAudioUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -139,31 +100,26 @@ export default function ListeningBuilder() {
     }
   };
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const data = await listCmsListeningParts();
-      setParts(Array.isArray(data) ? data : []);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load parts');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
-    if (view === 'list') void load();
-  }, [view]);
-
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return parts;
-    return parts.filter((p) => p.title?.toLowerCase().includes(q));
-  }, [parts, searchQuery]);
-
-  const totalPages = Math.ceil(filtered.length / rowsPerPage) || 1;
-  const paginated = filtered.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+  const {
+    items: parts,
+    loading,
+    searchQuery,
+    setSearchQuery,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginated,
+    totalPages,
+    filtered,
+    remove: handleDelete,
+  } = useCmsList({
+    active: view === 'list',
+    fetchItems: listCmsListeningParts,
+    matches: matchesTitle,
+    deleteItem: deleteCmsListeningPart,
+    labels: PART_LABELS,
+  });
   const totalQuestions = countCmsQuestions(blocks);
 
   const startNew = () => {
@@ -174,7 +130,15 @@ export default function ListeningBuilder() {
     setView('editor');
   };
 
-  const startEdit = (part) => {
+  // The list only carries a summary; the blocks are fetched when one is opened.
+  const startEdit = async (summary) => {
+    let part = summary;
+    try {
+      part = await getCmsListeningPart(summary.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not open the part');
+      return;
+    }
     setEditingPartId(part.id);
     setPartTitle(part.title || '');
     setAudioUrl(part.audioUrl || '');
@@ -230,11 +194,15 @@ export default function ListeningBuilder() {
         audioUrl,
         blocks: renumberCmsBlocks(blocks),
       };
+      setBlocks(payload.blocks);
+      const savedValue = { title: payload.title, audioUrl, blocks: payload.blocks };
       if (editingPartId) {
         await updateCmsListeningPart(editingPartId, payload);
+        guard.markSaved(savedValue);
         toast.success('Listening part updated successfully');
       } else {
         const created = await createCmsListeningPart(payload);
+        guard.markSaved(savedValue);
         setEditingPartId(created.id);
         toast.success('Listening part created successfully');
       }
@@ -242,17 +210,6 @@ export default function ListeningBuilder() {
       toast.error(err instanceof Error ? err.message : 'Could not save listening part');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this listening part?')) return;
-    try {
-      await deleteCmsListeningPart(id);
-      setParts((prev) => prev.filter((p) => p.id !== id));
-      toast.success('Listening part deleted');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not delete listening part');
     }
   };
 
@@ -335,7 +292,7 @@ export default function ListeningBuilder() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-[#71767d] font-semibold">
-                        {countCmsQuestions(p.blocks || [])} questions · {p.blocks?.length || 0} blocks
+                        {p.questionCount ?? 0} questions · {p.blockCount ?? 0} blocks
                       </td>
                       <td className="px-5 py-3.5">
                         {p.audioUrl ? (
@@ -420,13 +377,14 @@ export default function ListeningBuilder() {
   // ── EDITOR VIEW ──
   return (
     <div className="space-y-6">
+      <DraftBanner draft={guard.draft} onRestore={restoreDraft} onDiscard={guard.discardDraft} />
       {/* ── Editor Top Header ── */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
             type="button"
             className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0969da] hover:underline"
-            onClick={() => setView('list')}
+            onClick={backToList}
           >
             <ChevronLeft className="size-3.5" />
             <span>Back to Listening Parts</span>

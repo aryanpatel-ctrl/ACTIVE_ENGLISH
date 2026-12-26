@@ -25,7 +25,7 @@ export default function ContactForm() {
   }
 
   return (
-    <form action={formAction} className="space-y-4 text-xs">
+    <form action={formAction} className="relative space-y-4 text-xs">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <label htmlFor="name" className="text-[11px] font-semibold text-[#2C2B29]/60 uppercase tracking-wider">
@@ -127,6 +127,12 @@ export default function ContactForm() {
           required
           className="w-full rounded-lg border border-[#EAE4DC] bg-[#FAF7F2]/50 p-3 text-xs text-[#141312] placeholder:text-[#6E6A63]/60 focus:border-[#C86D3B] focus:ring-1 focus:ring-[#C86D3B] focus:outline-none"
         />
+      </div>
+
+      {/* Trap for bots: invisible to people, tempting to scripts that fill every field. */}
+      <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+        <label htmlFor="website">Leave this empty</label>
+        <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
 
       {state?.message && !state.ok ? (

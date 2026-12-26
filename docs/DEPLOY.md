@@ -49,6 +49,23 @@ SMTP_FROM="IeltsEdge <noreply@example.com>"
 
 If SMTP is unset, in-app notifications still work; password-reset and score emails are logged only.
 
+## Email (SMTP)
+
+The API sends mock-test notices, password-reset links and the website contact form by SMTP. Set these on the
+API server (never commit them):
+
+| Setting | Meaning |
+|---|---|
+| `SMTP_HOST`, `SMTP_PORT` | The provider's mail server (port 587 STARTTLS, or 465 for SSL). |
+| `SMTP_USER`, `SMTP_PASS` | The login. For Gmail use an app password, not the account password. |
+| `SMTP_FROM` | Sender shown on every email, for example `IeltsEdge <noreply@yourdomain>`. |
+| `CONTACT_TO` | The inbox that receives contact-form messages. |
+
+With `SMTP_HOST` unset the API only logs "mail skipped" (outside production it also logs the body, so a reset
+link can be read in development). Contact-form messages are always saved first (`contact_messages` table) and
+emailed second, so a mail outage loses nothing: rows with an empty `emailed_at` were saved but not delivered.
+The form allows 5 messages an hour per visitor and has a hidden field that drops simple bots.
+
 ## Environment — Web (`apps/web/.env`)
 
 ```bash
@@ -63,7 +80,7 @@ Browser calls this origin with `credentials: include`. CORS on the API must list
 2. Copy secrets into the API env (never commit `.env`)
 3. `npm ci && npm run build -w @ielts/shared && npm run db:deploy && npm run db:seed` (seed only on empty DBs)
 4. `npm test` (grading / CMS convert / mock overall)
-5. Start API, then web. Confirm `GET /api/health`
+5. Start API, then web. Confirm `GET /api/health/ready` (database, schema and build version)
 6. Smoke (all three roles):
    - Login as admin, faculty, student
    - Publish or archive a paper
@@ -137,8 +154,18 @@ push-to-main trigger: every main push that can reach production already runs it
 through the deploy workflow, and keeping both would collide on the shared
 concurrency group and cancel the deploy's own run.
 
-The `lint` job is `continue-on-error` until the 33 pre-existing react-hooks
-errors are cleared, so it reports without blocking a release.
+The `lint` job is blocking: the web app is at zero lint problems, and each remaining
+React 19 compiler-rule exception carries an `eslint-disable-next-line` naming the rule
+and the reason, so a new violation fails the pull request.
+
+## Splitting background work from requests (optional)
+
+By default one process answers requests and also runs the auto-submit worker, the overdue-attempt
+sweep and the daily clean-ups. If heavy traffic ever makes exams slow, run the same API image twice:
+one app with `PROCESS_ROLE=web` (requests only, scaled as needed) and one with `PROCESS_ROLE=worker`
+(background work, keep it at one or two replicas, and give it the same health probes). Every instance
+still schedules auto-submit jobs; only the `worker` takes them off the queue. Nothing needs changing
+while a single process is enough.
 
 ## Capacity
 
@@ -168,8 +195,10 @@ to a deploy) and `SENTRY_TRACES_SAMPLE_RATE` (defaults to `0`, i.e. errors only)
 
 ### Uptime and alerting
 
-`GET /api/health` returns `ok: false` when Postgres is unreachable, and reports
-Redis separately. It is throttle-exempt and excluded from request logs, so it is
+`GET /api/health` answers 503 with `ok: false` when Postgres is unreachable, and reports
+Redis separately. `GET /api/health/live` does no I/O (use it for a container liveness probe) and
+`GET /api/health/ready` checks the database (readiness). The `metrics` block is only returned
+when the request sends the `x-health-token` header matching the `HEALTH_TOKEN` env var. It is throttle-exempt and excluded from request logs, so it is
 safe to poll frequently.
 
 ```json

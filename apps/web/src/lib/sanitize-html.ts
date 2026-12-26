@@ -42,11 +42,21 @@ DOMPurify.addHook('afterSanitizeAttributes', (node: Element) => {
  * already and the exam JS binds to it.
  *
  */
+// The exam re-renders on every keystroke and the same passage text comes through here each time.
+// Cleaning is pure, so a given text is cleaned once and remembered (oldest forgotten past the cap).
+const MEMO_MAX = 500;
+const memo = new Map<string, string>();
+
 export function sanitizeHtml(html: unknown): string {
   if (html == null) return '';
   const input = String(html);
   if (!input) return '';
-  return DOMPurify.sanitize(input, CONFIG);
+  const hit = memo.get(input);
+  if (hit !== undefined) return hit;
+  const clean = DOMPurify.sanitize(input, CONFIG);
+  if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value as string);
+  memo.set(input, clean);
+  return clean;
 }
 
 export default sanitizeHtml;

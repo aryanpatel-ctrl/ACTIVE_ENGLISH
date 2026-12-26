@@ -38,6 +38,11 @@ const textBlankPayloadSchema = z.object({
       z.object({
         id: z.string(),
         correct_answers: z.array(z.string().min(1)).min(1),
+        /**
+         * Blanks sharing a label are an "IN ANY ORDER" set: each distinct
+         * correct answer earns one mark whichever of them it is typed in.
+         */
+        order_group: z.string().min(1).optional(),
       }),
     )
     .min(1),

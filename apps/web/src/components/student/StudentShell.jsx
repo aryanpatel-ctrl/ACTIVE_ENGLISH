@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -12,79 +12,26 @@ import {
   Headphones,
   Key,
   LayoutDashboard,
-  LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   PenLine,
   Search,
   Settings,
   Trophy,
   UserRound,
-  X,
 } from 'lucide-react';
 import { UserRole } from '@ielts/shared';
-import { fetchMe, getStoredAuth, logoutRequest } from '@/lib/auth-client';
+import { logoutRequest } from '@/lib/auth-client';
 import { cn } from '@/lib/cn';
 import { Skeleton } from '@/components/ui/skeleton';
 import StudentNotificationBell from '@/components/student/StudentNotificationBell';
-import { useSessionGuard } from '@/hooks/useSessionGuard';
+import { usePortalUser } from '@/hooks/usePortalUser';
 
 export default function StudentShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [user, setUser] = useState(() => {
-    if (typeof window === 'undefined') return null;
-    const stored = getStoredAuth();
-    return stored?.user && stored.user.role === UserRole.STUDENT ? stored.user : null;
-  });
-  // Always false for the first render. Seeding this from localStorage made the
-  // server emit the loading skeleton while the client emitted the full shell,
-  // which is the hydration mismatch React reported. The effect below flips it
-  // straight after mount, so the skeleton is still momentary.
-  const [ready, setReady] = useState(false);
+  const { user, ready } = usePortalUser(UserRole.STUDENT);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-
-  useSessionGuard({ enabled: ready });
-
-  useEffect(() => {
-    // Recovers what the initialiser used to do, but after hydration.
-    const stored = getStoredAuth();
-    if (stored?.user && stored.user.role === UserRole.STUDENT) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value; see above
-      setReady(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function boot() {
-      try {
-        const me = await fetchMe();
-        if (cancelled) return;
-        if (me.role !== UserRole.STUDENT) {
-          router.replace('/login');
-          return;
-        }
-        setUser(me);
-        setReady(true);
-      } catch (err) {
-        if (cancelled) return;
-        const stored = getStoredAuth();
-        if (!stored?.user || stored.user.role !== UserRole.STUDENT) {
-          await logoutRequest();
-          if (!cancelled) router.replace('/login');
-        }
-      }
-    }
-
-    boot();
-    return () => {
-      cancelled = true;
-    };
-  }, [router]);
 
   const handleLogout = async () => {
     await logoutRequest();

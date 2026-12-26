@@ -2,20 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, FileText, Trophy } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { ArrowRight } from 'lucide-react';
+import { BandTrendChart, SkillAveragesChart } from '@/components/charts/lazy';
 import { getStudentProgress, listStudentAssignments } from '@/lib/auth-client';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import DataTable from '@/components/ui/DataTable';
@@ -181,30 +170,7 @@ export default function StudentResults() {
         <div className="rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-2xs">
           <h2 className="text-xs font-semibold text-[#1f2328]">Skill Averages</h2>
           <div className="mt-3 h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={skillChart} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f1f2" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={11} tick={{ fill: '#71767d' }} />
-                <YAxis domain={[0, 9]} axisLine={false} tickLine={false} fontSize={10} tick={{ fill: '#71767d' }} />
-                <Tooltip
-                  formatter={(value, _name, item) =>
-                    item?.payload?.hasData
-                      ? [Number(value).toFixed(1), 'Average Band']
-                      : ['—', 'Average Band']
-                  }
-                  cursor={{ fill: '#f8f9fa' }}
-                  contentStyle={{
-                    borderRadius: '8px',
-                    border: '1px solid #e5e7eb',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                    color: '#1f2328',
-                    fontSize: '12px',
-                    fontWeight: 500,
-                  }}
-                />
-                <Bar dataKey="average" fill="#1f2328" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <SkillAveragesChart data={skillChart} variant="results" />
           </div>
         </div>
 
@@ -213,33 +179,7 @@ export default function StudentResults() {
           <h2 className="text-xs font-semibold text-[#1f2328]">Band Progression</h2>
           <div className="mt-3 h-48">
             {trendChart.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trendChart} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f1f2" />
-                  <XAxis dataKey="label" axisLine={false} tickLine={false} fontSize={10} tick={{ fill: '#71767d' }} />
-                  <YAxis domain={[0, 9]} axisLine={false} tickLine={false} fontSize={10} tick={{ fill: '#71767d' }} />
-                  <Tooltip
-                    formatter={(value) => [Number(value).toFixed(1), 'Band Score']}
-                    cursor={{ stroke: '#d8dce0' }}
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid #e5e7eb',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                      color: '#1f2328',
-                      fontSize: '12px',
-                      fontWeight: 500,
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="band"
-                    stroke="#1f2328"
-                    strokeWidth={2}
-                    dot={{ r: 3, fill: '#1f2328', strokeWidth: 0 }}
-                    activeDot={{ r: 4.5, fill: '#1f2328', stroke: '#fff', strokeWidth: 2 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <BandTrendChart data={trendChart} variant="results" />
             ) : (
               <div className="grid h-full place-items-center text-xs text-[#71767d]">
                 No scored history yet.
@@ -288,7 +228,7 @@ export default function StudentResults() {
                     ['Reading', row.readingBandScore],
                     ['Listening', row.listeningBandScore],
                     ['Writing', row.writingBandScore],
-                    ['Overall', row.overallBandScore],
+                    ['Est. overall', row.overallBandScore],
                   ].map(([label, value]) => (
                     <div key={label} className="rounded-lg border border-[#f0f1f2] bg-[#f8f9fa] px-3 py-2">
                       <p className="text-[10px] font-medium uppercase tracking-wider text-[#71767d]">

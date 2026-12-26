@@ -1,6 +1,5 @@
 import { Type } from 'class-transformer';
 import {
-  Allow,
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
@@ -8,69 +7,87 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUrl,
+  IsUUID,
+  Max,
+  MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
+import { IsCmsBlocks } from './is-cms-blocks';
+
+const WEB_URL = { protocols: ['http', 'https'] as string[], require_protocol: true, require_tld: false };
 
 export class CmsPassageDto {
   @IsString()
   @MinLength(1)
+  @MaxLength(300)
   title!: string;
 
   @IsString()
+  @MaxLength(300_000)
   htmlContent!: string;
 
   @IsArray()
-  @Allow()
+  @IsCmsBlocks()
   blocks!: unknown[];
 }
 
 export class CmsPublishPaperDto {
   @IsString()
   @MinLength(2)
+  @MaxLength(300)
   title!: string;
 
   /** Where the paper comes from — students filter on this first. */
   @IsOptional()
   @IsString()
   @MinLength(2)
+  @MaxLength(100)
   source?: string;
 
   /** Volume within that source: Cambridge 4, Cambridge 15. */
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(1000)
   sourceVolume?: number;
 
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(3)
-  @IsString({ each: true })
+  @IsUUID(undefined, { each: true })
   passageIds!: string[];
 }
 
 export class CmsListeningPartDto {
   @IsString()
   @MinLength(1)
+  @MaxLength(300)
   title!: string;
 
-  @IsString()
+  // Empty while the author has not uploaded the audio yet (a draft); otherwise a web URL.
+  @ValidateIf((part: CmsListeningPartDto) => part.audioUrl !== '')
+  @IsUrl(WEB_URL)
+  @MaxLength(2000)
   audioUrl!: string;
 
   @IsArray()
-  @Allow()
+  @IsCmsBlocks()
   blocks!: unknown[];
 }
 
 export class CmsPublishListeningPaperDto {
   @IsString()
   @MinLength(2)
+  @MaxLength(300)
   title!: string;
 
   @IsArray()
   @ArrayMinSize(4)
   @ArrayMaxSize(4)
-  @IsString({ each: true })
+  @IsUUID(undefined, { each: true })
   partIds!: string[];
 }
 
@@ -95,6 +112,7 @@ const WRITING_ESSAY_TYPES = [
 export class CmsWritingTaskDto {
   @IsString()
   @MinLength(1)
+  @MaxLength(300)
   title!: string;
 
   @IsIn(WRITING_TASK_TYPES)
@@ -109,27 +127,31 @@ export class CmsWritingTaskDto {
   essayType?: string;
 
   @IsString()
+  @MaxLength(100_000)
   promptHtml!: string;
 
   @IsOptional()
-  @IsString()
+  @IsUrl(WEB_URL)
+  @MaxLength(2000)
   chartImageUrl?: string;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(5000)
   minWordCount?: number;
 }
 
 export class CmsPublishWritingPaperDto {
   @IsString()
   @MinLength(2)
+  @MaxLength(300)
   title!: string;
 
-  @IsString()
+  @IsUUID()
   task1Id!: string;
 
-  @IsString()
+  @IsUUID()
   task2Id!: string;
 }

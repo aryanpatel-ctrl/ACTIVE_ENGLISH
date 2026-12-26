@@ -4,12 +4,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AiEvaluationStatus, Prisma } from '@prisma/client';
 import { OpenAiProvider } from './providers/openai.provider';
 import { GeminiProvider } from './providers/gemini.provider';
+import { ClaudeProvider } from './providers/claude.provider';
 import { MockAiProvider } from './providers/mock.provider';
 import {
   AiEvaluationInput,
-  AiEvaluationOutput,
   IAiProvider,
 } from './interfaces/ai-provider.interface';
+import { parseAiEvaluationOutput } from './ai-eval-output';
 
 @Injectable()
 export class AiEvalService {
@@ -21,6 +22,7 @@ export class AiEvalService {
     private readonly prisma: PrismaService,
     private readonly openAiProvider: OpenAiProvider,
     private readonly geminiProvider: GeminiProvider,
+    private readonly claudeProvider: ClaudeProvider,
     private readonly mockAiProvider: MockAiProvider,
   ) {
     const providerName = (
@@ -28,8 +30,12 @@ export class AiEvalService {
     ).toLowerCase();
     const hasGeminiKey = !!this.configService.get<string>('GEMINI_API_KEY');
     const hasOpenAiKey = !!this.configService.get<string>('OPENAI_API_KEY');
+    const hasClaudeKey = !!this.configService.get<string>('ANTHROPIC_API_KEY');
 
-    if ((providerName === 'gemini' || hasGeminiKey) && hasGeminiKey) {
+    if (providerName === 'claude' && hasClaudeKey) {
+      this.logger.log('AI Evaluation Engine: Using Anthropic Claude Provider.');
+      this.activeProvider = this.claudeProvider;
+    } else if ((providerName === 'gemini' || hasGeminiKey) && hasGeminiKey) {
       this.logger.log('AI Evaluation Engine: Using Google Gemini Provider.');
       this.activeProvider = this.geminiProvider;
     } else if (providerName === 'openai' && hasOpenAiKey) {
@@ -41,7 +47,27 @@ export class AiEvalService {
     }
   }
 
-  async evaluateSubmission(submissionId: string) {
+  private active = 0;
+  private readonly waiting: Array<() => void> = [];
+
+  /** At most a few evaluations run at once, so a burst of submissions cannot flood the AI service. */
+  private async withSlot<T>(work: () => Promise<T>): Promise<T> {
+    const limit = Number(this.configService.get<string>('AI_EVAL_CONCURRENCY')) || 3;
+    if (this.active >= limit) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    this.active += 1;
+    try {
+      return await work();
+    } finally {
+      this.active -= 1;
+      this.waiting.shift()?.();
+    }
+  }
+
+  evaluateSubmission(submissionId: string) {
+    return this.withSlot(() => this.runEvaluation(submissionId));
+  }
+
+  private async runEvaluation(submissionId: string) {
     const submission = await this.prisma.writingSubmission.findUnique({
       where: { id: submissionId },
       select: {
@@ -103,8 +129,10 @@ export class AiEvalService {
     const startTime = Date.now();
 
     try {
-      const { output, tokensUsed, modelUsed } =
-        await this.activeProvider.evaluateEssay(input);
+      const result = await this.activeProvider.evaluateEssay(input);
+      const { tokensUsed, modelUsed } = result;
+      // Never store a model reply as-is: check it and bring the bands into range.
+      const output = parseAiEvaluationOutput(result.output, submission.essayText.length);
 
       const latencyMs = Date.now() - startTime;
 
@@ -122,7 +150,7 @@ export class AiEvalService {
           weaknesses: output.weaknesses,
           annotations: JSON.parse(JSON.stringify(output.annotations)),
           rewrittenEssay: output.rewrittenEssay,
-          provider: modelUsed.includes('mock') ? 'mock' : 'openai',
+          provider: this.activeProvider.providerName,
           modelUsed,
           tokensUsed,
           latencyMs,

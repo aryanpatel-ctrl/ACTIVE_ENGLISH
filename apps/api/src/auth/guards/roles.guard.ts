@@ -18,8 +18,11 @@ export class RolesGuard implements CanActivate {
       context.getClass(),
     ]);
 
+    // Fail closed: a route behind RolesGuard that forgot @Roles used to be open
+    // to every signed-in user. Routes meant for any signed-in user should use
+    // JwtAuthGuard alone.
     if (!requiredRoles?.length) {
-      return true;
+      return false;
     }
 
     const request = context.switchToHttp().getRequest<{ user?: RequestUser }>();

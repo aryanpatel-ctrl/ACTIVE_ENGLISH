@@ -3,23 +3,36 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  PaperSkill,
-  PaperStatus,
-  Prisma,
-  QuestionSkill,
-  SectionType,
-  WritingTaskType,
-} from '@prisma/client';
-import { safeParseQuestionPayload } from '@ielts/shared';
+import { PaperSkill, PaperStatus, Prisma } from '@prisma/client';
+import { cmsBlocksToQuestions, findOverfullMultiSelect, type CmsBlock } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePaperDto } from './dto/create-paper.dto';
 import { UpdatePaperDto } from './dto/update-paper.dto';
-import { CreateSectionDto } from './dto/create-section.dto';
-import { CreateQuestionDto } from './dto/create-question.dto';
-import { AttachQuestionsDto } from './dto/attach-questions.dto';
-import { UpsertWritingPromptDto } from './dto/upsert-writing-prompt.dto';
 import { ListPapersQueryDto } from './dto/list-papers-query.dto';
+
+/**
+ * The parts of a question payload that decide what can be answered and how it is marked: the ids of
+ * its options, blanks, categories and bank items, the answer keys, and the answer slots. Wording is
+ * left out so that a corrected typo does not count as a change.
+ */
+function payloadFingerprint(payload: unknown): string {
+  const p = (payload && typeof payload === 'object' ? payload : {}) as Record<string, any>;
+  const ids = (list: unknown) => (Array.isArray(list) ? list.map((item) => String(item?.id ?? item)) : null);
+  return JSON.stringify([
+    p.primitive ?? null,
+    ids(p.options),
+    ids(p.categories),
+    ids(p.bank),
+    Array.isArray(p.blanks)
+      ? p.blanks.map((blank: any) => [String(blank?.id), blank?.correct_answers ?? blank?.correct_answer ?? null])
+      : null,
+    Array.isArray(p.items) ? p.items.map((item: any) => [String(item?.id), item?.correct_category_id ?? null]) : null,
+    p.correct_answer ?? null,
+    p.correct_answers ?? null,
+    p.answer_slots ?? null,
+    p.required_selections ?? null,
+  ]);
+}
 
 @Injectable()
 export class PapersService {
@@ -116,10 +129,33 @@ export class PapersService {
   }
 
   async update(id: string, dto: UpdatePaperDto, actorId: string) {
-    await this.getById(id);
+    const current = await this.getById(id);
+
+    // A paper's skill decides what its questions mean; once it has content, changing it would
+    // leave sections and questions of the wrong kind behind.
+    if (dto.skill && dto.skill !== current.skill) {
+      const hasContent =
+        current.sections.length + current.paperQuestions.length + (current.writingPrompts?.length ?? 0) > 0;
+      if (hasContent) {
+        throw new BadRequestException('The skill of a paper that already has content cannot be changed');
+      }
+    }
+
+    // Students who sat a paper keep results tied to it; pulling it back to draft is for papers
+    // nobody has attempted. Archive it instead.
+    if (dto.status === 'draft' && current.status !== 'draft') {
+      const attempts = await this.prisma.testAttempt.count({ where: { paperId: id } });
+      if (attempts > 0) {
+        throw new BadRequestException('This paper has been attempted, so it cannot go back to draft. Archive it instead');
+      }
+    }
 
     if (dto.status === 'published') {
       await this.assertPublishable(id);
+      // Putting an archived paper back on sale: its questions were stored when it was first
+      // published, but the exam is drawn from the live passage. Archiving is when a passage may be
+      // edited freely, so check they still agree.
+      if (current.status !== 'published') this.assertContentUnchangedSincePublish(current);
     }
 
     const paper = await this.prisma.paper.update({
@@ -143,166 +179,49 @@ export class PapersService {
     return paper;
   }
 
-  async addSection(paperId: string, dto: CreateSectionDto, actorId: string) {
-    const paper = await this.getById(paperId);
-    this.assertDraft(paper.status);
+  /**
+   * The passage or listening part behind each section must still produce the questions that were
+   * stored when the paper was published (same numbers, types and marks). If it does not, the exam
+   * would show one question and grade another.
+   */
+  private assertContentUnchangedSincePublish(paper: Awaited<ReturnType<PapersService['getById']>>) {
+    const changed = (section: { title: string | null }) =>
+      new BadRequestException(
+        `The content of "${section.title ?? 'a section'}" was changed after this paper was published (questions added, removed or retyped), so it cannot be put back on sale. Publish a new paper from the updated passage instead.`,
+      );
 
-    if (dto.sectionType === 'reading_passage' && !dto.passageText) {
-      throw new BadRequestException('passageText is required for reading_passage');
-    }
-    if (dto.sectionType === 'listening_audio' && !dto.audioUrl) {
-      throw new BadRequestException('audioUrl is required for listening_audio');
-    }
+    for (const section of paper.sections) {
+      const source = section.cmsPassage ?? section.cmsListeningPart;
+      if (!source) continue;
+      const stored = paper.paperQuestions.filter((row) => row.sectionId === section.id);
+      const start = stored.length ? Math.min(...stored.map((row) => row.orderIndex)) : 1;
 
-    const section = await this.prisma.section.create({
-      data: {
-        paperId,
-        sectionType: dto.sectionType as SectionType,
-        orderIndex: dto.orderIndex,
-        title: dto.title,
-        passageText: dto.passageText,
-        audioUrl: dto.audioUrl,
-        transcriptText: dto.transcriptText,
-        durationSeconds: dto.durationSeconds,
-      },
-    });
-
-    await this.prisma.auditLog.create({
-      data: {
-        actorId,
-        action: 'paper.section_add',
-        target: paperId,
-        metadata: { sectionId: section.id, sectionType: section.sectionType },
-      },
-    });
-
-    return section;
-  }
-
-  async createQuestion(dto: CreateQuestionDto, actorId: string) {
-    const parsed = safeParseQuestionPayload(dto.payload);
-    if (!parsed.success) {
-      throw new BadRequestException({
-        message: 'Invalid question payload',
-        issues: parsed.error.issues,
-      });
-    }
-
-    const question = await this.prisma.question.create({
-      data: {
-        skill: dto.skill as QuestionSkill,
-        questionType: dto.questionType,
-        payload: parsed.data as Prisma.InputJsonValue,
-        difficulty: dto.difficulty,
-        topicTags: dto.topicTags ?? [],
-        marks: dto.marks ?? 1,
-      },
-    });
-
-    await this.prisma.auditLog.create({
-      data: {
-        actorId,
-        action: 'question.create',
-        target: question.id,
-        metadata: {
-          skill: question.skill,
-          questionType: question.questionType,
-          primitive: parsed.data.primitive,
-        },
-      },
-    });
-
-    return question;
-  }
-
-  listQuestions(skill?: string) {
-    return this.prisma.question.findMany({
-      where: skill ? { skill: skill as QuestionSkill } : undefined,
-      orderBy: { createdAt: 'desc' },
-    });
-  }
-
-  async attachQuestions(paperId: string, dto: AttachQuestionsDto, actorId: string) {
-    const paper = await this.getById(paperId);
-    this.assertDraft(paper.status);
-
-    await this.prisma.$transaction([
-      this.prisma.paperQuestion.deleteMany({ where: { paperId } }),
-      this.prisma.paperQuestion.createMany({
-        data: dto.items.map((item) => ({
-          paperId,
-          questionId: item.questionId,
-          orderIndex: item.orderIndex,
-          sectionId: item.sectionId,
+      let mapped;
+      try {
+        mapped = cmsBlocksToQuestions((Array.isArray(source.blocks) ? source.blocks : []) as CmsBlock[], section.orderIndex, {
+          startNumber: start,
+        });
+      } catch {
+        throw changed(section);
+      }
+      const fingerprint = (rows: Array<{ number: number; type: string; marks: number; payload: unknown }>) =>
+        rows
+          .map((row) => `${row.number}:${row.type}:${row.marks}:${payloadFingerprint(row.payload)}`)
+          .sort()
+          .join('|');
+      const now = fingerprint(
+        mapped.map((q) => ({ number: q.number, type: String(q.questionType), marks: Number(q.marks), payload: q.payload })),
+      );
+      const then = fingerprint(
+        stored.map((row) => ({
+          number: row.orderIndex,
+          type: String(row.question.questionType),
+          marks: Number(row.question.marks),
+          payload: row.question.payload,
         })),
-      }),
-    ]);
-
-    await this.prisma.auditLog.create({
-      data: {
-        actorId,
-        action: 'paper.attach_questions',
-        target: paperId,
-        metadata: { count: dto.items.length },
-      },
-    });
-
-    return this.getById(paperId);
-  }
-
-  async upsertWritingPrompt(
-    paperId: string,
-    dto: UpsertWritingPromptDto,
-    actorId: string,
-  ) {
-    const paper = await this.getById(paperId);
-    this.assertDraft(paper.status);
-
-    if (
-      (paper.skill === 'writing_task1' && dto.taskType !== 'task1') ||
-      (paper.skill === 'writing_task2' && dto.taskType !== 'task2')
-    ) {
-      throw new BadRequestException('taskType must match paper skill');
-    }
-
-    const defaultMin = dto.taskType === 'task1' ? 150 : 250;
-    const prompt = await this.prisma.writingPrompt.upsert({
-      where: {
-        paperId_taskType: {
-          paperId,
-          taskType: dto.taskType as WritingTaskType,
-        },
-      },
-      create: {
-        paperId,
-        taskType: dto.taskType as WritingTaskType,
-        promptText: dto.promptText,
-        chartImageUrl: dto.chartImageUrl,
-        minWordCount: dto.minWordCount ?? defaultMin,
-      },
-      update: {
-        taskType: dto.taskType as WritingTaskType,
-        promptText: dto.promptText,
-        chartImageUrl: dto.chartImageUrl,
-        minWordCount: dto.minWordCount ?? defaultMin,
-      },
-    });
-
-    await this.prisma.auditLog.create({
-      data: {
-        actorId,
-        action: 'paper.writing_prompt_upsert',
-        target: paperId,
-        metadata: { taskType: prompt.taskType },
-      },
-    });
-
-    return prompt;
-  }
-
-  private assertDraft(status: PaperStatus) {
-    if (status !== 'draft') {
-      throw new BadRequestException('Only draft papers can be edited');
+      );
+      if (now !== then) throw changed(section);
+      if (findOverfullMultiSelect(source.blocks, start, section.cmsPassage?.htmlContent ?? '').length) throw changed(section);
     }
   }
 

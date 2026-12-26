@@ -1,3 +1,8 @@
+> **Status: original design document (written before the build).** The product that was built differs in places: media is on
+> **Cloudinary** (not S3 + CloudFront), the cloud deployment is **Azure Container Apps** with Postgres + Redis (see
+> `docs/DEPLOY.md` and `docs/AZURE_CONTAINER_APPS.md`), and Speaking is not in the product. For what is true today read
+> `docs/PROGRESS.md` and `docs/IMPROVEMENT_PLAN.md`.
+
 # IELTS Practice Platform — System Architecture & Workflow Document
 
 **Scale target:** 1,500 concurrent/registered users, 3 roles (Admin, Faculty, Student), 500 papers each for Reading / Listening / Writing.

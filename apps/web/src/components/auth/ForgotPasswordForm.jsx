@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { forgotPasswordRequest } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import SiteLogo from '@/components/ui/SiteLogo';
-import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export default function ForgotPasswordForm() {
   const [email, setEmail] = useState('');

@@ -19,6 +19,8 @@ Living status for the current product. Tick only what is **done and verified**.
 | Full mocks (R + L + W required to launch) | `[x]` |
 | Student dashboard / results / in-app + email notify | `[x]` / `[~]` email if SMTP is set |
 | Automated tests (grading / CMS convert / mock overall) | `[x]` `npm test` in `@ielts/shared` |
+| Exam survives a dropped connection (answers kept on the device, sent when it returns) | `[x]` 10-minute late-sync window, see `docs/IMPROVEMENT_PLAN.md` |
+| Contact form (emails `CONTACT_TO`) | `[x]` needs SMTP set |
 | Speaking | `[ ]` not in the product |
 | Self-registration | `[ ]` admin-provisioned only |
 
@@ -48,7 +50,6 @@ Living status for the current product. Tick only what is **done and verified**.
 - Persist CBT contrast/text-size per user
 - Hindi / i18n
 - Shared CBT chrome extracted to one shell
-- Unique “one live attempt per student+paper+mock” index
 
 See `docs/DEPLOY.md` for production env (RDS, Redis, Cloudinary, CORS, cookies, SMTP).
 
@@ -70,8 +71,11 @@ Converted so far:
 - `lib/initials.ts`
 - `lib/block-id.ts`
 - `lib/sanitize-html.ts`
+- `lib/server-clock.ts`, `lib/safe-link.ts`, `lib/exam-journal.ts`
+- `lib/exam-results.ts`, `lib/auth-client.ts` (the single API layer)
+- `components/student/student-utils.ts`
 
-Suggested order for the rest: the remaining `lib/` utilities (pure, no JSX),
-then `components/student/student-utils`, then leaf components, then the shells.
+Next: leaf components, then the shells. `auth-client.ts` parameters are typed by name (ids are strings,
+bodies are records); the response types are still `any`, to be tightened per endpoint with the shared Zod schemas.
 Convert a file only when it has tests, for the same reason the exam-shell merge
 waited for them.

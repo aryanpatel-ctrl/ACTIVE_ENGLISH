@@ -9,34 +9,16 @@ import {
   BookOpenCheck,
   CheckCircle2,
   Clock,
-  ExternalLink,
-  Eye,
-  FileCheck2,
   FileText,
   Headphones,
   Layers,
-  PenLine,
   Play,
-  RotateCcw,
-  Search,
   Sparkles,
   Target,
   TrendingUp,
   Trophy,
-  Zap,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { BandTrendChart, SkillAveragesChart } from '@/components/charts/lazy';
 import { getStudentProgress } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
@@ -127,7 +109,7 @@ export default function StudentDashboard() {
       },
       {
         key: 'score',
-        header: 'Overall Band',
+        header: 'Est. Overall Band',
         render: (row) =>
           row.overallBandScore != null ? (
             <span className="font-bold text-[#137333]">
@@ -337,7 +319,7 @@ export default function StudentDashboard() {
         <div className="rounded-xl border border-[#d2e3fc] bg-[#f8fbff] p-4 shadow-2xs hover:border-[#adc9f9] transition-all">
           <div className="flex items-center justify-between">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1967d2]">
-              Composite Band
+              Est. Overall Band
             </p>
             <span className="grid size-6 place-items-center rounded-md bg-[#e8f0fe] text-[#1967d2]">
               <Trophy className="size-3.5" />
@@ -442,31 +424,7 @@ export default function StudentDashboard() {
             <BarChart3 className="size-3.5 text-[#5f6368]" />
           </div>
           <div className="mt-3 h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={skillChart} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f1f2" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={11} tick={{ fill: '#5f6368' }} />
-                <YAxis domain={[0, 9]} axisLine={false} tickLine={false} fontSize={10} tick={{ fill: '#5f6368' }} />
-                <Tooltip
-                  formatter={(value, _name, item) =>
-                    item?.payload?.hasData
-                      ? [Number(value).toFixed(1), 'Average Band']
-                      : ['—', 'Average Band']
-                  }
-                  cursor={{ fill: '#f8f9fa' }}
-                  contentStyle={{
-                    borderRadius: '8px',
-                    border: '1px solid #dadce0',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                    color: '#1f2328',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                  }}
-                />
-                <ReferenceLine y={7.5} stroke="#1967d2" strokeDasharray="3 3" />
-                <Bar dataKey="average" fill="#1967d2" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <SkillAveragesChart data={skillChart} variant="dashboard" />
           </div>
         </div>
 
@@ -481,34 +439,7 @@ export default function StudentDashboard() {
           </div>
           <div className="mt-3 h-48">
             {trendChart.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trendChart} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f1f2" />
-                  <XAxis dataKey="label" axisLine={false} tickLine={false} fontSize={10} tick={{ fill: '#5f6368' }} />
-                  <YAxis domain={[0, 9]} axisLine={false} tickLine={false} fontSize={10} tick={{ fill: '#5f6368' }} />
-                  <Tooltip
-                    formatter={(value) => [Number(value).toFixed(1), 'Band Score']}
-                    cursor={{ stroke: '#dadce0' }}
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid #dadce0',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                      color: '#1f2328',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                    }}
-                  />
-                  <ReferenceLine y={7.5} stroke="#1967d2" strokeDasharray="3 3" />
-                  <Line
-                    type="monotone"
-                    dataKey="band"
-                    stroke="#1967d2"
-                    strokeWidth={2.2}
-                    dot={{ r: 3, fill: '#1967d2', strokeWidth: 0 }}
-                    activeDot={{ r: 4.5, fill: '#1967d2', stroke: '#fff', strokeWidth: 2 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <BandTrendChart data={trendChart} variant="dashboard" />
             ) : (
               <div className="grid h-full place-items-center text-xs text-[#5f6368]">
                 Complete practice or mock tests to view progression.

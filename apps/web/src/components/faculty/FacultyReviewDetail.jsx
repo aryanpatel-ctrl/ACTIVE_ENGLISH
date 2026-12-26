@@ -1,20 +1,16 @@
 'use client';
 
+import LateSyncNotice from '@/components/ui/LateSyncNotice';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   CheckCircle2,
-  Clock,
   Copy,
   FileText,
-  Info,
-  Layers,
-  PenLine,
   Sparkles,
   Trophy,
-  User,
 } from 'lucide-react';
 import {
   claimFacultySubmission,
@@ -222,6 +218,8 @@ export default function FacultyReviewDetail({ submissionId }) {
           <span>Back to Writing Queue</span>
         </Link>
 
+        <LateSyncNotice at={row.attemptLateSyncedAt} />
+
         {/* ── Candidate & Paper Metadata Card ── */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-2xs">
           <div className="flex items-center gap-3">
@@ -369,7 +367,7 @@ export default function FacultyReviewDetail({ submissionId }) {
               <div className="my-4 flex items-center justify-between rounded-xl border border-[#d2e3fc] bg-[#f8fbff] p-3.5">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#1967d2]">
-                    Calculated Overall Band
+                    Calculated Task Band
                   </p>
                   <p className="text-[11px] text-[#565b61]">
                     Average: {rawAverage.toFixed(2)} → IELTS Rounded:

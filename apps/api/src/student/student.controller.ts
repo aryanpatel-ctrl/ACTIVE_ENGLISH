@@ -2,11 +2,13 @@ import {
   Controller,
   Get,
   Param,
+  ParseEnumPipe,
   ParseUUIDPipe,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { PRACTICE_SKILLS } from '../common/query-enums';
 import { UserRole } from '@ielts/shared';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { RequestUser } from '../auth/decorators/current-user.decorator';
@@ -47,7 +49,7 @@ export class StudentController {
   @Get('practice/papers')
   listPracticePapers(
     @CurrentUser() user: RequestUser,
-    @Query('skill')
+    @Query('skill', new ParseEnumPipe(PRACTICE_SKILLS, { optional: true }))
     skill?: 'reading' | 'listening' | 'writing' | 'writing_task1' | 'writing_task2',
   ) {
     return this.studentService.listPracticePapers(user.id, skill);

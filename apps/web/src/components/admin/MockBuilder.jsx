@@ -1,5 +1,7 @@
 'use client';
 
+import { useLatestRequest } from '@/hooks/useLatestRequest';
+import { usePaperOptions } from '@/hooks/usePaperOptions';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,13 +27,13 @@ import {
   createMockTest,
   getMockReadiness,
   getMockTest,
+  getPaper,
+  cancelMockTest,
   launchMockTest,
   listPapers,
   listUsers,
   updateMockTest,
 } from '@/lib/auth-client';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
 const schema = z
@@ -44,6 +46,7 @@ const schema = z
     scheduledLaunchAt: z.string().optional(),
     availableUntil: z.string().optional(),
     audienceMode: z.enum(['all', 'selected']),
+    writingMarking: z.enum(['faculty', 'ai']),
   })
   .refine(
     (value) =>
@@ -93,14 +96,19 @@ function initials(name) {
 
 export default function MockBuilder({ mockId }) {
   const router = useRouter();
-  const [papers, setPapers] = useState([]);
+  const [paperSearch, setPaperSearch] = useState({ reading: '', listening: '', writing: '' });
   const [students, setStudents] = useState([]);
+  const [studentTotal, setStudentTotal] = useState(0);
+  const [studentPage, setStudentPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [studentSearch, setStudentSearch] = useState('');
   const [selectedStudents, setSelectedStudents] = useState([]);
   const [readiness, setReadiness] = useState(null);
   const [loading, setLoading] = useState(Boolean(mockId));
   const [launching, setLaunching] = useState(false);
   const [mockStatus, setMockStatus] = useState(mockId ? 'draft' : null);
+  const [started, setStarted] = useState(false);
+  const [hasAttempts, setHasAttempts] = useState(false);
 
   const form = useForm({
     resolver: zodResolver(schema),
@@ -113,25 +121,24 @@ export default function MockBuilder({ mockId }) {
       scheduledLaunchAt: '',
       availableUntil: '',
       audienceMode: 'all',
+      writingMarking: 'faculty',
     },
   });
 
   const formValues = useWatch({ control: form.control });
   const audienceMode = formValues?.audienceMode ?? 'all';
+  // Once the start time has passed (or anyone has sat a paper) the server only accepts new
+  // instructions and a later closing time, so the rest of the form is shown as fixed.
+  const frozen = Boolean(
+    mockId &&
+      mockStatus !== 'draft' &&
+      (mockStatus === 'live' || mockStatus === 'completed' || mockStatus === 'cancelled' || hasAttempts || started),
+  );
 
-  useEffect(() => {
-    Promise.all([
-      listPapers({ status: 'published', pageSize: 100 }),
-      listUsers({ role: 'student', status: 'active', pageSize: 50 }),
-    ])
-      .then(([paperResult, userResult]) => {
-        setPapers(Array.isArray(paperResult) ? paperResult : paperResult.items ?? []);
-        setStudents(Array.isArray(userResult) ? userResult : userResult.items ?? []);
-      })
-      .catch((err) =>
-        toast.error(err instanceof Error ? err.message : 'Could not load builder options'),
-      );
-  }, []);
+  const readingOptions = usePaperOptions('reading', paperSearch.reading, formValues?.readingPaperId);
+  const listeningOptions = usePaperOptions('listening', paperSearch.listening, formValues?.listeningPaperId);
+  const writingOptions = usePaperOptions('writing', paperSearch.writing, formValues?.writingPaperId);
+  const bySkill = { reading: readingOptions, listening: listeningOptions, writing: writingOptions };
 
   useEffect(() => {
     if (!mockId) return;
@@ -146,7 +153,10 @@ export default function MockBuilder({ mockId }) {
           scheduledLaunchAt: toLocalDateTime(mock.scheduledLaunchAt),
           availableUntil: toLocalDateTime(mock.availableUntil),
           audienceMode: mock.audienceMode ?? (mock.assignments?.length ? 'selected' : 'all'),
+          writingMarking: mock.writingMarking ?? 'faculty',
         });
+        setStarted(Boolean(mock.scheduledLaunchAt && new Date(mock.scheduledLaunchAt).getTime() <= Date.now()));
+        setHasAttempts(Boolean(mock._count?.testAttempts));
         setSelectedStudents(
           (mock.assignments ?? []).map((assignment) => assignment.studentId),
         );
@@ -159,31 +169,51 @@ export default function MockBuilder({ mockId }) {
       .finally(() => setLoading(false));
   }, [form, mockId]);
 
+  const beginStudentRequest = useLatestRequest();
   useEffect(() => {
     if (audienceMode !== 'selected') return;
     const timer = setTimeout(() => {
+      const request = beginStudentRequest();
       listUsers({
         role: 'student',
         status: 'active',
         search: studentSearch,
         pageSize: 50,
       })
-        .then((result) => setStudents(Array.isArray(result) ? result : result.items ?? []))
+        .then((result) => {
+          if (!request.isCurrent()) return;
+          const items = Array.isArray(result) ? result : result.items ?? [];
+          setStudents(items);
+          setStudentTotal(Array.isArray(result) ? items.length : result.total ?? items.length);
+          setStudentPage(1);
+        })
         .catch(() => {});
     }, studentSearch ? 250 : 0);
     return () => clearTimeout(timer);
-  }, [audienceMode, studentSearch]);
+  }, [audienceMode, beginStudentRequest, studentSearch]);
 
-  const bySkill = useMemo(
-    () =>
-      Object.fromEntries(
-        slots.map((slot) => [
-          slot.skill,
-          papers.filter((paper) => paper.skill === slot.skill && paper.status === 'published'),
-        ]),
-      ),
-    [papers],
-  );
+  async function loadMoreStudents() {
+    setLoadingMore(true);
+    try {
+      const result = await listUsers({
+        role: 'student',
+        status: 'active',
+        search: studentSearch,
+        pageSize: 50,
+        page: studentPage + 1,
+      });
+      const items = Array.isArray(result) ? result : result.items ?? [];
+      setStudents((curr) => {
+        const known = new Set(curr.map((student) => student.id));
+        return [...curr, ...items.filter((student) => !known.has(student.id))];
+      });
+      setStudentPage((page) => page + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not load more students');
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const submit = form.handleSubmit(async (values) => {
     if (values.audienceMode === 'selected' && !selectedStudents.length) {
@@ -191,7 +221,15 @@ export default function MockBuilder({ mockId }) {
       return;
     }
     try {
-      const payload = toPayload(values, selectedStudents);
+      // A mock that has started only accepts new instructions and a later closing time.
+      const payload = frozen
+        ? {
+            instructions: values.instructions,
+            availableUntil: values.availableUntil
+              ? new Date(values.availableUntil).toISOString()
+              : undefined,
+          }
+        : toPayload(values, selectedStudents);
       const saved = mockId
         ? await updateMockTest(mockId, payload)
         : await createMockTest(payload);
@@ -230,6 +268,26 @@ export default function MockBuilder({ mockId }) {
       toast.error(err instanceof Error ? err.message : 'Could not launch mock');
     } finally {
       setLaunching(false);
+    }
+  };
+
+  const canCancel = Boolean(mockId) && (mockStatus === 'scheduled' || mockStatus === 'live');
+  const handleCancel = async () => {
+    if (!canCancel) return;
+    if (
+      !window.confirm(
+        'Cancel this mock? Students will no longer see it, anything they have already sat is not released, and this cannot be undone.',
+      )
+    ) {
+      return;
+    }
+    try {
+      const cancelled = await cancelMockTest(mockId);
+      setMockStatus(cancelled.status);
+      setReadiness(await getMockReadiness(mockId));
+      toast.success('Mock cancelled.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not cancel the mock');
     }
   };
 
@@ -305,6 +363,7 @@ export default function MockBuilder({ mockId }) {
                 type="text"
                 placeholder="e.g. September Cambridge Full Mock 01"
                 className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                disabled={frozen}
                 {...form.register('title')}
               />
               {form.formState.errors.title && (
@@ -327,6 +386,18 @@ export default function MockBuilder({ mockId }) {
             </div>
           </div>
 
+          {frozen ? (
+            <div
+              data-testid="mock-frozen"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+            >
+              This mock has started, so its papers, students and start time are fixed. You can still
+              change the instructions and move the closing time later. To change anything else,
+              use &ldquo;Cancel this mock&rdquo; (on the right) and create a new one.
+            </div>
+          ) : null}
+
+          <fieldset disabled={frozen} className="m-0 min-w-0 space-y-6 border-0 p-0">
           {/* Paper Composition Card */}
           <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-4">
             <h2 className="text-sm font-bold text-[#1f2328] flex items-center gap-2">
@@ -340,7 +411,8 @@ export default function MockBuilder({ mockId }) {
             <div className="divide-y divide-[#f0f1f2]">
               {slots.map((slot, index) => {
                 const Icon = slot.icon;
-                const options = bySkill[slot.skill] ?? [];
+                const { items: options, total: optionTotal } = bySkill[slot.skill];
+                const searching = paperSearch[slot.skill];
                 const current = formValues?.[slot.field];
 
                 return (
@@ -356,20 +428,39 @@ export default function MockBuilder({ mockId }) {
                       <span className="text-xs font-bold text-[#1f2328]">{slot.label}</span>
                     </div>
 
-                    <select
-                      className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none disabled:opacity-50"
-                      disabled={!options.length}
-                      {...form.register(slot.field)}
-                    >
-                      <option value="">
-                        {options.length ? `Select published ${slot.label}…` : 'No published papers found'}
-                      </option>
-                      {options.map((paper) => (
-                        <option key={paper.id} value={paper.id}>
-                          {paper.title} ({paper.questionCount || 40} Qs)
+                    <div className="space-y-1.5">
+                      <input
+                        className="h-8 w-full rounded-lg border border-[#e5e7eb] bg-white px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                        placeholder={`Search ${slot.skill} papers by title…`}
+                        aria-label={`Search ${slot.label}`}
+                        value={paperSearch[slot.skill]}
+                        onChange={(e) =>
+                          setPaperSearch((curr) => ({ ...curr, [slot.skill]: e.target.value }))
+                        }
+                      />
+                      <select
+                        className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none disabled:opacity-50"
+                        disabled={!options.length}
+                        aria-label={slot.label}
+                        {...form.register(slot.field)}
+                      >
+                        <option value="">
+                          {options.length ? `Select published ${slot.label}…` : 'No published papers found'}
                         </option>
-                      ))}
-                    </select>
+                        {options.map((paper) => (
+                          <option key={paper.id} value={paper.id}>
+                            {paper.title} ({paper.questionCount || 40} Qs)
+                          </option>
+                        ))}
+                      </select>
+                      {optionTotal > options.length ? (
+                        <p className="text-[11px] text-[#71767d]">
+                          Showing {options.length} of {optionTotal} papers. Type in the box to narrow the list.
+                        </p>
+                      ) : searching && !options.length ? (
+                        <p className="text-[11px] text-[#71767d]">No paper matches that search.</p>
+                      ) : null}
+                    </div>
 
                     <div>
                       {current ? (
@@ -473,9 +564,50 @@ export default function MockBuilder({ mockId }) {
                 <div className="border-t border-[#f0f1f2] px-4 py-2.5 text-xs text-[#71767d] bg-[#fafafa] font-semibold">
                   {selectedStudents.length} candidate(s) selected
                 </div>
+                {students.length < studentTotal ? (
+                  <div className="border-t border-[#f0f1f2] px-4 py-2.5 text-center">
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-[#C86D3B] hover:underline disabled:opacity-50"
+                      disabled={loadingMore}
+                      onClick={loadMoreStudents}
+                    >
+                      {loadingMore ? 'Loading…' : `Show more (${students.length} of ${studentTotal} shown)`}
+                    </button>
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
+
+          {/* Who gives the Writing band */}
+          <div className="rounded-2xl border border-[#e5e7eb] bg-white p-6 shadow-2xs space-y-3">
+            <h2 className="text-sm font-bold text-[#1f2328]">Writing marking</h2>
+            <p className="text-xs text-[#71767d]">
+              Students see no result until every paper is marked, then get one email with their bands.
+              Reading and Listening are marked automatically from the answer key.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {[
+                ['faculty', 'Faculty mark it', 'The result is released after a teacher has scored every Writing task.'],
+                ['ai', 'AI marks it', 'The result is released when the AI evaluation finishes. The band is labelled AI-assessed, and a teacher can still overwrite it later.'],
+              ].map(([value, title, text]) => (
+                <label
+                  key={value}
+                  className={`cursor-pointer rounded-xl border p-3 text-xs ${
+                    (formValues?.writingMarking ?? 'faculty') === value
+                      ? 'border-[#1f2328] bg-[#fafafa]'
+                      : 'border-[#e5e7eb]'
+                  }`}
+                >
+                  <input type="radio" value={value} className="mr-2" {...form.register('writingMarking')} />
+                  <span className="font-semibold text-[#1f2328]">{title}</span>
+                  <span className="mt-1 block text-[#71767d]">{text}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          </fieldset>
         </div>
 
         {/* ── Sidebar: Timing & Launch Readiness ── */}
@@ -492,6 +624,7 @@ export default function MockBuilder({ mockId }) {
               <input
                 type="datetime-local"
                 className="h-10 w-full rounded-xl border border-[#d8dce0] bg-[#fafafa] px-3 text-xs text-[#1f2328] focus:border-[#C86D3B] focus:outline-none"
+                disabled={frozen}
                 {...form.register('scheduledLaunchAt')}
               />
             </div>
@@ -562,6 +695,21 @@ export default function MockBuilder({ mockId }) {
                     : 'Schedule / Launch Mock'}
               </span>
             </button>
+
+            {canCancel ? (
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-50 transition-colors"
+              >
+                <span>Cancel this mock</span>
+              </button>
+            ) : null}
+            {mockStatus === 'cancelled' ? (
+              <p data-testid="mock-cancelled" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                This mock was cancelled. Students no longer see it.
+              </p>
+            ) : null}
           </div>
         </div>
       </form>

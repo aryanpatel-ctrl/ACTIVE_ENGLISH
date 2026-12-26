@@ -211,9 +211,12 @@ export class AdminOverviewService {
   }) {
     const page = Math.max(1, query.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 30));
-    const action = query.action?.trim();
+    // A prefix match on the action name ("mock_test." lists every mock event); the index on
+    // (action, created_at) serves it, which "contains, any case" could not. Action names are
+    // lower-case, and % and _ are matched as the plain characters they are.
+    const action = query.action?.trim().toLowerCase();
     const where = action
-      ? { action: { contains: action, mode: 'insensitive' as const } }
+      ? { action: { startsWith: action.replace(/[\\%_]/g, '\\$&') } }
       : {};
 
     const [items, total] = await Promise.all([

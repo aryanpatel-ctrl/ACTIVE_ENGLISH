@@ -18,6 +18,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { AttemptsService } from './attempts.service';
 import { AutosaveAnswersDto } from './dto/autosave-answers.dto';
 import { AutosaveEssayDto } from './dto/autosave-essay.dto';
+import { LateSyncDto } from './dto/late-sync.dto';
 import { LogIntegrityEventDto } from './dto/log-integrity-event.dto';
 import { StartAttemptDto } from './dto/start-attempt.dto';
 
@@ -91,6 +92,17 @@ export class AttemptsController {
     @Body() dto: LogIntegrityEventDto,
   ) {
     return this.attemptsService.logIntegrityEvent(user.id, id, dto);
+  }
+
+  // Sent by the browser when the connection returns after the deadline (phase 2.3).
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post(':id/late-sync')
+  lateSync(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: LateSyncDto,
+  ) {
+    return this.attemptsService.lateSync(user.id, id, dto);
   }
 
   @Post(':id/submit')

@@ -47,6 +47,11 @@ export class CreateMockTestDto {
   @IsIn(['all', 'selected'])
   audienceMode!: AudienceMode;
 
+  /** Who gives the Writing band: faculty (default) or the AI evaluation. */
+  @IsOptional()
+  @IsIn(['faculty', 'ai'])
+  writingMarking?: 'faculty' | 'ai';
+
   @ValidateIf((value: CreateMockTestDto) => value.audienceMode === 'selected')
   @IsArray()
   @ArrayUnique()

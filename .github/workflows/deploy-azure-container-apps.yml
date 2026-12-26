@@ -16,9 +16,11 @@ permissions:
   contents: read
   id-token: write
 
+# Queue a newer push behind a deploy that is running; never cancel it half way (a cancelled
+# migration or half-rolled revision is worse than waiting a few minutes).
 concurrency:
   group: production-container-apps
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 # Only what the build jobs need. The per-environment names are passed as inputs
 # to deploy-aca-env.yml instead — a called workflow does not inherit this env.
@@ -65,6 +67,8 @@ jobs:
           context: .
           file: deploy/Dockerfile.api
           push: true
+          build-args: |
+            APP_VERSION=${{ env.IMAGE_TAG }}
           tags: ${{ steps.registry.outputs.login_server }}/ielts-api:${{ env.IMAGE_TAG }}
           cache-from: type=gha,scope=ielts-aca-api
           cache-to: type=gha,mode=max,scope=ielts-aca-api

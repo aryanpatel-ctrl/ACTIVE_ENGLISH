@@ -1,6 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
+import { questionTypesFor } from '@/components/admin/question-forms/question-types';
+import { useCmsList } from '@/hooks/useCmsList';
+import { useDraftGuard } from '@/hooks/useDraftGuard';
+import DraftBanner from '@/components/admin/DraftBanner';
 import dynamic from 'next/dynamic';
 import {
   ArrowDown,
@@ -18,27 +22,18 @@ import {
   Search,
   Trash2,
   X,
-  ListFilter,
-  CheckCircle2,
-  CheckSquare,
-  LayoutGrid,
-  FileQuestion,
-  AlignLeft,
-  Table as TableIcon,
 } from 'lucide-react';
 import {
   countCmsQuestions,
   defaultCmsBlockConfig,
-  renumberCmsBlocks,
   renumberCmsBlocksWithPassage,
 } from '@ielts/shared';
 import {
   createCmsPassage,
   deleteCmsPassage,
+  getCmsPassage,
   listCmsPassages,
   updateCmsPassage,
-  uploadCmsImage,
-
 } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
@@ -48,113 +43,22 @@ import 'react-quill-new/dist/quill.snow.css';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import { passageToHtml } from '@/components/exam/shell-helpers';
 import { nextBlockId } from '@/lib/block-id';
+import { QUILL_MODULES } from '@/lib/quill-modules';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false });
-const QUILL_MODULES = {
-  table: true,
-  toolbar: {
-    container: [
-      ['bold', 'italic', 'underline'],
-      [{ list: 'ordered' }, { list: 'bullet' }],
-      ['image', 'table'],
-      ['clean'],
-    ],
-    handlers: {
-      table: function () {
-        const tableModule = this.quill?.getModule?.('table');
-        if (tableModule) {
-          tableModule.insertTable(3, 3);
-        }
-      },
-      image: function () {
-        const input = document.createElement('input');
-        input.setAttribute('type', 'file');
-        input.setAttribute('accept', 'image/jpeg,image/png,image/webp,image/gif');
-        input.click();
 
-        input.onchange = async () => {
-          const file = input.files[0];
-          if (/^image\//.test(file.type)) {
-            toast.info('Uploading image...');
-            try {
-              const uploaded = await uploadCmsImage(file);
-              const range = this.quill.getSelection(true);
-              this.quill.insertEmbed(range.index, 'image', uploaded.url);
-              toast.success('Image uploaded');
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'Could not upload image');
-            }
-          }
-        };
-      },
-    },
-  },
+const QUESTION_TYPES = questionTypesFor('reading');
+
+const matchesTitle = (item, query) => item.title?.toLowerCase().includes(query);
+const PASSAGE_LABELS = {
+  load: 'Could not load passages',
+  delete: 'Could not delete passage',
+  confirm: 'Delete this passage?',
+  deleted: 'Passage deleted',
 };
-
-const QUESTION_TYPES = [
-  {
-    type: 'TrueFalseNotGiven',
-    label: 'True / False / Not Given',
-    desc: 'Factual statement verification based strictly on passage text',
-    icon: CheckCircle2,
-  },
-  {
-    type: 'YesNoNotGiven',
-    label: 'Yes / No / Not Given',
-    desc: 'Author opinion and claim identification',
-    icon: CheckCircle2,
-  },
-  {
-    type: 'MultipleChoice',
-    label: 'Multiple Choice (Single)',
-    desc: 'Select 1 correct option from A, B, C, or D',
-    icon: FileQuestion,
-  },
-  {
-    type: 'CheckboxMultipleChoice',
-    label: 'Checkbox Multiple Choice',
-    desc: 'Select TWO or THREE correct letters (e.g. Choose TWO from A–E)',
-    icon: CheckSquare,
-  },
-  {
-    type: 'MatchingTable',
-    label: 'Matching Features / People',
-    desc: 'Match statements to people, theories, or paragraph letters',
-    icon: LayoutGrid,
-  },
-  {
-    type: 'HeadingsList',
-    label: 'Matching Headings',
-    desc: 'Match Roman numeral headings (i–x) to paragraphs',
-    icon: ListFilter,
-  },
-  {
-    type: 'TableCompletion',
-    label: 'Table Completion',
-    desc: 'Structured spreadsheet table with embedded {{q1}} blanks',
-    icon: TableIcon,
-  },
-  {
-    type: 'FillInTheBlanks',
-    label: 'Fill In The Blanks (Notes)',
-    desc: 'Text or note completion using {{q1}}, {{q2}} placeholder blanks',
-    icon: AlignLeft,
-  },
-  {
-    type: 'DragAndDropSummary',
-    label: 'Drag & Drop Summary',
-    desc: 'Summary completion from a word bank of lettered tokens',
-    icon: LayoutGrid,
-  },
-];
 
 export default function ReadingBuilder() {
   const [view, setView] = useState('list');
-  const [passages, setPassages] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [editingPassageId, setEditingPassageId] = useState(null);
   const [passageTitle, setPassageTitle] = useState('');
   const [passageHtml, setPassageHtml] = useState('');
@@ -163,31 +67,42 @@ export default function ReadingBuilder() {
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const data = await listCmsPassages();
-      setPassages(Array.isArray(data) ? data : []);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load passages');
-    } finally {
-      setLoading(false);
-    }
+  const guard = useDraftGuard({
+    enabled: view === 'editor',
+    storageKey: `reading:${editingPassageId ?? 'new'}`,
+    value: { title: passageTitle, html: passageHtml, blocks },
+  });
+  const restoreDraft = () => {
+    const saved = guard.restoreDraft();
+    if (!saved) return;
+    setPassageTitle(saved.title ?? '');
+    setPassageHtml(saved.html ?? '');
+    setBlocks(Array.isArray(saved.blocks) ? saved.blocks : []);
+  };
+  const backToList = () => {
+    if (guard.confirmLeave()) setView('list');
   };
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch / prop sync, tracked for the exam-shell refactor
-    if (view === 'list') void load();
-  }, [view]);
-
-  const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return passages;
-    return passages.filter((p) => p.title?.toLowerCase().includes(q));
-  }, [passages, searchQuery]);
-
-  const totalPages = Math.ceil(filtered.length / rowsPerPage) || 1;
-  const paginated = filtered.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+  const {
+    items: passages,
+    loading,
+    searchQuery,
+    setSearchQuery,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginated,
+    totalPages,
+    filtered,
+    remove: handleDelete,
+  } = useCmsList({
+    active: view === 'list',
+    fetchItems: listCmsPassages,
+    matches: matchesTitle,
+    deleteItem: deleteCmsPassage,
+    labels: PASSAGE_LABELS,
+  });
   const totalQuestions = countCmsQuestions(blocks);
 
   const startNew = () => {
@@ -198,7 +113,15 @@ export default function ReadingBuilder() {
     setView('editor');
   };
 
-  const startEdit = (passage) => {
+  // The list only carries a summary; the text and blocks are fetched when one is opened.
+  const startEdit = async (summary) => {
+    let passage = summary;
+    try {
+      passage = await getCmsPassage(summary.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not open the passage');
+      return;
+    }
     setEditingPassageId(passage.id);
     setPassageTitle(passage.title || '');
     // Passages are stored as plain text with blank-line paragraph breaks;
@@ -269,11 +192,14 @@ export default function ReadingBuilder() {
         htmlContent: newHtml,
         blocks: newBlocks,
       };
+      const savedValue = { title: payload.title, html: newHtml, blocks: newBlocks };
       if (editingPassageId) {
         await updateCmsPassage(editingPassageId, payload);
+        guard.markSaved(savedValue);
         toast.success('Passage updated successfully');
       } else {
         const created = await createCmsPassage(payload);
+        guard.markSaved(savedValue);
         setEditingPassageId(created.id);
         toast.success('Passage created successfully');
       }
@@ -281,17 +207,6 @@ export default function ReadingBuilder() {
       toast.error(err instanceof Error ? err.message : 'Could not save passage');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this passage?')) return;
-    try {
-      await deleteCmsPassage(id);
-      setPassages((prev) => prev.filter((p) => p.id !== id));
-      toast.success('Passage deleted');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not delete passage');
     }
   };
 
@@ -374,7 +289,7 @@ export default function ReadingBuilder() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-[#71767d] font-semibold">
-                        {countCmsQuestions(p.blocks || [])} questions · {p.blocks?.length || 0} blocks
+                        {p.questionCount ?? 0} questions · {p.blockCount ?? 0} blocks
                       </td>
                       <td className="px-5 py-3.5 text-[#71767d]">
                         {p._count?.sections ? (
@@ -483,13 +398,14 @@ export default function ReadingBuilder() {
   // ── EDITOR VIEW ──
   return (
     <div className="space-y-6">
+      <DraftBanner draft={guard.draft} onRestore={restoreDraft} onDiscard={guard.discardDraft} />
       {/* ── Editor Top Header ── */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <button
             type="button"
             className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0969da] hover:underline"
-            onClick={() => setView('list')}
+            onClick={backToList}
           >
             <ChevronLeft className="size-3.5" />
             <span>Back to Passages</span>

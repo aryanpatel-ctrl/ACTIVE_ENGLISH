@@ -7,14 +7,40 @@ import {
 
 @Injectable()
 export class MockAiProvider implements IAiProvider {
+  readonly providerName = 'mock' as const;
   async evaluateEssay(input: AiEvaluationInput): Promise<{
     output: AiEvaluationOutput;
     tokensUsed: number;
     modelUsed: string;
   }> {
     const isTask1 = input.taskType === 'task1';
-    const wordCount = input.wordCount || input.essayText.split(/\s+/).length;
+    const essayText = (input.essayText || '').trim();
+    const wordCount = input.wordCount || essayText.split(/\s+/).filter(Boolean).length;
     const minWords = isTask1 ? 150 : 250;
+
+    // Empty or near-empty essays get Band 0
+    if (wordCount < 10) {
+      const output: AiEvaluationOutput = {
+        taskAchievement: 0,
+        coherenceCohesion: 0,
+        lexicalResource: 0,
+        grammarAccuracy: 0,
+        overallBand: 0,
+        generalFeedback: wordCount === 0
+          ? 'No essay was submitted. A response is required to receive a band score.'
+          : `Only ${wordCount} words submitted. A minimum of ${minWords} words is required for ${input.taskType.toUpperCase()}.`,
+        strengths: [],
+        weaknesses: [
+          wordCount === 0
+            ? 'No content submitted.'
+            : `Essay is far below the minimum word count (${wordCount}/${minWords} words).`,
+        ],
+        annotations: [],
+        rewrittenEssay: '',
+      };
+      return { output, tokensUsed: 0, modelUsed: 'mock-ielts-evaluator-v1' };
+    }
+
     const wordCountPenalty = wordCount < minWords ? -0.5 : 0;
 
     const baseScore = Math.min(

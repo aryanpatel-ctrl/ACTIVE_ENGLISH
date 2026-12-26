@@ -64,6 +64,14 @@ enum NotificationType {
   writing_reviewed
   mock_test_assigned
   general
+  mock_result_released
+  mock_reminder
+}
+
+// Who gives the Writing band of a mock: faculty (default) or the AI evaluation.
+enum WritingMarking {
+  faculty
+  ai
 }
 
 enum MockAudienceMode {
@@ -192,6 +200,7 @@ model RefreshToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([tokenHash])
   @@map("refresh_tokens")
 }
 
@@ -281,6 +290,8 @@ model Section {
 
   @@unique([paperId, orderIndex])
   @@index([paperId])
+  @@index([cmsPassageId])
+  @@index([cmsListeningPartId])
   @@map("sections")
 }
 
@@ -339,6 +350,7 @@ model WritingPrompt {
   cmsListeningPartId String?           @db.Uuid
 
   @@unique([paperId, taskType])
+  @@index([cmsWritingTaskId])
   @@map("writing_prompts")
 }
 
@@ -354,6 +366,10 @@ model MockTest {
   availableUntil    DateTime?        @map("available_until")
   status            MockTestStatus   @default(draft)
   audienceMode      MockAudienceMode @default(all) @map("audience_mode")
+  writingMarking    WritingMarking   @default(faculty) @map("writing_marking")
+  // Set once each reminder mail has gone out, so a restart never repeats it.
+  reminder24hSentAt DateTime?        @map("reminder_24h_sent_at")
+  reminder15mSentAt DateTime?        @map("reminder_15m_sent_at")
   createdAt         DateTime         @default(now()) @map("created_at")
   updatedAt         DateTime         @updatedAt @map("updated_at")
 
@@ -388,6 +404,8 @@ model TestAttempt {
   wordCount       Int?          @map("word_count")
   lastHeartbeatAt DateTime?     @map("last_heartbeat_at")
   submittedAt     DateTime?     @map("submitted_at")
+  // Set when answers captured offline were accepted after the deadline (see AttemptsService.lateSync).
+  lateSyncedAt    DateTime?     @map("late_synced_at")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
@@ -399,6 +417,7 @@ model TestAttempt {
   integrityEvents    AttemptIntegrityEvent[]
 
   @@index([studentId, paperId, status])
+  @@index([studentId, status, submittedAt])
   @@index([serverDeadline, status])
   @@index([mockTestId])
   @@map("test_attempts")
@@ -441,6 +460,7 @@ model WritingSubmission {
   @@index([status, assignedFacultyId])
   @@index([studentId, status])
   @@index([assignedFacultyId, status])
+  @@index([submittedAt])
   @@map("writing_submissions")
 }
 
@@ -479,7 +499,6 @@ model AiEvaluation {
 
   submission WritingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
 
-  @@index([submissionId])
   @@index([status])
   @@map("ai_evaluations")
 }
@@ -502,6 +521,7 @@ model WritingScore {
   reviewedBy User              @relation("WritingScoreReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
 
   @@index([reviewedById])
+  @@index([reviewedAt])
   @@map("writing_scores")
 }
 
@@ -550,6 +570,10 @@ model MockTestAssignment {
   writingBandScore    Decimal?             @map("writing_band_score") @db.Decimal(3, 1)
   overallBandScore    Decimal?             @map("overall_band_score") @db.Decimal(3, 1)
   writingReviewStatus WritingReviewStatus  @default(none) @map("writing_review_status")
+  // Who gave the Writing band that is stored: 'faculty' or 'ai'.
+  writingBandSource   String?              @map("writing_band_source")
+  // Until this is set the student sees no band and no answers for this mock. See MockReleaseService.
+  resultsReleasedAt   DateTime?            @map("results_released_at")
   submittedAt         DateTime?            @map("submitted_at")
   createdAt           DateTime             @default(now()) @map("created_at")
   updatedAt           DateTime             @updatedAt @map("updated_at")
@@ -562,4 +586,23 @@ model MockTestAssignment {
   @@index([studentId, status])
   @@index([mockTestId, writingReviewStatus])
   @@map("mock_test_assignments")
+}
+
+/// A message from the public contact form. Stored first, then emailed, so a mail failure loses nothing.
+model ContactMessage {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  company     String
+  email       String
+  phone       String
+  inquiryType String    @map("inquiry_type")
+  message     String    @db.Text
+  /// Hash of the sender's address (never the address itself), used only to limit repeat sends.
+  senderHash  String?   @map("sender_hash")
+  emailedAt   DateTime? @map("emailed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([senderHash, createdAt])
+  @@index([createdAt])
+  @@map("contact_messages")
 }

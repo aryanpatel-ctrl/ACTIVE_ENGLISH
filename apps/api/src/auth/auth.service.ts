@@ -27,6 +27,10 @@ import {
   refreshCookieOptions,
 } from './auth-cookies';
 
+// A real argon2 hash of a throwaway value, made once, used to spend the same time as a real check.
+let dummyHashPromise: Promise<string> | null = null;
+const dummyHash = () => (dummyHashPromise ??= argon2.hash('not-a-real-password'));
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -41,12 +45,11 @@ export class AuthService {
       where: { email: dto.email.toLowerCase() },
     });
 
-    if (!user || user.status !== 'active') {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const valid = await argon2.verify(user.passwordHash, dto.password);
-    if (!valid) {
+    // Always do one password-hash check, even for an unknown or deactivated account, so the
+    // response time does not reveal which accounts exist.
+    const active = !!user && user.status === 'active';
+    const valid = await argon2.verify(active ? user.passwordHash : await dummyHash(), dto.password);
+    if (!user || !active || !valid) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -79,10 +82,15 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    await this.prisma.refreshToken.update({
-      where: { id: stored.id },
+    // Rotate atomically: only the request that flips revokedAt from null wins, so two requests
+    // carrying the same token cannot both mint a new session.
+    const rotated = await this.prisma.refreshToken.updateMany({
+      where: { id: stored.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (rotated.count !== 1) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
 
     const tokens = await this.issueTokens(
       stored.user.id,

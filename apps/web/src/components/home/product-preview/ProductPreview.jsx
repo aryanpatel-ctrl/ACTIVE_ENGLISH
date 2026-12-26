@@ -3,11 +3,8 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
-  CheckCircle2,
   ChevronDown,
-  Layers,
   Send,
-  Sparkles,
 } from 'lucide-react';
 import SiteLogo from '@/components/ui/SiteLogo';
 import { cn } from '@/lib/cn';

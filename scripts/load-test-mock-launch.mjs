@@ -21,8 +21,8 @@ const args = Object.fromEntries(
 const BASE = args.url ?? 'http://127.0.0.1:4300';
 const STUDENTS = Number(args.students ?? 1500);
 const CONCURRENCY = Number(args.concurrency ?? 200);
-const PAPER_ID = args.paper ?? '00000000-0000-0000-0000-00000000c001';
-const MOCK_ID = args.mock ?? '00000000-0000-0000-0000-00000000d001';
+const PAPER_ID = args.paper ?? '00000000-0000-4000-8000-00000000c001';
+const MOCK_ID = args.mock ?? '00000000-0000-4000-8000-00000000d001';
 const QUESTION_ID = args.question ?? '0489be00-1464-4305-bc85-8a271e7fc370';
 const PASSWORD = 'LoadTest123!';
 // Minting sessions directly is how we measure the exam endpoints past the login

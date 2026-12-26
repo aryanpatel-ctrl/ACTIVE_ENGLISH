@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Quicksand:wght@600;700&display=swap");
-
 .ielts-cbt-app {
   --ielts-cbt-font: var(--font-dm-sans), "DM Sans", Arial, Helvetica, sans-serif;
   font-family: var(--ielts-cbt-font);

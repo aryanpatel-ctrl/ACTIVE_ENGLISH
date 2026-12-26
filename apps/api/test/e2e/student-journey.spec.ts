@@ -44,7 +44,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe('student journey: log in, sit a mock, see a band', () => {
+describe('student journey: log in, sit a mock, results released', () => {
   const client = () => new ApiClient(api.baseUrl);
 
   it('completes the whole path end to end', async () => {
@@ -116,21 +116,25 @@ describe('student journey: log in, sit a mock, see a band', () => {
     const submit = await http.post(`/api/attempts/${attempt.id}/submit`);
     expect(submit.status).toBe(201);
 
-    // 9 — the band is there, and the grading is right
+    // 9 — a paper sat on a mock shows the student no score; the marks are stored and right
     const result = await http.get(`/api/attempts/${attempt.id}`);
     expect(result.status).toBe(200);
-    const graded = result.body as {
+    const shown = result.body as {
       status: string;
-      rawScore: string | number;
-      maxScore: string | number;
-      bandScore: string | number | null;
+      resultsHidden: boolean;
+      rawScore: unknown;
+      bandScore: unknown;
     };
-    expect(graded.status).toBe('submitted');
-    expect(Number(graded.rawScore)).toBe(2);
-    expect(Number(graded.maxScore)).toBe(3);
-    expect(graded.bandScore).not.toBeNull();
+    expect(shown.status).toBe('submitted');
+    expect(shown.resultsHidden).toBe(true);
+    expect([shown.rawScore, shown.bandScore]).toEqual([null, null]);
+    const stored = await prisma.testAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    expect(Number(stored.rawScore)).toBe(2);
+    expect(Number(stored.maxScore)).toBe(3);
+    expect(stored.bandScore).not.toBeNull();
 
-    // 10 — and it surfaces on the student's own overview
+    // 10 — this mock has only a Reading paper, so its result was released as soon as it was
+    // marked, and it now surfaces on the student's own overview
     const overview = await http.get('/api/student/overview');
     expect(overview.status).toBe(200);
     expect(JSON.stringify(overview.body)).toContain(attempt.id);

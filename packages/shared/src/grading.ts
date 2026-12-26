@@ -1,6 +1,6 @@
 import { QuestionPrimitive } from './question-primitives';
 import type { QuestionPayload, StudentAnswer } from './question-payload';
-import { idsMatch, sameStringSet, textsMatch } from './answer-match';
+import { idsMatch, normalizeAnswerText, textsMatch } from './answer-match';
 
 export type GradeQuestionResult = {
   marksPossible: number;
@@ -39,6 +39,48 @@ function radioCorrect(
   if (selectedOpt && idsMatch(selectedOpt.id, expected)) return true;
   if (expectedOpt && idsMatch(expectedOpt.id, selected)) return true;
   return false;
+}
+
+/**
+ * Blanks that share an `order_group` ("IN ANY ORDER") are matched as a set: the
+ * student's answers are paired with the blanks so that as many blanks as
+ * possible are satisfied, each answer used once. Returns the ids of the blanks
+ * that got a matching answer. Groups are tiny (2-4), so a plain augmenting-path
+ * search is plenty.
+ */
+function anyOrderMatches(
+  blanks: ReadonlyArray<{ id: string; correct_answers: string[]; order_group?: string }>,
+  given: Record<string, string> | undefined,
+): Set<string> {
+  const matched = new Set<string>();
+  const groups = new Map<string, typeof blanks[number][]>();
+  for (const blank of blanks) {
+    if (!blank.order_group) continue;
+    groups.set(blank.order_group, [...(groups.get(blank.order_group) ?? []), blank]);
+  }
+  for (const members of groups.values()) {
+    // answers[i] may fill blank j when it matches that blank's accepted answers
+    const answers = members.map((blank) => given?.[blank.id]);
+    const fits = (answer: number, blank: number) => textsMatch(answers[answer], members[blank].correct_answers);
+    const blankOwner: number[] = members.map(() => -1); // blank index -> answer index
+    const place = (answer: number, seen: boolean[]): boolean => {
+      for (let blank = 0; blank < members.length; blank += 1) {
+        if (seen[blank] || !fits(answer, blank)) continue;
+        seen[blank] = true;
+        if (blankOwner[blank] === -1 || place(blankOwner[blank], seen)) {
+          blankOwner[blank] = answer;
+          return true;
+        }
+      }
+      return false;
+    };
+    for (let answer = 0; answer < members.length; answer += 1) place(answer, members.map(() => false));
+    // The tick belongs to the box the answer was typed in, so the results table stays truthful.
+    blankOwner.forEach((answer) => {
+      if (answer !== -1) matched.add(members[answer].id);
+    });
+  }
+  return matched;
 }
 
 /**
@@ -81,18 +123,38 @@ export function gradeQuestion(
               payload.correct_answers.length,
               1,
             );
-      const correct = sameStringSet(
-        answer.selected_option_ids ?? [],
-        payload.correct_answers,
-      );
+
+      // One mark per correct letter, as in the IELTS answer key (a "choose TWO"
+      // question is worth two marks, not one all-or-nothing). The exam screen
+      // stops a student picking more than `required_selections`, so only that
+      // many picks are counted here too; and a letter picked twice, or listed
+      // twice in the key, counts once.
+      const allowed = payload.required_selections || possible;
+      const picked: string[] = [];
+      for (const raw of answer.selected_option_ids ?? []) {
+        const id = normalizeAnswerText(raw);
+        if (id && !picked.includes(id)) picked.push(id);
+      }
+      const key = new Set(payload.correct_answers.map((c) => normalizeAnswerText(c)));
+      const hits = picked.slice(0, allowed).filter((id) => key.has(id)).length;
+      // When the question has fewer marks than correct letters ("choose TWO" worth ONE
+      // mark) the mark needs every correct letter; a partial pick earns nothing.
+      const marksAwarded =
+        possible < key.size ? (hits >= key.size ? possible : 0) : Math.min(hits, possible);
+
+      const slotIds = (
+        payload.answer_slots?.length ? payload.answer_slots : payload.correct_answers
+      ).map(String);
       return {
         marksPossible: possible,
-        marksAwarded: correct ? possible : 0,
-        isCorrect: correct,
-        slotResults: (payload.answer_slots?.length
-          ? payload.answer_slots
-          : payload.correct_answers
-        ).map((slotId) => ({ slotId: String(slotId), correct })),
+        marksAwarded,
+        isCorrect: marksAwarded === possible,
+        // The first N slots are the ones earned, so the results table shows
+        // "2 of 3" as two ticks and a cross instead of three crosses.
+        slotResults: slotIds.map((slotId, index) => ({
+          slotId,
+          correct: index < marksAwarded,
+        })),
       };
     }
 
@@ -100,9 +162,12 @@ export function gradeQuestion(
       if (answer.primitive !== QuestionPrimitive.TEXT_BLANK) {
         return emptyResult(payload.blanks.length);
       }
+      const inGroup = anyOrderMatches(payload.blanks, answer.blanks);
       const slotResults = payload.blanks.map((blank) => ({
         slotId: blank.id,
-        correct: textsMatch(answer.blanks?.[blank.id], blank.correct_answers),
+        correct: blank.order_group
+          ? inGroup.has(blank.id)
+          : textsMatch(answer.blanks?.[blank.id], blank.correct_answers),
       }));
       const marksAwarded = slotResults.filter((row) => row.correct).length;
       return {

@@ -2,7 +2,9 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   NotificationType,
@@ -14,11 +16,12 @@ import {
   WritingSubmissionStatus,
   WritingTaskType,
 } from '@prisma/client';
-import { averageIeltsBands } from '@ielts/shared';
+import { averageIeltsBands, roundIeltsBand, writingBandFromTasks } from '@ielts/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { ListWritingSubmissionsQueryDto, ScoreWritingDto } from './dto/score-writing.dto';
 import { AiEvalService } from '../ai-eval/ai-eval.service';
+import { MockReleaseService } from '../mock-tests/mock-release.service';
 
 function toNumber(value: Prisma.Decimal | number | null | undefined) {
   if (value == null) return null;
@@ -26,14 +29,6 @@ function toNumber(value: Prisma.Decimal | number | null | undefined) {
 }
 
 /** IELTS official-style rounding to nearest 0.5 (.25 → .5, .75 → next whole). */
-export function roundIeltsBand(average: number) {
-  const floored = Math.floor(average);
-  const fraction = average - floored;
-  if (fraction < 0.25) return floored;
-  if (fraction < 0.75) return floored + 0.5;
-  return floored + 1;
-}
-
 function countWords(text: string) {
   const trimmed = (text || '').trim();
   if (!trimmed) return 0;
@@ -61,10 +56,14 @@ function parseEssays(essayText: string | null, skill: PaperSkill): EssayMap {
 
 @Injectable()
 export class FacultyService {
+  private readonly logger = new Logger(FacultyService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly aiEval: AiEvalService,
+    // Optional so tests that build this service by hand keep working.
+    @Optional() private readonly release?: MockReleaseService,
   ) {}
 
   async overview(facultyId: string) {
@@ -277,12 +276,36 @@ export class FacultyService {
       throw new ForbiddenException('Another faculty member is reviewing this submission');
     }
 
-    const updated = await this.prisma.writingSubmission.update({
-      where: { id: submissionId },
+    // The checks above give friendly errors, but two reviewers can pass them at
+    // the same moment. The rule is enforced again, atomically, in the update
+    // itself: it only matches while the submission is still claimable by this
+    // reviewer, so exactly one concurrent claim wins.
+    const claimed = await this.prisma.writingSubmission.updateMany({
+      where: {
+        id: submissionId,
+        status: {
+          in: [WritingSubmissionStatus.pending, WritingSubmissionStatus.in_review],
+        },
+        OR: [
+          { assignedFacultyId: null },
+          { assignedFacultyId: facultyId },
+          { status: WritingSubmissionStatus.pending },
+        ],
+      },
       data: {
         assignedFacultyId: facultyId,
         status: WritingSubmissionStatus.in_review,
       },
+    });
+    if (claimed.count === 0) {
+      const current = await this.loadSubmission(submissionId);
+      if (current.status === WritingSubmissionStatus.reviewed) {
+        throw new BadRequestException('Submission is already reviewed');
+      }
+      throw new ForbiddenException('Another faculty member is reviewing this submission');
+    }
+    const updated = await this.prisma.writingSubmission.findUniqueOrThrow({
+      where: { id: submissionId },
       include: this.submissionInclude,
     });
 
@@ -311,6 +334,10 @@ export class FacultyService {
       throw new ForbiddenException('This submission is assigned to another faculty member');
     }
 
+    // A submission marked reviewed but missing its score (an inconsistent state)
+    // may be scored again; otherwise "already reviewed" is final.
+    const rescoreOrphan = row.status === WritingSubmissionStatus.reviewed && !row.score;
+
     const average =
       (dto.taskAchievement +
         dto.coherenceCohesion +
@@ -319,13 +346,37 @@ export class FacultyService {
       4;
     const bandScore = roundIeltsBand(average);
 
+    let mockOwner: { mockTestId: string; studentId: string } | null = null;
     const result = await this.prisma.$transaction(async (tx) => {
-      const submission = await tx.writingSubmission.update({
-        where: { id: submissionId },
+      // Re-check inside the transaction, atomically: a double-clicked Score (or
+      // two reviewers) can both pass the checks above, but only one update can
+      // match, and the other rolls back before it scores, notifies or audits.
+      const claimed = await tx.writingSubmission.updateMany({
+        where: {
+          id: submissionId,
+          // Only the row's own columns here: after waiting for the other
+          // transaction's lock Postgres re-checks them against the committed
+          // row, but a relation filter would still see the old snapshot.
+          ...(rescoreOrphan ? {} : { status: { not: WritingSubmissionStatus.reviewed } }),
+          OR: [{ assignedFacultyId: null }, { assignedFacultyId: facultyId }],
+        },
         data: {
           assignedFacultyId: facultyId,
           status: WritingSubmissionStatus.reviewed,
         },
+      });
+      if (claimed.count === 0) {
+        const current = await tx.writingSubmission.findUniqueOrThrow({
+          where: { id: submissionId },
+          select: { status: true, assignedFacultyId: true },
+        });
+        if (current.assignedFacultyId && current.assignedFacultyId !== facultyId) {
+          throw new ForbiddenException('This submission is assigned to another faculty member');
+        }
+        throw new BadRequestException('Submission already reviewed');
+      }
+      const submission = await tx.writingSubmission.findUniqueOrThrow({
+        where: { id: submissionId },
       });
 
       const score = await tx.writingScore.upsert({
@@ -354,7 +405,14 @@ export class FacultyService {
       });
 
       await this.applyAttemptBand(tx, submission.attemptId);
-      await this.notifyStudent(tx, submission, bandScore);
+      // A mock's Writing result is announced once, with the rest of the mock, when it is released
+      // (MockReleaseService), not part by part as faculty score.
+      const owner = await tx.testAttempt.findUniqueOrThrow({
+        where: { id: submission.attemptId },
+        select: { mockTestId: true, studentId: true },
+      });
+      mockOwner = owner.mockTestId ? { mockTestId: owner.mockTestId, studentId: owner.studentId } : null;
+      if (!mockOwner) await this.notifyStudent(tx, submission, bandScore);
 
       await tx.auditLog.create({
         data: {
@@ -375,11 +433,20 @@ export class FacultyService {
     const fresh = await this.loadSubmission(submissionId);
     const studentEmail = fresh.student.email;
     const part = fresh.taskType === WritingTaskType.task2 ? 'Part 2' : 'Part 1';
-    void this.mail.send({
-      to: studentEmail,
-      subject: `Writing ${part} reviewed — Band ${bandScore.toFixed(1)}`,
-      text: `Your Writing ${part} has been reviewed. Band ${bandScore.toFixed(1)}. Open results: ${(process.env.WEB_APP_URL ?? 'http://localhost:3000')}/student/results`,
-    });
+    const owner = mockOwner as { mockTestId: string; studentId: string } | null;
+    if (owner) {
+      if (this.release) {
+        await this.release.evaluateForStudent(owner.mockTestId, owner.studentId).catch((err) =>
+          this.logger.error('Release check failed', err instanceof Error ? err.stack : undefined),
+        );
+      }
+    } else {
+      void this.mail.send({
+        to: studentEmail,
+        subject: `Writing ${part} reviewed — Band ${bandScore.toFixed(1)}`,
+        text: `Your Writing ${part} has been reviewed. Band ${bandScore.toFixed(1)}. Open results: ${(process.env.WEB_APP_URL ?? 'http://localhost:3000')}/student/results`,
+      });
+    }
     return {
       ...this.serializeSubmission(fresh, true),
       savedBandScore: toNumber(result.bandScore),
@@ -387,11 +454,19 @@ export class FacultyService {
   }
 
   /**
-   * Called when a writing attempt is finalized — creates task submissions and
-   * auto-assigns the least-loaded active faculty member.
+   * Called inside the transaction that finalizes a writing attempt: creates the
+   * task submissions and auto-assigns the least-loaded active faculty member.
+   * Database writes only, so they commit or roll back together with the attempt
+   * closing — a student can never see "submitted" while faculty received nothing.
+   * Reviewer notifications, email and AI evaluation are sent afterwards by
+   * `notifyReviewers`, once the transaction has committed.
    */
-  async createSubmissionsForAttempt(attemptId: string) {
-    const attempt = await this.prisma.testAttempt.findUnique({
+  async createSubmissionsForAttempt(
+    attemptId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db = tx ?? this.prisma;
+    const attempt = await db.testAttempt.findUnique({
       where: { id: attemptId },
       include: {
         paper: {
@@ -409,7 +484,7 @@ export class FacultyService {
     }
 
     const essays = parseEssays(attempt.essayText, attempt.paper.skill);
-    const facultyId = await this.pickFacultyId();
+    const facultyId = await this.pickFacultyId(db);
 
     const taskTypes: WritingTaskType[] =
       attempt.paper.skill === PaperSkill.writing
@@ -428,7 +503,7 @@ export class FacultyService {
       const essayText = essays[key] || '';
       const wordCount = countWords(essayText);
 
-      const row = await this.prisma.writingSubmission.upsert({
+      const row = await db.writingSubmission.upsert({
         where: {
           attemptId_taskType: { attemptId, taskType },
         },
@@ -450,46 +525,10 @@ export class FacultyService {
         },
       });
       created.push(row);
-
-      // Trigger AI Evaluation in background
-      this.aiEval.evaluateSubmission(row.id).catch((err) => {
-        /* error logged inside AiEvalService */
-      });
-
-      if (facultyId) {
-        try {
-          const facultyUser = await this.prisma.user.findUnique({
-            where: { id: facultyId },
-            select: { email: true, fullName: true },
-          });
-          if (facultyUser) {
-            const part = taskType === WritingTaskType.task2 ? 'Part 2' : 'Part 1';
-            await this.prisma.notification.create({
-              data: {
-                userId: facultyId,
-                type: NotificationType.general,
-                title: 'New writing review assigned',
-                message: `Writing ${part} submission from student is ready for your review.`,
-                linkUrl: `/faculty/reviews/${row.id}`,
-                metadata: { submissionId: row.id, attemptId, taskType },
-              },
-            });
-
-            const appUrl = process.env.WEB_APP_URL ?? 'http://localhost:3000';
-            await this.mail.send({
-              to: facultyUser.email,
-              subject: `Writing submission assigned for review: ${part}`,
-              text: `Hi ${facultyUser.fullName},\n\nA new Writing ${part} submission is assigned to you for review.\n\nGrade essay here:\n${appUrl}/faculty/reviews/${row.id}\n`,
-            });
-          }
-        } catch (err) {
-          // Non-blocking notification error
-        }
-      }
     }
 
     if (attempt.mockTestId) {
-      await this.prisma.mockTestAssignment.updateMany({
+      await db.mockTestAssignment.updateMany({
         where: {
           mockTestId: attempt.mockTestId,
           studentId: attempt.studentId,
@@ -504,14 +543,71 @@ export class FacultyService {
     return created;
   }
 
-  private async pickFacultyId(): Promise<string | null> {
-    const faculty = await this.prisma.user.findMany({
+  /**
+   * Best-effort follow-ups for freshly created submissions: kick off the AI
+   * evaluation and tell the assigned reviewer. Call after the creating
+   * transaction has committed; failures here never undo a submission.
+   */
+  async notifyReviewers(
+    submissions: Array<{
+      id: string;
+      attemptId: string;
+      taskType: WritingTaskType;
+      assignedFacultyId: string | null;
+    }>,
+  ) {
+    for (const row of submissions) {
+      // Trigger AI Evaluation in background
+      this.aiEval.evaluateSubmission(row.id).catch(() => {
+        /* error logged inside AiEvalService */
+      });
+
+      const facultyId = row.assignedFacultyId;
+      if (!facultyId) continue;
+      try {
+        const facultyUser = await this.prisma.user.findUnique({
+          where: { id: facultyId },
+          select: { email: true, fullName: true },
+        });
+        if (!facultyUser) continue;
+        const part = row.taskType === WritingTaskType.task2 ? 'Part 2' : 'Part 1';
+        await this.prisma.notification.create({
+          data: {
+            userId: facultyId,
+            type: NotificationType.general,
+            title: 'New writing review assigned',
+            message: `Writing ${part} submission from student is ready for your review.`,
+            linkUrl: `/faculty/reviews/${row.id}`,
+            metadata: {
+              submissionId: row.id,
+              attemptId: row.attemptId,
+              taskType: row.taskType,
+            },
+          },
+        });
+
+        const appUrl = process.env.WEB_APP_URL ?? 'http://localhost:3000';
+        await this.mail.send({
+          to: facultyUser.email,
+          subject: `Writing submission assigned for review: ${part}`,
+          text: `Hi ${facultyUser.fullName},\n\nA new Writing ${part} submission is assigned to you for review.\n\nGrade essay here:\n${appUrl}/faculty/reviews/${row.id}\n`,
+        });
+      } catch {
+        // Non-blocking notification error
+      }
+    }
+  }
+
+  private async pickFacultyId(
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<string | null> {
+    const faculty = await db.user.findMany({
       where: { role: UserRole.faculty, status: UserStatus.active },
       select: { id: true },
     });
     if (!faculty.length) return null;
 
-    const open = await this.prisma.writingSubmission.groupBy({
+    const open = await db.writingSubmission.groupBy({
       by: ['assignedFacultyId'],
       where: {
         assignedFacultyId: { in: faculty.map((f) => f.id) },
@@ -528,39 +624,39 @@ export class FacultyService {
     return faculty[0]?.id ?? null;
   }
 
+  /**
+   * The official Writing band of an attempt: Task 1 counts one third and Task 2 two thirds
+   * (a score out of 3 plus a score out of 6), and it is only written once faculty has reviewed
+   * every task. An AI estimate is shown to the student as an estimate, never as this band.
+   */
   private async applyAttemptBand(
     tx: Prisma.TransactionClient,
     attemptId: string,
   ) {
     const siblings = await tx.writingSubmission.findMany({
       where: { attemptId },
-      include: { score: true, aiEvaluation: true },
+      include: { score: true },
     });
     if (!siblings.length) return;
 
-    const validBands = siblings
-      .map((s) => {
-        if (s.score?.bandScore != null) return toNumber(s.score.bandScore);
-        if (
-          s.aiEvaluation?.overallBand != null &&
-          s.aiEvaluation.status === 'completed'
-        ) {
-          return toNumber(s.aiEvaluation.overallBand);
-        }
-        return null;
-      })
-      .filter((b): b is number => b != null);
-
-    if (!validBands.length) return;
-
-    const writingBand = roundIeltsBand(
-      validBands.reduce((sum, b) => sum + b, 0) / validBands.length,
+    const allReviewed = siblings.every(
+      (s) => s.status === WritingSubmissionStatus.reviewed && s.score?.bandScore != null,
     );
 
-    const attempt = await tx.testAttempt.update({
-      where: { id: attemptId },
-      data: { bandScore: writingBand },
-    });
+    const writingBand = allReviewed
+      ? writingBandFromTasks(
+          siblings.map((s) => ({ taskType: s.taskType, band: toNumber(s.score!.bandScore) as number })),
+        )
+      : null;
+
+    if (writingBand != null) {
+      await tx.testAttempt.update({
+        where: { id: attemptId },
+        data: { bandScore: writingBand },
+      });
+    }
+
+    const attempt = await tx.testAttempt.findUniqueOrThrow({ where: { id: attemptId } });
 
     if (attempt.mockTestId) {
       const assignment = await tx.mockTestAssignment.findUnique({
@@ -589,25 +685,25 @@ export class FacultyService {
       const listeningDone = !mock.listeningPaperId || nextListening != null;
       const writingConfigured = Boolean(mock.writingPaperId);
 
-      const allReviewed = !siblings.some(
-        (s) => s.status !== WritingSubmissionStatus.reviewed || !s.score,
-      );
-
       const data: Prisma.MockTestAssignmentUpdateInput = {
-        writingBandScore: writingBand,
         writingReviewStatus: allReviewed
           ? WritingReviewStatus.completed
           : WritingReviewStatus.pending,
       };
 
-      if (writingConfigured && readingDone && listeningDone) {
-        const allBands = [nextReading, nextListening, writingBand].filter(
-          (score): score is number => score != null,
-        );
-        if (allBands.length) {
-          data.overallBandScore = averageIeltsBands(allBands);
-        }
-        if (allReviewed) {
+      // After a result has been released the stored band is changed only by the release service,
+      // which compares it with the new one, tells the student ("updated") and records it. Writing it
+      // here first made that comparison see no change, so the student was never told.
+      if (writingBand != null && assignment.resultsReleasedAt == null) {
+        data.writingBandScore = writingBand;
+        data.writingBandSource = 'faculty';
+        if (writingConfigured && readingDone && listeningDone) {
+          const allBands = [nextReading, nextListening, writingBand].filter(
+            (score): score is number => score != null,
+          );
+          if (allBands.length) {
+            data.overallBandScore = averageIeltsBands(allBands);
+          }
           data.status = 'completed';
           data.submittedAt = assignment.submittedAt ?? new Date();
         }
@@ -652,6 +748,7 @@ export class FacultyService {
       select: {
         id: true,
         mockTestId: true,
+        lateSyncedAt: true,
         paper: {
           select: {
             id: true,
@@ -730,6 +827,8 @@ export class FacultyService {
         skill: row.attempt.paper.skill,
       },
       mockTestId: row.attempt.mockTestId,
+      // Set when the essay was written offline and reached the server after the deadline.
+      attemptLateSyncedAt: row.attempt.lateSyncedAt ?? null,
       prompt: prompt
         ? {
             taskType: prompt.taskType,

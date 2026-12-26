@@ -6,6 +6,8 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { RolesGuard } from './guards/roles.guard';
+import { UserSessionCache } from './user-session-cache';
+import { RefreshTokenPurgeService } from './refresh-token-purge.service';
 import { SessionEventsService } from './session-events.service';
 
 @Module({
@@ -23,7 +25,7 @@ import { SessionEventsService } from './session-events.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, RolesGuard, SessionEventsService],
+  providers: [AuthService, JwtStrategy, RolesGuard, SessionEventsService, RefreshTokenPurgeService, UserSessionCache],
   exports: [AuthService, JwtModule, RolesGuard, SessionEventsService],
 })
 export class AuthModule {}

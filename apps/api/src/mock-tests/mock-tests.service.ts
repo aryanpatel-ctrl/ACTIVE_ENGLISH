@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   MockAssignmentStatus,
@@ -10,6 +11,8 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { MockReleaseService } from './mock-release.service';
+import { hasRealAiProvider, mockAiBandsAllowed } from '../ai-eval/ai-provider-config';
 import { MailService } from '../mail/mail.service';
 import {
   AudienceMode,
@@ -41,11 +44,27 @@ export type ReadinessBlocker = {
   slot?: SlotField;
 };
 
+const MAIL_CONCURRENCY = 5;
+
+/** Runs `fn` over `items`, never more than `limit` at a time. */
+async function mapWithConcurrency<T>(items: T[], limit: number, fn: (item: T) => Promise<unknown>) {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      await fn(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
 @Injectable()
 export class MockTestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    // Optional so tests that build this service by hand keep working.
+    @Optional() private readonly release?: MockReleaseService,
   ) {}
 
   async list(query: ListMockTestsQueryDto) {
@@ -111,7 +130,7 @@ export class MockTestsService {
             select: { id: true, fullName: true, email: true },
           },
           assignments: { select: { studentId: true } },
-          _count: { select: { assignments: true } },
+          _count: { select: { assignments: true, testAttempts: true } },
         },
       }),
       this.prisma.mockTestAssignment.groupBy({
@@ -144,6 +163,7 @@ export class MockTestsService {
         scheduledLaunchAt: true,
         availableUntil: true,
         audienceMode: true,
+        writingMarking: true,
         readingPaper: { select: paperSummarySelect },
         listeningPaper: { select: paperSummarySelect },
         writingPaper: { select: paperSummarySelect },
@@ -175,18 +195,23 @@ export class MockTestsService {
         studentId: true,
         status: true,
         paper: { select: { skill: true } },
-        _count: {
-          select: {
-            integrityEvents: true,
-          },
-        },
-        integrityEvents: {
-          where: { eventType: { in: ['visibility_hidden', 'window_blur'] } },
-          select: { id: true },
-        },
       },
       orderBy: { startedAt: 'desc' },
     });
+
+    // Counted in the database: loading every leave event row for a class of
+    // students made this page slow for no reason.
+    const leaveRows = await this.prisma.attemptIntegrityEvent.groupBy({
+      by: ['attemptId'],
+      where: {
+        attempt: { mockTestId: id },
+        eventType: { in: ['visibility_hidden', 'window_blur'] },
+      },
+      _count: { _all: true },
+    });
+    const leavesByAttempt = new Map(
+      leaveRows.map((row) => [row.attemptId, row._count._all]),
+    );
 
     const toNumber = (value: Prisma.Decimal | number | null | undefined) =>
       value == null ? null : Number(value);
@@ -202,7 +227,7 @@ export class MockTestsService {
           ? {
               id: row.id,
               status: row.status,
-              leaveCount: row.integrityEvents.length,
+              leaveCount: leavesByAttempt.get(row.id) ?? 0,
             }
           : null;
       return {
@@ -217,6 +242,8 @@ export class MockTestsService {
         writingBandScore: toNumber(assignment.writingBandScore),
         overallBandScore: toNumber(assignment.overallBandScore),
         writingReviewStatus: assignment.writingReviewStatus,
+        writingBandSource: assignment.writingBandSource,
+        resultsReleasedAt: assignment.resultsReleasedAt,
         submittedAt: assignment.submittedAt,
         attempts: {
           reading: summarize(bySkill('reading')),
@@ -225,7 +252,7 @@ export class MockTestsService {
         },
         integrity: {
           leaveCount: studentAttempts.reduce(
-            (sum, row) => sum + row.integrityEvents.length,
+            (sum, row) => sum + (leavesByAttempt.get(row.id) ?? 0),
             0,
           ),
         },
@@ -289,6 +316,10 @@ export class MockTestsService {
         averageWriting,
         pendingWritingReviews,
         writingReviewsCompleted,
+        resultsReleased: students.filter((student) => student.resultsReleasedAt != null).length,
+        awaitingRelease: students.filter(
+          (student) => student.resultsReleasedAt == null && student.status !== 'not_started',
+        ).length,
         completionRate:
           assigned === 0 ? 0 : Math.round((completed / assigned) * 100),
         attemptRate:
@@ -312,7 +343,44 @@ export class MockTestsService {
     };
   }
 
+  /**
+   * A start time that has already gone by is not a schedule: the mock would open the moment it is
+   * launched, which is a different thing and should be chosen by launching it. Unchanged values are
+   * left alone so an old mock can still have its other details edited.
+   */
+  private assertFutureSchedule(
+    dto: { scheduledLaunchAt?: string | null; availableUntil?: string | null },
+    existing?: { scheduledLaunchAt: Date | null; availableUntil: Date | null },
+  ) {
+    const graceMs = 60_000;
+    const changed = (next: string | null | undefined, current: Date | null | undefined) =>
+      next != null && (current == null || new Date(next).getTime() !== current.getTime());
+    if (
+      changed(dto.scheduledLaunchAt, existing?.scheduledLaunchAt) &&
+      new Date(dto.scheduledLaunchAt as string).getTime() < Date.now() - graceMs
+    ) {
+      throw new BadRequestException('The start time must be in the future.');
+    }
+    if (
+      changed(dto.availableUntil, existing?.availableUntil) &&
+      new Date(dto.availableUntil as string).getTime() <= Date.now()
+    ) {
+      throw new BadRequestException('The closing time must be in the future.');
+    }
+  }
+
+  /** Refuses AI marking when no AI evaluator is configured (outside development). */
+  private assertAiMarkingPossible(writingMarking: string | undefined) {
+    if (writingMarking === 'ai' && !hasRealAiProvider() && !mockAiBandsAllowed()) {
+      throw new BadRequestException(
+        'AI marking needs an AI provider. Set GEMINI_API_KEY (or OPENAI_API_KEY with AI_PROVIDER=openai) first, or let faculty mark Writing.',
+      );
+    }
+  }
+
   async create(dto: CreateMockTestDto, actorId: string) {
+    this.assertFutureSchedule(dto);
+    this.assertAiMarkingPossible(dto.writingMarking);
     return this.prisma.$transaction(async (tx) => {
       await this.validatePapers(tx, dto);
       const studentIds = await this.resolveAudience(
@@ -337,6 +405,7 @@ export class MockTestsService {
           createdById: actorId,
           status: 'draft',
           audienceMode: dto.audienceMode,
+          writingMarking: dto.writingMarking,
           assignments: studentIds.length
             ? {
                 createMany: {
@@ -361,24 +430,52 @@ export class MockTestsService {
         },
       });
 
-      if (studentIds.length > 0) {
-        await this.notifyAssignedStudents(mockTest.id, mockTest.title);
-      }
-
+      // Students are told when the mock is launched or scheduled, not while it is a draft.
       return mockTest;
     });
   }
 
   async update(id: string, dto: UpdateMockTestDto, actorId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const { mockTest, addedStudentIds } = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.mockTest.findUnique({ where: { id } });
       if (!existing) {
         throw new NotFoundException('Mock test not found');
       }
-      if (existing.status !== 'draft' && existing.status !== 'scheduled') {
-        throw new BadRequestException(
-          'Only draft or scheduled mock tests can be updated',
-        );
+      if (existing.status === 'completed' || existing.status === 'cancelled') {
+        throw new BadRequestException('A finished or cancelled mock test cannot be changed');
+      }
+      // Once the start time has passed, or anyone has sat a paper, the papers, the students and the
+      // times are fixed: changing them under people who are sitting it would be unfair. Only the
+      // instructions and a later closing time may change. ("Scheduled" never turns into "live" by
+      // itself, so the start time is what counts, not the status.)
+      const startedAlready =
+        existing.status === 'live' ||
+        (existing.scheduledLaunchAt != null && existing.scheduledLaunchAt.getTime() <= Date.now());
+      const frozen =
+        existing.status !== 'draft' &&
+        (startedAlready || (await tx.testAttempt.count({ where: { mockTestId: id } })) > 0);
+      if (frozen) {
+        const allowed = new Set(['instructions', 'availableUntil']);
+        const refused = Object.entries(dto)
+          .filter(([key, value]) => value !== undefined && !allowed.has(key))
+          .map(([key]) => key);
+        if (refused.length) {
+          throw new BadRequestException(
+            `This mock has started, so ${refused.join(', ')} can no longer be changed. Only the instructions and a later closing time can. Cancel it to start again.`,
+          );
+        }
+        if (
+          dto.availableUntil &&
+          (new Date(dto.availableUntil).getTime() <= Date.now() ||
+            (existing.availableUntil != null &&
+              new Date(dto.availableUntil).getTime() < existing.availableUntil.getTime()))
+        ) {
+          throw new BadRequestException('The closing time can only be moved later, and must be in the future.');
+        }
+      }
+      this.assertFutureSchedule(dto, existing);
+      if (dto.writingMarking !== undefined && dto.writingMarking !== existing.writingMarking) {
+        this.assertAiMarkingPossible(dto.writingMarking);
       }
 
       await this.validatePapers(tx, dto);
@@ -387,6 +484,34 @@ export class MockTestsService {
       const studentIds = audienceMode
         ? await this.resolveAudience(tx, audienceMode, dto.studentIds)
         : undefined;
+
+      const launchAt =
+        dto.scheduledLaunchAt === undefined ? existing.scheduledLaunchAt : dto.scheduledLaunchAt;
+      if (dto.status === 'scheduled' && !launchAt) {
+        throw new BadRequestException('A scheduled mock test needs a launch time');
+      }
+
+      // Only the students who joined or left are touched, so the assignment (and the link each
+      // student was already sent) of everyone who stays is unchanged.
+      let addedStudentIds: string[] = [];
+      if (studentIds) {
+        const current = await tx.mockTestAssignment.findMany({
+          where: { mockTestId: id },
+          select: { studentId: true },
+        });
+        const currentIds = new Set(current.map((row) => row.studentId));
+        const wanted = new Set(studentIds);
+        const removed = [...currentIds].filter((studentId) => !wanted.has(studentId));
+        addedStudentIds = studentIds.filter((studentId) => !currentIds.has(studentId));
+        if (removed.length) {
+          await tx.mockTestAssignment.deleteMany({ where: { mockTestId: id, studentId: { in: removed } } });
+        }
+        if (addedStudentIds.length) {
+          await tx.mockTestAssignment.createMany({
+            data: addedStudentIds.map((studentId) => ({ mockTestId: id, studentId })),
+          });
+        }
+      }
 
       const mockTest = await tx.mockTest.update({
         where: { id },
@@ -409,24 +534,22 @@ export class MockTestsService {
                 ? null
                 : new Date(dto.availableUntil),
           status: dto.status as MockTestStatus | undefined,
+          writingMarking: dto.writingMarking,
           audienceMode,
-          ...(studentIds
-            ? {
-                assignments: {
-                  deleteMany: {},
-                  ...(studentIds.length
-                    ? {
-                        createMany: {
-                          data: studentIds.map((studentId) => ({ studentId })),
-                        },
-                      }
-                    : {}),
-                },
-              }
-            : {}),
         },
         include: { _count: { select: { assignments: true } } },
       });
+
+      // Scheduling goes through the same checks as launching.
+      if (dto.status === 'scheduled') {
+        const readiness = await this.readiness(id, tx);
+        if (!readiness.ready) {
+          throw new BadRequestException({
+            message: 'Mock test is not ready to be scheduled',
+            blockers: readiness.blockers,
+          });
+        }
+      }
 
       await tx.auditLog.create({
         data: {
@@ -441,16 +564,52 @@ export class MockTestsService {
         },
       });
 
-      if (studentIds && studentIds.length > 0) {
-        await this.notifyAssignedStudents(mockTest.id, mockTest.title);
-      }
-
-      return mockTest;
+      return { mockTest, addedStudentIds };
     });
+
+    // After the commit, so the lookup sees the new assignments. A draft is not announced.
+    if (mockTest.status !== 'draft' && addedStudentIds.length > 0) {
+      await this.notifyAssignedStudents(mockTest.id, mockTest.title);
+    }
+    return mockTest;
   }
 
-  async readiness(id: string) {
-    const mockTest = await this.prisma.mockTest.findUnique({
+  /**
+   * "Release now": gives every student who has at least one band their result without waiting for
+   * the rest of the marking (for example a Writing task still with faculty). Whatever is missing is
+   * shown as not given and there is no overall band. Audited per student.
+   */
+  async releaseNow(id: string) {
+    const mock = await this.prisma.mockTest.findUnique({ where: { id }, select: { id: true, status: true } });
+    if (!mock) throw new NotFoundException('Mock test not found');
+    if (mock.status === 'draft' || mock.status === 'cancelled') {
+      throw new BadRequestException('This mock has no results to release.');
+    }
+    const rows = await this.prisma.mockTestAssignment.findMany({
+      where: { mockTestId: id, resultsReleasedAt: null, status: { not: 'not_started' } },
+      select: { id: true },
+    });
+    let released = 0;
+    for (const row of rows) {
+      if ((await this.release?.evaluate(row.id, { force: true })) === 'released') released += 1;
+    }
+    return { released, waiting: rows.length - released };
+  }
+
+  /** Mails a student their released result again. */
+  async resendResult(id: string, assignmentId: string) {
+    const row = await this.prisma.mockTestAssignment.findFirst({
+      where: { id: assignmentId, mockTestId: id },
+      select: { id: true },
+    });
+    if (!row) throw new NotFoundException('Assignment not found');
+    const sent = (await this.release?.resend(assignmentId)) ?? false;
+    if (!sent) throw new BadRequestException('This result has not been released yet.');
+    return { sent: true };
+  }
+
+  async readiness(id: string, db: Prisma.TransactionClient | PrismaService = this.prisma) {
+    const mockTest = await db.mockTest.findUnique({
       where: { id },
       include: {
         readingPaper: { select: paperSummarySelect },
@@ -576,19 +735,35 @@ export class MockTestsService {
     return mockTest;
   }
 
+  /**
+   * Tells each assigned student about the mock, once: a student who already has this mock's
+   * notification is skipped, so launching a scheduled mock again or editing the audience never
+   * announces it twice.
+   */
   private async notifyAssignedStudents(mockTestId: string, title: string) {
     const mockTest = await this.prisma.mockTest.findUnique({
       where: { id: mockTestId },
       select: { scheduledLaunchAt: true, availableUntil: true },
     });
 
-    const assignments = await this.prisma.mockTestAssignment.findMany({
-      where: { mockTestId },
-      include: {
-        student: { select: { id: true, email: true, fullName: true } },
-      },
-    });
-    if (!assignments.length) return;
+    const [assignments, already] = await Promise.all([
+      this.prisma.mockTestAssignment.findMany({
+        where: { mockTestId },
+        include: {
+          student: { select: { id: true, email: true, fullName: true } },
+        },
+      }),
+      this.prisma.notification.findMany({
+        where: {
+          type: NotificationType.mock_test_assigned,
+          metadata: { path: ['mockTestId'], equals: mockTestId },
+        },
+        select: { userId: true },
+      }),
+    ]);
+    const notified = new Set(already.map((row) => row.userId));
+    const fresh = assignments.filter((row) => !notified.has(row.student.id));
+    if (!fresh.length) return;
 
     const appUrl =
       process.env.WEB_APP_URL ?? 'http://localhost:3000';
@@ -602,7 +777,7 @@ export class MockTestsService {
     }
 
     await this.prisma.notification.createMany({
-      data: assignments.map((row) => ({
+      data: fresh.map((row) => ({
         userId: row.student.id,
         type: NotificationType.mock_test_assigned,
         title: 'Mock test assigned',
@@ -612,18 +787,43 @@ export class MockTestsService {
       })),
     });
 
-    await Promise.all(
-      assignments.map((row) =>
-        this.mail.send({
-          to: row.student.email,
-          subject: `Mock test assigned: ${title}`,
-          text: `Hi ${row.student.fullName},\n\n${title} has been assigned to you.${timeDetails}\n\nAccess your mock test portal here:\n${appUrl}/student/mocks/${row.id}\n`,
-        }),
-      ),
+    // A few at a time: a whole cohort at once is a burst the mail server throttles or refuses.
+    await mapWithConcurrency(fresh, MAIL_CONCURRENCY, (row) =>
+      this.mail.send({
+        to: row.student.email,
+        subject: `Mock test assigned: ${title}`,
+        text: `Hi ${row.student.fullName},\n\n${title} has been assigned to you.${timeDetails}\n\nAccess your mock test portal here:\n${appUrl}/student/mocks/${row.id}\n`,
+      }),
     );
   }
 
   async cancel(id: string, actorId: string) {
+    const cancelled = await this.cancelInTransaction(id, actorId);
+    await this.notifyCancelled(cancelled.id, cancelled.title);
+    return cancelled;
+  }
+
+  /** Students who were told about a mock are told it is off (in the app; no email for a cancellation). */
+  private async notifyCancelled(mockTestId: string, title: string) {
+    const rows = await this.prisma.mockTestAssignment.findMany({
+      where: { mockTestId, student: { status: 'active' } },
+      select: { studentId: true },
+    });
+    if (!rows.length) return;
+    await this.prisma.notification
+      .createMany({
+        data: rows.map((row) => ({
+          userId: row.studentId,
+          type: 'general' as const,
+          title: 'Mock cancelled',
+          message: `"${title}" has been cancelled. You do not need to sit it, and no result will be released.`,
+          linkUrl: '/student/mocks',
+        })),
+      })
+      .catch(() => undefined);
+  }
+
+  private async cancelInTransaction(id: string, actorId: string) {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.mockTest.findUnique({ where: { id } });
       if (!existing) {

@@ -7,7 +7,7 @@ export const siteConfig = {
   url: 'https://ieltsedge.in',
   email: 'info@ieltsedge.in',
   phone: '+91 97257 52663',
-  logo: '/logo-black.png',
+  logo: '/logo-black.webp',
   social: {
     facebook: 'https://facebook.com',
     instagram: 'https://instagram.com',

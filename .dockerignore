@@ -15,3 +15,12 @@ audio
 *.dump
 *.log
 .DS_Store
+# Not needed to build any image
+docs
+db
+scripts
+plan.md
+apps/web/.next-e2e
+apps/web/playwright-report
+apps/web/test-results
+apps/*/test

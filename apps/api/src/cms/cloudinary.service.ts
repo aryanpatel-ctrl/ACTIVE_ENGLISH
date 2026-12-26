@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
+import { sniffAudio, sniffImage } from './file-sniff';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const ALLOWED_AUDIO_TYPES = new Set(['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/aac', 'video/mp4']);
@@ -35,7 +36,6 @@ export class CloudinaryService {
   }
 
   uploadImage(file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
-    this.assertConfigured();
     if (!file?.buffer?.length) {
       throw new BadRequestException('Choose an image to upload');
     }
@@ -45,6 +45,11 @@ export class CloudinaryService {
     if (file.size > MAX_BYTES) {
       throw new BadRequestException('Image must be 8 MB or smaller');
     }
+    // The claimed type is the sender's word; the first bytes say what the file is.
+    if (!sniffImage(file.buffer)) {
+      throw new BadRequestException('This file is not a valid image (JPG, PNG, WEBP or GIF)');
+    }
+    this.assertConfigured();
 
     return new Promise<{ url: string; publicId: string }>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
@@ -70,7 +75,6 @@ export class CloudinaryService {
   }
 
   uploadAudio(file: { buffer: Buffer; mimetype: string; originalname: string; size: number }) {
-    this.assertConfigured();
     if (!file?.buffer?.length) {
       throw new BadRequestException('Choose an audio file to upload');
     }
@@ -80,6 +84,10 @@ export class CloudinaryService {
     if (file.size > MAX_AUDIO_BYTES) {
       throw new BadRequestException('Audio must be 40 MB or smaller');
     }
+    if (!sniffAudio(file.buffer)) {
+      throw new BadRequestException('This file is not a valid audio file (MP3, WAV, OGG, M4A or AAC)');
+    }
+    this.assertConfigured();
 
     return new Promise<{ url: string; publicId: string }>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(

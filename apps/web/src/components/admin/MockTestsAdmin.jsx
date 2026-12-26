@@ -1,5 +1,6 @@
 'use client';
 
+import { useLatestRequest } from '@/hooks/useLatestRequest';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -44,18 +45,21 @@ export default function MockTestsAdmin() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
 
+  const beginRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const request = beginRequest();
     setLoading(true);
     try {
       const result = await listMockTests({ status, search, page, pageSize: 12 });
+      if (!request.isCurrent()) return; // a newer search has started; this answer is for old input
       setItems(result.items ?? []);
       setMeta(result);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load mock tests');
+      if (request.isCurrent()) toast.error(err instanceof Error ? err.message : 'Could not load mock tests');
     } finally {
-      setLoading(false);
+      if (request.isCurrent()) setLoading(false);
     }
-  }, [page, search, status]);
+  }, [beginRequest, page, search, status]);
 
   useEffect(() => {
     const timer = setTimeout(load, search ? 250 : 0);

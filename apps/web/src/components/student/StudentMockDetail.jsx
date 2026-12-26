@@ -1,13 +1,45 @@
 'use client';
 
+import { useVisibleInterval } from '@/hooks/useVisibleInterval';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, BookOpenCheck, Clock, Headphones, PenLine, Play } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { getStudentAssignment, startAttempt } from '@/lib/auth-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { formatBand, getMockWindow, mockBadge } from './student-utils';
+
+/** The papers of a mock, in the order they are sat. */
+const SECTION_ORDER = [
+  {
+    key: 'listening',
+    label: 'Listening',
+    timing: 'about 30 minutes',
+    rules: [
+      'The recording plays by itself, once. Check that your sound works before you start.',
+      'Your answers are saved as you go and submitted automatically when the paper ends.',
+    ],
+  },
+  {
+    key: 'reading',
+    label: 'Reading',
+    timing: '1 hour',
+    rules: [
+      'You have 1 hour for all three passages.',
+      'Your answers are saved as you go and submitted automatically when the time ends.',
+    ],
+  },
+  {
+    key: 'writing',
+    label: 'Writing',
+    timing: '1 hour',
+    rules: [
+      'Task 1 and Task 2 share one hour. Task 2 carries more marks than Task 1.',
+      'Your answers are saved as you go and submitted automatically when the time ends.',
+    ],
+  },
+];
 
 export default function StudentMockDetail() {
   const params = useParams();
@@ -18,10 +50,7 @@ export default function StudentMockDetail() {
   const [starting, setStarting] = useState('');
   const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(id);
-  }, []);
+  useVisibleInterval(() => setNow(Date.now()), 15_000);
 
   useEffect(() => {
     if (!assignmentId) return undefined;
@@ -109,24 +138,19 @@ export default function StudentMockDetail() {
   const badge = mockBadge(data, now);
   const assignmentDone = data.status === 'completed';
   const canStartAttempts = windowState.canStart && !assignmentDone;
+  const released = Boolean(data.resultsReleased);
+  const anySat = Boolean(data.sat?.reading || data.sat?.listening || data.sat?.writing);
 
-  const papers = [
-    { key: 'reading', label: 'Reading', paper: data.papers?.reading, band: data.readingBandScore, icon: BookOpenCheck },
-    {
-      key: 'listening',
-      label: 'Listening',
-      paper: data.papers?.listening,
-      band: data.listeningBandScore,
-      icon: Headphones,
-    },
-    {
-      key: 'writing',
-      label: 'Writing (Part 1 + Part 2)',
-      paper: data.papers?.writing,
-      band: data.writingBandScore,
-      icon: PenLine,
-    },
-  ];
+  // A mock is always sat in the order of the real test. Only the papers it has are listed, and only
+  // the first one not yet submitted can be started.
+  const sections = SECTION_ORDER.map((def) => ({
+    ...def,
+    paper: data.papers?.[def.key],
+    band: data[`${def.key}BandScore`],
+    sat: Boolean(data.sat?.[def.key]),
+  })).filter((item) => item.paper?.id);
+  const nextKey = sections.find((item) => !item.sat)?.key ?? null;
+  const allSat = sections.length > 0 && nextKey === null;
 
   return (
     <div className="space-y-6">
@@ -180,75 +204,119 @@ export default function StudentMockDetail() {
         </div>
       ) : null}
 
-      {/* ── 4 Score Cards ── */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          ['Reading', data.readingBandScore],
-          ['Listening', data.listeningBandScore],
-          ['Writing', data.writingBandScore],
-          ['Overall', data.overallBandScore],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-[#e5e7eb] bg-white p-3.5 shadow-2xs">
-            <p className="text-[10px] font-medium uppercase tracking-wider text-[#71767d]">
-              {label}
-            </p>
-            <p className="mt-1 text-2xl font-semibold text-[#1f2328]">{formatBand(value)}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* ── Papers Breakdown in this Mock ── */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-[#1f2328]">Exam Papers in this Mock</h2>
-        <div className="grid gap-3 md:grid-cols-3">
-          {papers.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.key}
-                className="flex flex-col justify-between rounded-xl border border-[#e5e7eb] bg-white p-4 shadow-2xs hover:border-[#b7babd] transition-all"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#1f2328]">
-                      <Icon className="size-3.5 text-[#565b61]" />
-                      {item.label}
-                    </span>
-                    <span className="text-xs font-semibold text-[#1f2328]">
-                      {item.band != null ? `Band ${formatBand(item.band)}` : '—'}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs font-medium text-[#383d45] line-clamp-2">
-                    {item.paper?.title || 'Not attached yet'}
-                  </p>
-                </div>
-
-                <div className="mt-4 border-t border-[#f0f1f2] pt-3">
-                  {item.paper?.id && item.band != null ? (
-                    <span className="text-xs font-medium text-[#059669]">Submitted</span>
-                  ) : item.paper?.id && canStartAttempts ? (
-                    <button
-                      type="button"
-                      disabled={Boolean(starting)}
-                      onClick={() => handleStartSkill(item.key)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#1f2328] bg-[#1f2328] px-3.5 text-xs font-medium text-white hover:bg-black disabled:opacity-50 transition-colors"
-                    >
-                      <Play className="size-3 fill-current text-white" />
-                      <span>{starting === item.key ? 'Starting…' : `Start ${item.label.split(' ')[0]}`}</span>
-                    </button>
-                  ) : item.paper?.id ? (
-                    <span className="text-xs text-[#71767d]">
-                      {assignmentDone ? 'Sitting closed' : windowState.reason}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-[#71767d]">Paper not attached</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+      {/* ── Results: only once released ── */}
+      {!released && anySat ? (
+        <div
+          data-testid="results-pending"
+          className="rounded-xl border border-[#e5e7eb] bg-[#f8f9fa] px-4 py-3 text-xs text-[#565b61]"
+        >
+          Your results are not shown yet. When every paper you sat has been marked
+          {data.writingMarking === 'ai' ? ' (Writing is assessed by AI)' : ' (Writing is marked by your faculty)'}
+          , you will get one email and your bands will appear here.
         </div>
+      ) : null}
+      {released && data.writingBandSource === 'ai' ? (
+        <div
+          data-testid="ai-assessed-note"
+          className="rounded-xl border border-[#e5e7eb] bg-[#fffbeb] px-4 py-3 text-xs text-[#92400e]"
+        >
+          Your Writing band was assessed by AI. Your faculty may review it, and if it changes you will be told.
+        </div>
+      ) : null}
+
+      {/* ── The papers, in the order they are sat ── */}
+      <div className="space-y-3" data-testid="mock-sections">
+        {allSat ? (
+          <div
+            data-testid="mock-all-sat"
+            className="rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-3 text-xs text-[#166534]"
+          >
+            You have completed every paper of this mock.
+          </div>
+        ) : null}
+        {sections.map((item, index) => {
+          const isNext = item.key === nextKey;
+          const previous = sections[index - 1];
+          return (
+            <section
+              key={item.key}
+              data-testid={`mock-section-${item.key}`}
+              className="rounded-xl border border-[#d8dce0] bg-white p-5 shadow-2xs"
+            >
+              <h2 className="text-xl font-semibold text-[#1f2328]">{`IELTS on Computer ${item.label}`}</h2>
+              <p
+                className={`mt-3 text-sm font-semibold ${item.sat ? 'text-[#15803d]' : 'text-[#dc2626]'}`}
+                data-testid={`mock-section-${item.key}-status`}
+              >
+                {item.sat ? 'Completed' : 'Not completed'}
+              </p>
+              <p className="mt-3 text-sm text-[#383d45]">Timing: {item.timing}</p>
+
+              {!item.sat ? (
+                <details className="mt-4 rounded-md border border-[#d8dce0] px-4 py-3 text-sm text-[#383d45]">
+                  <summary className="cursor-pointer select-none">
+                    Test information.{' '}
+                    {isNext ? <span className="text-[#15803d]">Confirmed</span> : null}
+                  </summary>
+                  <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px]">
+                    {item.rules.map((rule) => (
+                      <li key={rule}>{rule}</li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+
+              {item.sat ? null : isNext && canStartAttempts ? (
+                <button
+                  type="button"
+                  disabled={Boolean(starting)}
+                  onClick={() => handleStartSkill(item.key)}
+                  className="mt-4 inline-flex h-11 items-center gap-3 bg-[#222] px-5 text-sm font-medium text-white hover:bg-black disabled:opacity-50"
+                >
+                  <ArrowRight className="size-4" />
+                  <span>{starting === item.key ? 'Starting…' : `Start IELTS on Computer ${item.label}`}</span>
+                </button>
+              ) : isNext ? (
+                <p className="mt-4 text-xs text-[#71767d]">
+                  {assignmentDone ? 'Sitting closed' : windowState.reason}
+                </p>
+              ) : (
+                <p className="mt-4 text-xs text-[#71767d]">
+                  {`Available after you complete ${previous?.label ?? 'the previous paper'}.`}
+                </p>
+              )}
+            </section>
+          );
+        })}
+        {!sections.length ? (
+          <div className="rounded-xl border border-dashed border-[#d8dce0] bg-[#f8f9fa] px-6 py-10 text-center text-xs text-[#565b61]">
+            No papers are attached to this mock yet.
+          </div>
+        ) : null}
       </div>
+
+      {/* ── Results: only once released ── */}
+      {released ? (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['Listening', data.listeningBandScore],
+              ['Reading', data.readingBandScore],
+              ['Writing', data.writingBandScore],
+              ['Est. overall', data.overallBandScore],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-[#e5e7eb] bg-white p-3.5 shadow-2xs">
+                <p className="text-[10px] font-medium uppercase tracking-wider text-[#71767d]">{label}</p>
+                <p className="mt-1 text-2xl font-semibold text-[#1f2328]">{formatBand(value)}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-[#71767d]">
+            The estimated overall band averages Reading, Listening and Writing. An official IELTS band also
+            includes Speaking, which this mock does not test.
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }
