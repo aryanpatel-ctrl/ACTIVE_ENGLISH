@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AiEvaluationStatus, Prisma } from '@prisma/client';
 import { OpenAiProvider } from './providers/openai.provider';
 import { GeminiProvider } from './providers/gemini.provider';
+import { ClaudeProvider } from './providers/claude.provider';
 import { MockAiProvider } from './providers/mock.provider';
 import {
   AiEvaluationInput,
@@ -21,6 +22,7 @@ export class AiEvalService {
     private readonly prisma: PrismaService,
     private readonly openAiProvider: OpenAiProvider,
     private readonly geminiProvider: GeminiProvider,
+    private readonly claudeProvider: ClaudeProvider,
     private readonly mockAiProvider: MockAiProvider,
   ) {
     const providerName = (
@@ -28,8 +30,12 @@ export class AiEvalService {
     ).toLowerCase();
     const hasGeminiKey = !!this.configService.get<string>('GEMINI_API_KEY');
     const hasOpenAiKey = !!this.configService.get<string>('OPENAI_API_KEY');
+    const hasClaudeKey = !!this.configService.get<string>('ANTHROPIC_API_KEY');
 
-    if ((providerName === 'gemini' || hasGeminiKey) && hasGeminiKey) {
+    if (providerName === 'claude' && hasClaudeKey) {
+      this.logger.log('AI Evaluation Engine: Using Anthropic Claude Provider.');
+      this.activeProvider = this.claudeProvider;
+    } else if ((providerName === 'gemini' || hasGeminiKey) && hasGeminiKey) {
       this.logger.log('AI Evaluation Engine: Using Google Gemini Provider.');
       this.activeProvider = this.geminiProvider;
     } else if (providerName === 'openai' && hasOpenAiKey) {

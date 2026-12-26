@@ -30,7 +30,7 @@ export interface AiEvaluationOutput {
 
 export interface IAiProvider {
   /** Stored on each evaluation so results are attributed to the right engine. */
-  readonly providerName: 'gemini' | 'openai' | 'mock';
+  readonly providerName: 'gemini' | 'openai' | 'claude' | 'mock';
   evaluateEssay(input: AiEvaluationInput): Promise<{
     output: AiEvaluationOutput;
     tokensUsed: number;

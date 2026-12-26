@@ -6,6 +6,7 @@
 export function hasRealAiProvider(env: NodeJS.ProcessEnv = process.env): boolean {
   const provider = (env.AI_PROVIDER || 'gemini').toLowerCase();
   if (env.GEMINI_API_KEY) return true;
+  if (provider === 'claude' && env.ANTHROPIC_API_KEY) return true;
   return provider === 'openai' && Boolean(env.OPENAI_API_KEY);
 }
 
