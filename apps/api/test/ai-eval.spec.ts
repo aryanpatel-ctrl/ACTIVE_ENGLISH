@@ -144,7 +144,7 @@ describe('AiEvalService.evaluateSubmission', () => {
   const config = { get: () => undefined };
   // No API keys configured, so the service falls back to the "mock" slot, which
   // is where the fake provider is injected.
-  const service = new AiEvalService(config as never, prisma as never, {} as never, {} as never, provider as never);
+  const service = new AiEvalService(config as never, prisma as never, {} as never, {} as never, {} as never, provider as never);
 
   async function submission() {
     const student = await prisma.user.create({

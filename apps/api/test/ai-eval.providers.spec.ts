@@ -91,7 +91,7 @@ describe('AiEvalService concurrency', () => {
       writingSubmission: { findUnique: async () => ({ id: 's', taskType: 'task2', essayText: 'x', wordCount: 1, attempt: { paper: { writingPrompts: [] } } }) },
       aiEvaluation: { upsert: async () => ({}), update: async () => ({}) },
     };
-    const svc = new AiEvalService(config({}), prisma as never, {} as never, {} as never, provider as never);
+    const svc = new AiEvalService(config({}), prisma as never, {} as never, {} as never, {} as never, provider as never);
     await Promise.all(Array.from({ length: 10 }, () => svc.evaluateSubmission('s')));
     expect(peak).toBeLessThanOrEqual(3);
     expect(peak).toBeGreaterThan(1);
