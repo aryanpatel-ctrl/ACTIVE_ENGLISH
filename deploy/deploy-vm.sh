@@ -27,6 +27,15 @@ docker compose -f docker-compose.production.yml pull
 # Run migrations once, before the new API container starts serving traffic.
 docker compose -f docker-compose.production.yml run --rm api npx prisma migrate deploy
 
+# One-time data migration to sync CMS blocks with correctAnswers
+# This runs only once; delete /opt/ielts/.cms-sync-done to re-run
+if [[ ! -f "$DEPLOY_DIR/.cms-sync-done" ]]; then
+  echo "Running CMS blocks sync migration..."
+  docker compose -f docker-compose.production.yml run --rm api node prisma/data-migrations/sync-cms-blocks.mjs && \
+    touch "$DEPLOY_DIR/.cms-sync-done" && \
+    echo "CMS blocks sync completed"
+fi
+
 docker compose -f docker-compose.production.yml up -d --remove-orphans
 
 for attempt in {1..12}; do
