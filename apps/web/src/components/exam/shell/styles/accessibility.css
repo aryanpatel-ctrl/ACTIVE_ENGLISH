@@ -211,13 +211,24 @@
 
 .ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-option,
 .ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-option,
-.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-option-letter,
-.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-option-letter,
 .ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-palette-item,
 .ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-palette-item {
   color: var(--cbt-fg);
   border-color: var(--cbt-border);
   background-color: var(--cbt-surface-2);
+}
+
+/* Option letter circles need explicit override for the hardcoded rgb(225, 224, 224) */
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-option-letter {
+  background-color: #444 !important;
+  color: #fff !important;
+  border: 1px solid #666;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-option-letter {
+  background-color: #2a2a00 !important;
+  color: #ffeb3b !important;
+  border: 1px solid #ffeb3b;
 }
 
 /* Form controls — keep usable contrast, don't inherit transparent from * */
@@ -322,6 +333,140 @@
 .ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-result-band,
 .ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-result-band {
   color: #ff5252;
+}
+
+/* Tables (matching, completion, etc.) */
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-matching-table,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-matching-table,
+.ielts-cbt-app[data-theme='white-on-black'] table,
+.ielts-cbt-app[data-theme='yellow-on-black'] table {
+  border-color: var(--cbt-border);
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-matching-table th,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-matching-table td,
+.ielts-cbt-app[data-theme='white-on-black'] table th,
+.ielts-cbt-app[data-theme='white-on-black'] table td {
+  background-color: var(--cbt-surface) !important;
+  color: var(--cbt-fg) !important;
+  border-color: var(--cbt-border) !important;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-matching-table th,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-matching-table td,
+.ielts-cbt-app[data-theme='yellow-on-black'] table th,
+.ielts-cbt-app[data-theme='yellow-on-black'] table td {
+  background-color: var(--cbt-surface) !important;
+  color: var(--cbt-fg) !important;
+  border-color: var(--cbt-border) !important;
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-matching-table thead th {
+  background-color: #222 !important;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-matching-table thead th {
+  background-color: #1a1a00 !important;
+}
+
+/* Drag and drop / classification grid */
+.ielts-cbt-app[data-theme='white-on-black'] .prim-drag-item,
+.ielts-cbt-app[data-theme='white-on-black'] .prim-drop-zone,
+.ielts-cbt-app[data-theme='white-on-black'] .prim-category,
+.ielts-cbt-app[data-theme='white-on-black'] .classification-option {
+  background-color: var(--cbt-surface-2) !important;
+  color: var(--cbt-fg) !important;
+  border-color: var(--cbt-border) !important;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .prim-drag-item,
+.ielts-cbt-app[data-theme='yellow-on-black'] .prim-drop-zone,
+.ielts-cbt-app[data-theme='yellow-on-black'] .prim-category,
+.ielts-cbt-app[data-theme='yellow-on-black'] .classification-option {
+  background-color: var(--cbt-surface-2) !important;
+  color: var(--cbt-fg) !important;
+  border-color: var(--cbt-border) !important;
+}
+
+/* Text blanks / fill in the blanks */
+.ielts-cbt-app[data-theme='white-on-black'] .prim-blank-input,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-blank-input {
+  background-color: #333 !important;
+  color: #fff !important;
+  border-color: #666 !important;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .prim-blank-input,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-blank-input {
+  background-color: #1a1a00 !important;
+  color: #ffeb3b !important;
+  border-color: #ffeb3b !important;
+}
+
+/* Question containers and sections */
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-questions,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-question-section,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-section-content-wrapper {
+  background-color: var(--cbt-bg) !important;
+  border-color: var(--cbt-border) !important;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-questions,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-question-section,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-section-content-wrapper {
+  background-color: var(--cbt-bg) !important;
+  border-color: var(--cbt-border) !important;
+}
+
+/* Premium CTAs and special banners */
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-listening-premium-cta,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-premium-cta {
+  background: linear-gradient(135deg, #1a1a1a 0%, #2a2a2a 100%) !important;
+  color: #fff !important;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-listening-premium-cta,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-premium-cta {
+  background: linear-gradient(135deg, #1a1a00 0%, #2a2a00 100%) !important;
+  color: #ffeb3b !important;
+}
+
+/* Tabs and navigation */
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-tab,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-nav-item {
+  background-color: var(--cbt-surface) !important;
+  color: var(--cbt-fg) !important;
+  border-color: var(--cbt-border) !important;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-tab,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-nav-item {
+  background-color: var(--cbt-surface) !important;
+  color: var(--cbt-fg) !important;
+  border-color: var(--cbt-border) !important;
+}
+
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-tab.active,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-nav-item.active {
+  background-color: #333 !important;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-tab.active,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-nav-item.active {
+  background-color: #2a2a00 !important;
+}
+
+/* Scroll areas and panels */
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-passage-container,
+.ielts-cbt-app[data-theme='white-on-black'] .ielts-reading-passage-text {
+  background-color: var(--cbt-bg) !important;
+  color: var(--cbt-fg) !important;
+}
+
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-passage-container,
+.ielts-cbt-app[data-theme='yellow-on-black'] .ielts-reading-passage-text {
+  background-color: var(--cbt-bg) !important;
+  color: var(--cbt-fg) !important;
 }
 
 /* Respect the system "reduce motion" setting: no fades or slides in the exam. */
