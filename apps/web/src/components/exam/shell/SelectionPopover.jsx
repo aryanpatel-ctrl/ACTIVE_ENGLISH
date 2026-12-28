@@ -143,8 +143,8 @@ const SelectionPopover = () => {
             setActiveHighlightId(null);
             setShow(true);
           }
-        } catch (e) {
-          console.error(e);
+        } catch {
+          // Selection boundary errors can happen normally; silently ignore
         }
       }, 50); 
     };
